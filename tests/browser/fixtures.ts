@@ -2,7 +2,7 @@
 // backend, one mock seed per run, one Chrome per file,
 // one browser context per test, compositor input,
 // condition waits. Runs only under ./test-browser
-// (FUSION_ANGLE_STATIC_ROOT).
+// (FA_STATIC_ROOT).
 
 import { MemoryStorageBackend } from
     '../../api/backend-memory.ts';
@@ -72,7 +72,7 @@ type FileSeed = {
 // ./test-browser lands one mock seed for the run before
 // any file starts and names its file here. A file run
 // alone with deno test has none named and seeds its own.
-export const RUN_SEED_ENV = 'FUSION_ANGLE_BROWSER_SEED';
+export const RUN_SEED_ENV = 'FA_BROWSER_SEED';
 // Read-only for everyone: written once, then only read.
 const RUN_SEED_MODE = 0o444;
 
@@ -233,10 +233,10 @@ export async function startOrigin(
     status?: Pick<HttpListenOptions, 'commit' | 'apiStatusWaitMs'>,
 ): Promise<Origin> {
     const staticRoot =
-        Deno.env.get('FUSION_ANGLE_STATIC_ROOT');
+        Deno.env.get('FA_STATIC_ROOT');
     if (staticRoot === undefined || staticRoot === '') {
         throw new Error(
-            'FUSION_ANGLE_STATIC_ROOT is required'
+            'FA_STATIC_ROOT is required'
             + ' (run ./test-browser)',
         );
     }
@@ -612,7 +612,7 @@ export class Browser {
     }
 
     static async launch(): Promise<Browser> {
-        const attach = Deno.env.get('CHROME_DEBUG_URL');
+        const attach = Deno.env.get('FA_CHROME_DEBUG_URL');
         if (attach !== undefined && attach !== '') {
             return new Browser(
                 await CdpClient.connect(attach), null, null,

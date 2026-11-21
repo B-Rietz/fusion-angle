@@ -58,20 +58,20 @@ export type EnvReader =
 export function readListenEnv(
     read: EnvReader,
 ): ListenEnv {
-    const postgresUrl = requiredEnvBy('POSTGRES_URL', read);
+    const postgresUrl = requiredEnvBy('FA_POSTGRES_URL', read);
     const jwtHmacSigningKey = requiredEnvBy(
-        'JWT_HMAC_SIGNING_KEY', read,
+        'FA_JWT_HMAC_SIGNING_KEY', read,
     );
-    const portRaw = requiredEnvBy('PORT', read);
+    const portRaw = requiredEnvBy('FA_PORT', read);
     const port = Number(portRaw);
     if (!Number.isInteger(port)
         || port < 1
         || port > 65535) {
         throw new Error(
-            'PORT must be an integer 1-65535',
+            'FA_PORT must be an integer 1-65535',
         );
     }
-    const hops = read('TRUSTED_PROXY_HOPS');
+    const hops = read('FA_TRUSTED_PROXY_HOPS');
     return {
         postgresUrl,
         jwtHmacSigningKey,
@@ -167,7 +167,7 @@ export async function main(
         installSigterm(() => running.close());
     } catch (error: unknown) {
         // bootErrorMessage collapses anything off the
-        // allowlist to 'boot failed', so POSTGRES_URL
+        // allowlist to 'boot failed', so FA_POSTGRES_URL
         // cannot ride a raw message into the logs.
         Deno.stderr.writeSync(enc.encode(
             JSON.stringify({

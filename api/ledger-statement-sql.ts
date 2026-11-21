@@ -226,7 +226,7 @@ export function statementText(rowCount: number): string {
         '),',
         'notified AS (',
         '    SELECT pg_notify(',
-        "        'fusion_events', src.notify",
+        "        'fa_events', src.notify",
         '    ) AS sent',
         '    FROM inserted ins',
         '    JOIN input src ON src.id = ins.id',

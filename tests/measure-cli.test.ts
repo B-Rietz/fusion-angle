@@ -171,13 +171,13 @@ Deno.test('--base-url requires a password', () => {
     assertStrictEquals(result.kind, 'error');
     if (result.kind !== 'error') return;
     assertMatch(result.message, /--password/);
-    assertMatch(result.message, /MEASURE_PASSWORD/);
+    assertMatch(result.message, /FA_MEASURE_PASSWORD/);
 });
 
-Deno.test('MEASURE_PASSWORD satisfies --base-url', () => {
+Deno.test('FA_MEASURE_PASSWORD satisfies --base-url', () => {
     const result = parseMeasureArgv(
         ['--base-url', 'http://127.0.0.1:8080'],
-        { MEASURE_PASSWORD: 'from-env' },
+        { FA_MEASURE_PASSWORD: 'from-env' },
     );
     assertStrictEquals(result.kind, 'ok');
     if (result.kind !== 'ok') return;
@@ -202,10 +202,10 @@ async () => {
         ],
         signal: AbortSignal.timeout(15_000),
         env: {
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
-            MEASURE_PASSWORD: '',
-            CHROME: '',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
+            FA_MEASURE_PASSWORD: '',
+            FA_CHROME: '',
         },
     }).output();
     const stdout = new TextDecoder().decode(
@@ -229,15 +229,15 @@ Deno.test(
     const src = Deno.readTextFileSync('bin/measure');
     assertMatch(
         src,
-        /--allow-env=CHROME,MEASURE_PASSWORD/,
+        /--allow-env=FA_CHROME,FA_MEASURE_PASSWORD/,
     );
     assertMatch(
         src,
-        /--allow-env=CHROME,JWT_HMAC_SIGNING_KEY,POSTGRES_URL/,
+        /--allow-env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_URL/,
     );
     assertNotMatch(
         src,
-        /MEASURE_PASSWORD,POSTGRES_URL/,
+        /(FA_)?MEASURE_PASSWORD,FA_POSTGRES_URL/,
     );
 });
 
@@ -262,31 +262,31 @@ Deno.test('--base-url skips the local Node spawn', () => {
 
 Deno.test('local serve requires Postgres and HMAC env', () => {
     const missingUrl = readMeasureServeEnv({
-        JWT_HMAC_SIGNING_KEY: 'k',
+        FA_JWT_HMAC_SIGNING_KEY: 'k',
     });
     assertStrictEquals(missingUrl.kind, 'error');
     if (missingUrl.kind !== 'error') return;
-    assertMatch(missingUrl.message, /POSTGRES_URL/);
+    assertMatch(missingUrl.message, /FA_POSTGRES_URL/);
 
     const missingKey = readMeasureServeEnv({
-        POSTGRES_URL: 'postgres://x',
+        FA_POSTGRES_URL: 'postgres://x',
     });
     assertStrictEquals(missingKey.kind, 'error');
     if (missingKey.kind !== 'error') return;
     assertMatch(
         missingKey.message,
-        /JWT_HMAC_SIGNING_KEY/,
+        /FA_JWT_HMAC_SIGNING_KEY/,
     );
 
     const empty = readMeasureServeEnv({
-        POSTGRES_URL: '',
-        JWT_HMAC_SIGNING_KEY: 'k',
+        FA_POSTGRES_URL: '',
+        FA_JWT_HMAC_SIGNING_KEY: 'k',
     });
     assertStrictEquals(empty.kind, 'error');
 
     const ok = readMeasureServeEnv({
-        POSTGRES_URL: 'postgres://x',
-        JWT_HMAC_SIGNING_KEY: 'k',
+        FA_POSTGRES_URL: 'postgres://x',
+        FA_JWT_HMAC_SIGNING_KEY: 'k',
     });
     assertStrictEquals(ok.kind, 'ok');
     if (ok.kind !== 'ok') return;

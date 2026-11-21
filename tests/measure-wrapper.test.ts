@@ -26,7 +26,7 @@ async function runMeasureWrapper(
     denoExit: number,
 ): Promise<WrapperRun> {
     const dir = Deno.makeTempDirSync({
-        prefix: 'fusion-measure-wrapper-',
+        prefix: 'fa-measure-wrapper-',
     });
     const log = join(dir, 'calls.log');
     try {
@@ -34,8 +34,8 @@ async function runMeasureWrapper(
             join(dir, 'deno'),
             '#!/bin/bash\n'
             + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
-            + '    "${POSTGRES_URL-}" "${POSTGRES_PASSWORD-}" \\\n'
-            + '    "${JWT_HMAC_SIGNING_KEY-}" "${PORT-}" \\\n'
+            + '    "${FA_POSTGRES_URL-}" "${FA_POSTGRES_PASSWORD-}" \\\n'
+            + '    "${FA_JWT_HMAC_SIGNING_KEY-}" "${FA_PORT-}" \\\n'
             + '    "${COMPOSE_PROJECT_NAME-}" \\\n'
             + `    >> "${log}"\n`
             + `exit ${denoExit}\n`,
@@ -54,13 +54,13 @@ async function runMeasureWrapper(
             signal: AbortSignal.timeout(10_000),
             env: {
                 PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
-                POSTGRES_URL: AMBIENT,
-                POSTGRES_PASSWORD: AMBIENT,
-                JWT_HMAC_SIGNING_KEY: AMBIENT,
-                PORT: AMBIENT,
+                FA_POSTGRES_URL: AMBIENT,
+                FA_POSTGRES_PASSWORD: AMBIENT,
+                FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
+                FA_PORT: AMBIENT,
                 COMPOSE_PROJECT_NAME: AMBIENT,
-                SHA_RESULT_CACHE_ROOT: '/dev/null',
-                TOOL_DURATIONS_PATH: '/dev/null',
+                FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+                FA_TOOL_DURATIONS_PATH: '/dev/null',
             },
             stdout: 'null',
             stderr: 'null',
@@ -86,11 +86,11 @@ async () => {
     assertMatch(password!, /^[0-9a-f]{32}$/);
     assertStrictEquals(
         url,
-        `postgres://fusion:${password}@127.0.0.1:5432/fusion`,
+        `postgres://fa_root:${password}@127.0.0.1:5432/fa_ledger`,
     );
     assertMatch(key!, /^[0-9a-f]{64}$/);
     assertStrictEquals(port, '8080');
-    assertMatch(project!, /^fusion-measure-[0-9]+$/);
+    assertMatch(project!, /^fa-measure-[0-9]+$/);
     assertEquals(
         docker,
         ['docker', project!, 'compose down --remove-orphans'],

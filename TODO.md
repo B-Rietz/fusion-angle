@@ -14,85 +14,22 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Fifteen items, in this order — each its own brainstorm
+Fourteen items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
 The 0-items finish the release: the ledger's one
-deploy — `fa_` names (0e), the fence (0f),
-`FA_GIT_SHA` (0g), migrations (0h), and the wipe and
-reseed that ships them (0i). Then what a pilot
-tenant needs (5–7), the process engine and its AI
-worker on that (9–12; 11a is the assigned workbox
-pool), two processes (13), and the member kinds
-unified (14). An
+deploy — `fa_` names (shipped;
+docs/superpowers/specs/fa-prefix-design.md), the
+fence (0f), `FA_GIT_SHA` (0g), migrations (0h), and
+the wipe and reseed that ships them (0i). Then what
+a pilot tenant needs (5–7), the process engine and
+its AI worker on that (9–12; 11a is the assigned
+workbox pool), two processes (13), and the member
+kinds unified (14). An
 item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0e.** Everything we own, named `fa_` — so that operating the
-  system makes what is ours trivial to find:
-  `env | grep FA_` lists every variable the system needs.
-  Every environment variable the system reads becomes
-  `FA_*`, and every Postgres role, login, table, index,
-  and view `fa_*` (the table, its indexes, and its
-  functions carry it; item 0f creates its roles and
-  views under the
-  prefix). Product code reads
-  six names of its own — `POSTGRES_URL`,
-  `JWT_HMAC_SIGNING_KEY`, `PORT`, and `TRUSTED_PROXY_HOPS`
-  (`server/boot.ts:60-73`; the URL again at
-  `server/postgres-seed.ts:69` and
-  `server/postgres-wipe.ts:61`; the key again at
-  `api/access-token.ts:36`, through the `process` global a
-  search for `Deno.env` misses), and the tooling's
-  `MEASURE_PASSWORD` (`web-app/app/measure.ts:368-370`,
-  with the URL and the key again at `:430-432`) and
-  `CHROME` (`web-app/app/cdp-client.ts:39`) — so the app
-  reads
-  `FA_POSTGRES_URL` directly and nothing translates. Names
-  others dictate stay at two edges: the Postgres image's
-  `POSTGRES_USER`, `POSTGRES_DB`, and `POSTGRES_PASSWORD`,
-  which `compose.yaml` fills from `FA_` values, and the
-  Render CLI's `RENDER_API_KEY`, which `bin/deploy:190`,
-  `bin/postgres-seed:154`, and `bin/postgres-wipe:113`
-  fill from their own argument; a
-  dependency that ever dictates a name gets its adapter.
-  One dictates today: postgres.js reads sixteen `PG*`
-  names as option defaults — `PGPORT`, `PGSSL`,
-  `PGIDLE_TIMEOUT`, and their kin — and `bin/build:163-170`
-  grants the binary exactly those, so not every reader is
-  ours until `api/postgres-client.ts` passes every option
-  and the grants go, or `PG*` is named a third edge — the
-  brainstorm settles which.
-  Today's role and database are both `fusion`
-  (`compose.yaml:2,8-9,22,24`; `mint_compose_env`,
-  `bin/compose-lib:14-15`). Owned names the prefix has
-  not reached: the notify channel `fusion_events`
-  (`api/advisory-lock.ts:11`,
-  `api/ledger-statement-sql.ts:229`), the test schema
-  `fusion_test_…` and compose project
-  `fusion-test-postgres-$$` (`bin/test-postgres:34`,
-  `:29`), and `schema_marker`, which item 0h retires.
-  Ships no later than the deploy
-  of the ledger (item 0i), which already changes what operators
-  configure, so they rename once. The brainstorm settles
-  how far "infrastructure" reaches: the database name,
-  compose's service and container names, the hosted
-  service names, the test-only `CHROME` and
-  `CHROME_DEBUG_URL`, and the scripts' and tests'
-  `FUSION_ANGLE_STATIC_ROOT` (`bin/test-browser:56`,
-  `tests/browser/fixtures.ts:236`),
-  `FUSION_ANGLE_BROWSER_SEED` (`bin/test-browser:69`;
-  named at `tests/browser/fixtures.ts:75`, read at `:226`
-  and `tests/browser/run-seed.test.ts:6`),
-  `SHA_RESULT_CACHE_ROOT`
-  (`bin/sha-result-cache-lib:55`), and
-  `TOOL_DURATIONS_PATH` (`bin/duration-lib:62`, `:78`),
-  which
-  the oracle reaches. Oracle: `env | grep FA_` lists
-  everything the system needs, and a test finds every
-  environment read in product code and scripts and fails
-  on a name without the prefix outside the two edges
 - **0f.** The ledger fenced — roles, grants, and row policies, on
   the ledger store's table
   (`docs/superpowers/specs/2026-09-23-ledger-store-design.md`).
@@ -113,7 +50,7 @@ code comments cite; specs and plans written before the
   as `fa_owner` — so the DDL is identical on every host
   and only memberships and secrets are the deployment's.
   Every role and login of ours carries the `fa_` prefix
-  (item 0e).
+  (`docs/superpowers/specs/fa-prefix-design.md`).
   Roles belong to the cluster: they outlive the wipe's
   schema drop, every database in the cluster sees them,
   and creating one twice fails (measured), so what
@@ -125,7 +62,7 @@ code comments cite; specs and plans written before the
   inherit that right, so every owner session first
   becomes `fa_owner`, which also makes `fa_owner`, not
   the login, the owner of what it creates (measured).
-  `fa_api` — today's `fusion` split in two with
+  `fa_api` — today's `fa_root` split in two with
   `fa_owner` — holds INSERT on the table and SELECT on
   its unfenced columns, and no other right on it:
   Postgres wants SELECT on every column a statement
@@ -335,11 +272,11 @@ code comments cite; specs and plans written before the
   reworded, not closed: the bytes
   persist in the owner-only ledger, and `fa_api` reads
   none of them. Today: one role,
-  `fusion`, owns and reads everything, and compose,
+  `fa_root`, owns and reads everything, and compose,
   `./bin/deploy --local`, `bin/test-postgres`,
   `./bin/measure`, and the tests all assume that one
-  login (`compose.yaml:2,8-9,22-24`; `mint_compose_env`,
-  `bin/compose-lib:14-15`); and the credential lines
+  login (`compose.yaml:4,10-11,24,26`; `mint_compose_env`,
+  `bin/compose-lib:19-20`); and the credential lines
   every request presents sit in plaintext in
   `request_secrets` and `response_secrets`, where that
   login reads them
@@ -358,7 +295,9 @@ code comments cite; specs and plans written before the
   a dirty tree; on Render from the commit the build
   fetches from GitHub, named by the host's commit
   variable (`RENDER_GIT_COMMIT`), a name that stays at
-  the edge (item 0e). Today the build embeds the
+  the edge
+  (`docs/superpowers/specs/fa-prefix-design.md`).
+  Today the build embeds the
   commit log — the sha, subject, and commit time, then
   the ten commits before it on its first-parent
   line (`embeddedCommit`,
@@ -641,7 +580,7 @@ code comments cite; specs and plans written before the
   whose bare `catch` drops the error itself
   (`server/http-server.ts:813-817`). An alert when
   `/status` is not 200 or the error rate rises.
-  `TRUSTED_PROXY_HOPS` set to Render's real hop
+  `FA_TRUSTED_PROXY_HOPS` set to Render's real hop
   count. Item 4 shipped. Includes: the throttle seam
   — a global cap if the hops are wrong, refresh and
   exchange unlimited (`tests/http-throttle.test.ts`).
@@ -667,7 +606,7 @@ code comments cite; specs and plans written before the
   memberships read it, and replaces the roster's
   absent profile with the read.
 - **9.** The bell reaches the browser — every write already
-  `pg_notify`s `fusion_events` with a scoped
+  `pg_notify`s `fa_events` with a scoped
   `NotificationEvent` (`shared/notifications.ts`;
   `notifyPayload`, `api/advisory-lock.ts:17-26`, 8000-byte
   cap with a `full` fallback) and nothing LISTENs, so a
@@ -4049,7 +3988,9 @@ Off the critical path; each with its oracle.
   fences it)
 - 0d is shipped: an organization's admin stops at its
   own identities. 0i remains the wipe
-- 0e → 0f → 0g → 0h → 0i, one deploy: names first, so
+- 0f → 0g → 0h → 0i, one deploy, on the `fa_` names
+  (docs/superpowers/specs/fa-prefix-design.md):
+  names first, so
   operators rename once and item 0f's verbs read
   `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`, which
   item 0h's migration documents name in their

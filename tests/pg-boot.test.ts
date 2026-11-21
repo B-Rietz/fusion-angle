@@ -26,9 +26,9 @@ import { connectPostgres } from
 import type { SqlClient } from
     '../api/postgres-client.ts';
 // Unit pins stay Postgres-free. Live SHOW runs only
-// when POSTGRES_URL is set (./test-postgres).
+// when FA_POSTGRES_URL is set (./test-postgres).
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
+const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 
 function fakeClient(
     rows: Record<string, unknown>[],
@@ -105,38 +105,38 @@ async () => {
 Deno.test('readListenEnv requires the three secrets', () => {
     assertThrows(
         () => readListenEnv((name) => ({
-            JWT_HMAC_SIGNING_KEY: 'k',
-            PORT: '8080',
+            FA_JWT_HMAC_SIGNING_KEY: 'k',
+            FA_PORT: '8080',
         }[name])),
-        Error, 'missing required env POSTGRES_URL',
+        Error, 'missing required env FA_POSTGRES_URL',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            POSTGRES_URL: 'postgres://x',
-            PORT: '8080',
+            FA_POSTGRES_URL: 'postgres://x',
+            FA_PORT: '8080',
         }[name])),
-        Error, 'missing required env JWT_HMAC_SIGNING_KEY',
+        Error, 'missing required env FA_JWT_HMAC_SIGNING_KEY',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            POSTGRES_URL: 'postgres://x',
-            JWT_HMAC_SIGNING_KEY: 'k',
+            FA_POSTGRES_URL: 'postgres://x',
+            FA_JWT_HMAC_SIGNING_KEY: 'k',
         }[name])),
-        Error, 'missing required env PORT',
+        Error, 'missing required env FA_PORT',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            POSTGRES_URL: 'postgres://x',
-            JWT_HMAC_SIGNING_KEY: 'k',
-            PORT: 'nope',
+            FA_POSTGRES_URL: 'postgres://x',
+            FA_JWT_HMAC_SIGNING_KEY: 'k',
+            FA_PORT: 'nope',
         }[name])),
-        Error, 'PORT must be an integer',
+        Error, 'FA_PORT must be an integer',
     );
     const env = readListenEnv((name) => ({
-        POSTGRES_URL: 'postgres://x',
-        JWT_HMAC_SIGNING_KEY: 'k',
-        PORT: '8080',
-        TRUSTED_PROXY_HOPS: '10.0.0.1',
+        FA_POSTGRES_URL: 'postgres://x',
+        FA_JWT_HMAC_SIGNING_KEY: 'k',
+        FA_PORT: '8080',
+        FA_TRUSTED_PROXY_HOPS: '10.0.0.1',
     }[name]));
     assertStrictEquals(env.port, 8080);
     assertStrictEquals(env.trustedProxyHops, '10.0.0.1');
@@ -147,19 +147,19 @@ Deno.test('readListenEnv reads by name, never the bag', () => {
     const read = (name: string): string | undefined => {
         seen.push(name);
         return {
-            POSTGRES_URL: 'postgres://u@h/d',
-            JWT_HMAC_SIGNING_KEY: 'k',
-            PORT: '8080',
+            FA_POSTGRES_URL: 'postgres://u@h/d',
+            FA_JWT_HMAC_SIGNING_KEY: 'k',
+            FA_PORT: '8080',
         }[name];
     };
     const env = readListenEnv(read);
     assertStrictEquals(env.port, 8080);
     assertStrictEquals(env.trustedProxyHops, undefined);
     assertEquals(seen.sort(), [
-        'JWT_HMAC_SIGNING_KEY',
-        'PORT',
-        'POSTGRES_URL',
-        'TRUSTED_PROXY_HOPS',
+        'FA_JWT_HMAC_SIGNING_KEY',
+        'FA_PORT',
+        'FA_POSTGRES_URL',
+        'FA_TRUSTED_PROXY_HOPS',
     ]);
 });
 
@@ -223,6 +223,15 @@ Deno.test('bootErrorMessage never echoes a URL', () => {
     );
 });
 
+Deno.test('bootErrorMessage passes the port refusal through',
+() => {
+    const refusal = 'FA_PORT must be an integer 1-65535';
+    assertStrictEquals(
+        bootErrorMessage(new Error(refusal)),
+        refusal,
+    );
+});
+
 Deno.test('boot refuses legacy message tables',
 async () => {
     const present = fakeClient([
@@ -262,9 +271,9 @@ Deno.test('boot refuses argv before connecting', async () => {
     const error = await assertRejects(
         () => boot(
             (name) => ({
-                POSTGRES_URL: 'postgres://user:pw@h/db',
-                JWT_HMAC_SIGNING_KEY: 'k',
-                PORT: '8080',
+                FA_POSTGRES_URL: 'postgres://user:pw@h/db',
+                FA_JWT_HMAC_SIGNING_KEY: 'k',
+                FA_PORT: '8080',
             }[name]),
             ['--seed-mock-data'],
             '/unused',
@@ -288,16 +297,16 @@ Deno.test('bootErrorMessage maps seed leftovers to boot failed',
     );
 });
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     Deno.test(
-        'live SHOW skipped without POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        'live SHOW skipped without FA_POSTGRES_URL',
+        { ignore: true }, // FA_POSTGRES_URL is unset
         () => {},
     );
 } else {
     Deno.test('live SHOW server_encoding is UTF8',
     async () => {
-        const sql = connectPostgres(POSTGRES_URL);
+        const sql = connectPostgres(FA_POSTGRES_URL);
         try {
             await assertUtf8(sql);
         } finally {

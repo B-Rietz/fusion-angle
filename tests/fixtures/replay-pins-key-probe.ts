@@ -7,7 +7,7 @@ import {
     installReplayPins,
 } from '../../web-app/app/api-documentation-pins.ts';
 
-const SIGNING_KEY_ENV = 'JWT_HMAC_SIGNING_KEY';
+const SIGNING_KEY_ENV = 'FA_JWT_HMAC_SIGNING_KEY';
 const THROWAWAY_KEY_SHAPE = /^[0-9a-f]{64}$/;
 
 const operatorKey = Deno.env.get(SIGNING_KEY_ENV);

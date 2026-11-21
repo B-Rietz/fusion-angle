@@ -56,16 +56,16 @@ async () => {
     assertMatch(result.text, /no arguments/i);
 });
 
-// A boot fault whose raw message carries POSTGRES_URL
+// A boot fault whose raw message carries FA_POSTGRES_URL
 // whole: postgres.js parses the URL with `new URL`, and
 // the TypeError names the string it was handed. The child
 // runs ./build's generated entry shape, so this pins the
 // compiled binary's path and not a test-only one.
 const LEAKY_SECRET = 'never-reaches-the-logs';
 const LEAKY_URL =
-    `postgres://fusion:${LEAKY_SECRET}@@@bad host/db`;
+    `postgres://fa_root:${LEAKY_SECRET}@@@bad host/db`;
 
-Deno.test('a failed serve boot redacts POSTGRES_URL',
+Deno.test('a failed serve boot redacts FA_POSTGRES_URL',
 async () => {
     const program = 'import { dispatch } from '
         + `'${import.meta.resolve('../server/main.ts')}';\n`
@@ -81,9 +81,9 @@ async () => {
         ],
         signal: AbortSignal.timeout(60_000),
         env: {
-            POSTGRES_URL: LEAKY_URL,
-            JWT_HMAC_SIGNING_KEY: 'k',
-            PORT: '8099',
+            FA_POSTGRES_URL: LEAKY_URL,
+            FA_JWT_HMAC_SIGNING_KEY: 'k',
+            FA_PORT: '8099',
         },
     }).output();
     const stderr = new TextDecoder().decode(result.stderr);

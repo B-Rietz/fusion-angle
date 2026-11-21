@@ -35,9 +35,9 @@ Postgres is the store. The page talks
 `fetch`.
 
 Required env, never logged and never
-defaulted: `POSTGRES_URL`,
-`JWT_HMAC_SIGNING_KEY`, `PORT`. Optional
-`TRUSTED_PROXY_HOPS`. Body over 1 MiB is 413
+defaulted: `FA_POSTGRES_URL`,
+`FA_JWT_HMAC_SIGNING_KEY`, `FA_PORT`. Optional
+`FA_TRUSTED_PROXY_HOPS`. Body over 1 MiB is 413
 (`server/http-server.ts`
 `REQUEST_BODY_MAX_BYTES`). `serve` neither
 seeds nor applies DDL and takes no further
@@ -93,14 +93,14 @@ builder stage declares `ARG RENDER_GIT_COMMIT` and
 from the public GitHub repository with no credential,
 reads its sha and subject from it, and sees no
 secrets. A local compose build declares a third,
-`ARG FUSION_COMMIT_LOG_BASE64`: `mint_compose_env`
+`ARG FA_COMMIT_LOG_BASE64`: `mint_compose_env`
 encodes the host's commit log into it, because a
 worktree's `.git` is a pointer the image cannot follow,
 so `./bin/measure` and `./bin/deploy --local` build from a
 worktree with no Render argument. The runtime stage
 declares no `ARG`, unlike the retired native build,
 whose `./validate` step saw the build-time
-`POSTGRES_URL`.
+database URL.
 
 ## Layers
 
@@ -184,8 +184,8 @@ the gate, `projectClaimRolesForOrganization`
 `ROUTE_POLICY`'s `/` rows grant that role every verb,
 and the identity fence confines it to co-members. It
 reaches no other organization's documents. The
-**operator** is whoever holds `POSTGRES_URL` and
-`JWT_HMAC_SIGNING_KEY` and runs `./bin/deploy`, the seed,
+**operator** is whoever holds `FA_POSTGRES_URL` and
+`FA_JWT_HMAC_SIGNING_KEY` and runs `./bin/deploy`, the seed,
 and the wipe. The operator is not an identity, holds
 no token, and never acts over HTTP. Organizations come
 only from the operator's seed; no request creates one.
@@ -533,7 +533,7 @@ through notification channels. Named non-void exceptions:
   `tests/api-shadow-ledger-auth.test.ts`
 - Single mint process — `server/boot.ts`
   (one process, not enforced)
-- Throttle is a global cap if `TRUSTED_PROXY_HOPS`
+- Throttle is a global cap if `FA_TRUSTED_PROXY_HOPS`
   is wrong; refresh/exchange unlimited —
   `tests/http-throttle.test.ts`
 - Erased PII persists as superseded pairs;

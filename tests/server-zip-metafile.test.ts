@@ -254,16 +254,18 @@ async () => {
     const output = await new Deno.Command('sh', {
         args: [
             '-c',
-            line[0] + '\nprintf %s "$COMMIT_LOG_BASE64"',
+            'COMMIT_LOG="$1"\n' + line[0]
+                + '\nprintf %s "$COMMIT_LOG_BASE64"',
+            'sh',
+            log,
         ],
         // This file names ./bin/build, so the shell is
         // handed /dev/null for the result cache's root
         // and for the timer's ledger
         // (tests/sha-result-cache-isolation.test.ts).
         env: {
-            COMMIT_LOG: log,
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
     }).output();

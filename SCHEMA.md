@@ -83,7 +83,7 @@ same rows in an in-process Map keyed by table name.
    Every row a seeded operation writes carries that
    operation's one id. A seedless exchange mints an id,
    because that write is not a client request.
-10. **The bell is `pg_notify('fusion_events', …)`**
+10. **The bell is `pg_notify('fa_events', …)`**
     from the statement (`api/ledger-statement-sql.ts`),
     and only for a row that inserted. There is no
     LISTEN and no SSE client.

@@ -58,7 +58,7 @@ export async function wipeMain(
             return 0;
         }
         const postgresUrl = requiredEnvBy(
-            'POSTGRES_URL',
+            'FA_POSTGRES_URL',
             (name) => Deno.env.get(name),
         );
         const sql = connectPostgres(

@@ -141,7 +141,7 @@ function usageText(): string {
         '                       Skips the seed.',
         '  --password SECRET    Auth password when',
         '                       --base-url is set.',
-        '                       MEASURE_PASSWORD also',
+        '                       FA_MEASURE_PASSWORD also',
         '                       accepted.',
         '  --help, -h           Show this help',
         '',
@@ -160,7 +160,7 @@ function usageText(): string {
         '  ./measure --profile --pages ideas,dashboard',
         '  ./measure --record --write-budgets',
         '    --base-url http://127.0.0.1:8080',
-        '    --password "$MEASURE_PASSWORD"',
+        '    --password "$FA_MEASURE_PASSWORD"',
         '',
     ].join('\n');
 }
@@ -363,8 +363,8 @@ async function main(): Promise<void> {
         && argv.includes('--base-url')
     )
         ? {
-            MEASURE_PASSWORD: Deno.env.get(
-                'MEASURE_PASSWORD',
+            FA_MEASURE_PASSWORD: Deno.env.get(
+                'FA_MEASURE_PASSWORD',
             ),
         }
         : {};
@@ -425,9 +425,9 @@ async function main(): Promise<void> {
     let localServe: MeasureServeEnv | null = null;
     if (needsLocalMeasureServer(cli)) {
         const serveEnv = readMeasureServeEnv({
-            POSTGRES_URL: Deno.env.get('POSTGRES_URL'),
-            JWT_HMAC_SIGNING_KEY: Deno.env.get(
-                'JWT_HMAC_SIGNING_KEY',
+            FA_POSTGRES_URL: Deno.env.get('FA_POSTGRES_URL'),
+            FA_JWT_HMAC_SIGNING_KEY: Deno.env.get(
+                'FA_JWT_HMAC_SIGNING_KEY',
             ),
         });
         if (serveEnv.kind === 'error') {
@@ -457,7 +457,7 @@ async function main(): Promise<void> {
     if (!exists(chromePath)) {
         throw new Error(
             `Chrome not found at: ${chromePath}`
-            + ' (set CHROME env to override)',
+            + ' (set FA_CHROME env to override)',
         );
     }
 
@@ -484,7 +484,7 @@ async function main(): Promise<void> {
             if (cli.password === null) {
                 throw new Error(
                     '--base-url requires --password'
-                    + ' or MEASURE_PASSWORD',
+                    + ' or FA_MEASURE_PASSWORD',
                 );
             }
             password = cli.password;
@@ -544,7 +544,7 @@ async function main(): Promise<void> {
             //    ./fusion-angle serve
             if (localServe === null) {
                 throw new Error(
-                    'missing required env POSTGRES_URL',
+                    'missing required env FA_POSTGRES_URL',
                 );
             }
             Deno.stderr.writeSync(enc.encode('Seeding Postgres …\n'));
@@ -567,9 +567,9 @@ async function main(): Promise<void> {
                     // operator's PG* tuning, and no
                     // Deno.env.toObject() is needed.
                     env: {
-                        POSTGRES_URL:
+                        FA_POSTGRES_URL:
                             localServe.postgresUrl,
-                        JWT_HMAC_SIGNING_KEY:
+                        FA_JWT_HMAC_SIGNING_KEY:
                             localServe.jwtHmacSigningKey,
                     },
                     stdout: 'piped',
@@ -620,11 +620,11 @@ async function main(): Promise<void> {
                     // Named overlay, not a spread; see
                     // the seed above.
                     env: {
-                        POSTGRES_URL:
+                        FA_POSTGRES_URL:
                             localServe.postgresUrl,
-                        JWT_HMAC_SIGNING_KEY:
+                        FA_JWT_HMAC_SIGNING_KEY:
                             localServe.jwtHmacSigningKey,
-                        PORT: String(port),
+                        FA_PORT: String(port),
                     },
                     stdin: 'null',
                     stdout: 'null',

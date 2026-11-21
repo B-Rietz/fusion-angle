@@ -18,7 +18,7 @@ Claude Code reads it through `CLAUDE.md`, a one-line
 ./bin/build            # executable ZIP to ~/Desktop/
 ./bin/build --no-zip dir/
 ./bin/worktree-add SLUG # .worktrees/SLUG, branch SLUG
-./bin/serve dir/ port  # ZIP hatch; PORT from argv
+./bin/serve dir/ port  # ZIP hatch; FA_PORT from argv
 ./bin/develop PORT --postgres mock-data|bootstrap
 ./bin/postgres-seed --postgres local --mock-data|--bootstrap
 ./bin/postgres-wipe --postgres local
@@ -91,9 +91,9 @@ commit per feature and run `./bin/test validate` before the
 operator's merge. Run `./bin/test validate browser` before a
 build, a deploy, or a walk.
 
-`./bin/serve` needs `POSTGRES_URL` and
-`JWT_HMAC_SIGNING_KEY` already set;
-`./bin/serve dir/ port` sets `PORT` from `port`.
+`./bin/serve` needs `FA_POSTGRES_URL` and
+`FA_JWT_HMAC_SIGNING_KEY` already set;
+`./bin/serve dir/ port` sets `FA_PORT` from `port`.
 `./bin/deploy --local`,
 `./bin/test postgres`, and a local `./bin/measure` sweep
 mint those for their children through `bin/compose-lib`
@@ -112,10 +112,10 @@ block the redeploy. Return then recomposes the site
 and restarts the server. The request log is a
 file beside the site; its path prints at
 startup. The process creates a fresh Postgres
-(`fusion-develop`), seeds it, and prints the
+(`fa-develop`), seeds it, and prints the
 seeded sign-ins once the site is up. On exit —
 including Ctrl-C and SIGTERM — it runs
-`docker compose -p fusion-develop down`.
+`docker compose -p fa-develop down`.
 Creating the database needs 127.0.0.1:5432
 free. Do not start a second server while that
 port and 5432 are held, and do not compose-down
@@ -128,10 +128,10 @@ development server, start this one and keep
 the rule below for the life of that process.
 The agent owns the browser. Keep the server's
 stdin open: a newline on it is Return. A fifo
-at `/tmp/fusion-develop-stdin`, held open by a
+at `/tmp/fa-develop-stdin`, held open by a
 long-lived writer, is the usual way; record
 that writer in
-`/tmp/fusion-develop-holder.pid`. After every
+`/tmp/fa-develop-holder.pid`. After every
 commit made while the server is up, send
 Return, then reload each changed page in
 browser-use (its MCP tools, or the CLI).
@@ -168,7 +168,7 @@ The sandbox cannot write `~/Library/Caches/deno`
 either, so `export DENO_DIR="$TMPDIR/deno-dir"` before
 any `deno` command and before `./bin/test` or `./bin/deploy`.
 It cannot write `/tmp` itself, so `export
-SHA_RESULT_CACHE_ROOT="$TMPDIR/fusion-angle-sha-result-cache"`
+FA_SHA_RESULT_CACHE_ROOT="$TMPDIR/fusion-angle-sha-result-cache"`
 too: without it every cached step says `cannot use` and
 runs for real.
 All are agent-environment accommodations, never baked
@@ -234,10 +234,10 @@ documentation check, the Postgres suite, and the browser
 suite each keep
 their stdout and stderr in the SHA result cache, under
 `/tmp/fusion-angle-sha-result-cache`
-(`SHA_RESULT_CACHE_ROOT` moves it), named by HEAD's SHA,
+(`FA_SHA_RESULT_CACHE_ROOT` moves it), named by HEAD's SHA,
 the step, `deno --version`, and `NO_COLOR`; the browser
 suite's name also carries what `Chrome --version` says,
-or `CHROME_DEBUG_URL`. No name carries a worker count,
+or `FA_CHROME_DEBUG_URL`. No name carries a worker count,
 which sets how many files run at once and never the
 result. A repeat
 replays both streams between two lines on stderr,
@@ -245,7 +245,7 @@ replays both streams between two lines on stderr,
 <time> on <sha>` and `sha-result-cache: replayed <step>;
 nothing ran`. Red never replays. A tree that turns dirty
 under a run neither reads nor writes the cache, and
-neither does `./bin/test` with `POSTGRES_URL` set. A replay
+neither does `./bin/test` with `FA_POSTGRES_URL` set. A replay
 runs nothing, so it
 reads no `DENO_JOBS` and refuses none. `check` and
 `schema` repeat in
@@ -273,7 +273,7 @@ COMMAND`, so a replay is not a run: it appends no sample
 and prints no line. `check`, `schema`, and the `--no-zip`
 build are never asked, and are timed as they stand.
 Each run appends one sample to `tool-durations.jsonl`
-under the git common dir (`TOOL_DURATIONS_PATH` moves
+under the git common dir (`FA_TOOL_DURATIONS_PATH` moves
 it; `/dev/null` there means no ledger: the step runs
 untimed and nothing is said), and a green run prints one
 `duration:` line on the script's own stderr, which is no
@@ -296,8 +296,8 @@ named in the test with its reason, when
 A test that spawns `./bin/test`, `bin/test-postgres`,
 `bin/test-browser`, `bin/build`, `./bin/deploy`,
 `./bin/measure`, or `./bin/develop` hands it a cache
-root and a ledger of its own, `SHA_RESULT_CACHE_ROOT`
-and `TOOL_DURATIONS_PATH` both, in the env of each
+root and a ledger of its own, `FA_SHA_RESULT_CACHE_ROOT`
+and `FA_TOOL_DURATIONS_PATH` both, in the env of each
 spawn. Each is a path the test made, or `/dev/null`,
 which means none. In this checkout the root is
 `/dev/null`, where a usable root would record a
@@ -338,12 +338,12 @@ opens one CDP WebSocket per file in
 crosses a test boundary — the reason lives in that
 script's own comment block.
 
-`./bin/test browser` needs Chrome (`CHROME` or
-`CHROME_DEBUG_URL`); it bundles with `deno bundle`
+`./bin/test browser` needs Chrome (`FA_CHROME` or
+`FA_CHROME_DEBUG_URL`); it bundles with `deno bundle`
 into `$TMPDIR` and runs
 `tests/browser/*.test.ts` under `deno test --parallel`,
 four files at a time (an exported `DENO_JOBS` wins) and
-one Chrome per file. Under `CHROME_DEBUG_URL` every file
+one Chrome per file. Under `FA_CHROME_DEBUG_URL` every file
 attaches to the one Chrome, so the files run one at a
 time. Either way it lands the mock seed once, before any
 file starts, into a read-only file in the run's
@@ -737,8 +737,8 @@ as a `--preload`, not an import.
 
 ### Required env is never logged
 
-`POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, and
-`PORT` are required. Never log them.
+`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, and
+`FA_PORT` are required. Never log them.
 
 ### Transaction bodies await only row ops
 

@@ -44,9 +44,9 @@ async function runDeploy(
     // signal only bounds the async output() — the
     // sync outputSync() ignores it and blocks
     // regardless.
-    // POSTGRES_URL and JWT_HMAC_SIGNING_KEY are
+    // FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY are
     // blanked deliberately: Deno.Command MERGES,
-    // and ./bin/test exports JWT_HMAC_SIGNING_KEY
+    // and ./bin/test exports FA_JWT_HMAC_SIGNING_KEY
     // ambiently, so omitting this would leak it
     // into the child. No case below reaches
     // ./bin/deploy past argument parsing (each exits
@@ -66,11 +66,11 @@ async function runDeploy(
         signal: AbortSignal.timeout(4000),
         env: {
             PATH: pathWithDockerStub(stamp),
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
             GIT_DIR: '/dev/null',
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
     }).output();
     const decoder = new TextDecoder();
@@ -244,9 +244,9 @@ Deno.test('deploy source owns the local stack', () => {
     assertNotMatch(src, /bin\/serve/);
     assertNotMatch(src, /bin\/build --no-zip/);
     assertNotMatch(src, /HTTP_SERVER_PORT/);
-    assertNotMatch(src, /echo \$POSTGRES_URL/);
-    assertNotMatch(src, /echo \$POSTGRES_PASSWORD/);
-    assertNotMatch(src, /echo \$JWT_HMAC_SIGNING_KEY/);
+    assertNotMatch(src, /echo \$FA_POSTGRES_URL/);
+    assertNotMatch(src, /echo \$FA_POSTGRES_PASSWORD/);
+    assertNotMatch(src, /echo \$FA_JWT_HMAC_SIGNING_KEY/);
     assertMatch(src, /\. "\$BIN\/compose-lib"/);
     assertMatch(src, /mint_compose_env "\$LOCAL_PORT"/);
     assertNotMatch(src, /openssl rand/);

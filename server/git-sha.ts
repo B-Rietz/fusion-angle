@@ -98,7 +98,7 @@ export function embeddedCommit(
 export function envCommit(
     read: (name: string) => string | undefined,
 ): RunningCommit | undefined {
-    const log = read('GIT_COMMIT_LOG');
+    const log = read('FA_GIT_COMMIT_LOG');
     if (log === undefined) return undefined;
     return commitLogOf(log);
 }

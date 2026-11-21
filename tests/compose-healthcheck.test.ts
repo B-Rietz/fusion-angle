@@ -8,7 +8,7 @@ Deno.test(
         );
         assertEquals(
             text.includes(
-                "Deno.env.get('PORT') + '/status'",
+                "Deno.env.get('FA_PORT') + '/status'",
             ),
             true,
         );

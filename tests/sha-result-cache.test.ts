@@ -86,8 +86,8 @@ async function sh(
         clearEnv: true,
         env: {
             PATH: searchPath(),
-            SHA_RESULT_CACHE_ROOT: scene.root,
-            TOOL_DURATIONS_PATH: NO_LEDGER,
+            FA_SHA_RESULT_CACHE_ROOT: scene.root,
+            FA_TOOL_DURATIONS_PATH: NO_LEDGER,
             GIT_CEILING_DIRECTORIES: scene.dir,
             ...HERMETIC_GIT,
             ...how.env,
@@ -132,7 +132,7 @@ const TIMER = ' timed() { local errexit=+e status;'
 // step never let go says so and fails with a status of
 // its own.
 const HELD_TOO_LONG = 97;
-const HOLD = ' exec 3<> "$RELEASE"; : > "$STARTED";'
+const HOLD = ' exec 3<> "$FA_RELEASE"; : > "$FA_STARTED";'
     + ' if ! read -t 20 -r _ <&3; then'
     + ' echo "the held step was never let go" >&2;'
     + ` exit ${HELD_TOO_LONG}; fi;`;
@@ -145,12 +145,12 @@ const HOLD = ' exec 3<> "$RELEASE"; : > "$STARTED";'
 // waits: a step the signal ended is past caring, and one
 // whose script alone was ended runs on. The job's status
 // is its own.
-const INTERRUPT = 'set -m; mkfifo "$RELEASE"; "$@" & job=$!;'
-    + ' until [ -e "$STARTED" ]'
+const INTERRUPT = 'set -m; mkfifo "$FA_RELEASE"; "$@" & job=$!;'
+    + ' until [ -e "$FA_STARTED" ]'
     + ' || ! kill -0 "$job" 2> /dev/null; do sleep 0.01; done;'
-    + ' kill -s "$SIGNAL" -- "$TARGET$job";'
+    + ' kill -s "$FA_SIGNAL" -- "$FA_TARGET$job";'
     + ' wait "$job"; status=$?;'
-    + ' exec 3<> "$RELEASE"; echo >&3; exit "$status"';
+    + ' exec 3<> "$FA_RELEASE"; echo >&3; exit "$status"';
 
 type Interruption = {
     readonly signal: 'HUP' | 'INT' | 'TERM';
@@ -180,14 +180,14 @@ async function interrupted(
         clearEnv: true,
         env: {
             PATH: searchPath(),
-            SHA_RESULT_CACHE_ROOT: scene.root,
-            TOOL_DURATIONS_PATH: NO_LEDGER,
+            FA_SHA_RESULT_CACHE_ROOT: scene.root,
+            FA_TOOL_DURATIONS_PATH: NO_LEDGER,
             GIT_CEILING_DIRECTORIES: scene.dir,
             ...HERMETIC_GIT,
-            STARTED: join(held, 'started'),
-            RELEASE: join(held, 'release'),
-            SIGNAL: how.interruption.signal,
-            TARGET: how.interruption.alone ? '' : '-',
+            FA_STARTED: join(held, 'started'),
+            FA_RELEASE: join(held, 'release'),
+            FA_SIGNAL: how.interruption.signal,
+            FA_TARGET: how.interruption.alone ? '' : '-',
             ...how.env,
         },
         signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
@@ -797,7 +797,7 @@ async () => {
         const losing = [
             'sh', '-c',
             'echo out; echo err >&2; echo ran >> "$0";'
-            + ' rm -rf "$SHA_RESULT_CACHE_ROOT"/*/aside.*',
+            + ' rm -rf "$FA_SHA_RESULT_CACHE_ROOT"/*/aside.*',
             scene.ran,
         ];
         const run = await replayOrRun(
@@ -840,7 +840,7 @@ async () => {
         const link = join(scene.dir, 'link');
         await Deno.symlink(target, link);
         for (const root of [join(file, 'root'), link]) {
-            const env = { SHA_RESULT_CACHE_ROOT: root };
+            const env = { FA_SHA_RESULT_CACHE_ROOT: root };
             const green = await sh(scene, {
                 cwd: scene.repo,
                 env,
@@ -950,7 +950,7 @@ async () => {
             script,
             'set -eu; . "$1";' + TIMER + ' step() {'
             + " trap 'echo cleaning;"
-            + ' echo cleaned >> "$CLEANED"\' EXIT;'
+            + ' echo cleaned >> "$FA_CLEANED"\' EXIT;'
             + HOLD + ' };'
             + ' replay_or_run demo -- timed step\n',
         );
@@ -961,7 +961,7 @@ async () => {
             const cleaned = join(scene.dir, `cleaned-${signal}`);
             const run = await interrupted(scene, {
                 cwd: scene.repo,
-                env: { CLEANED: cleaned },
+                env: { FA_CLEANED: cleaned },
                 job: [SHELL, script, LIBRARY],
                 interruption: { signal, alone: false },
             });
@@ -999,15 +999,15 @@ async () => {
         const script = join(scene.dir, 'script');
         await Deno.writeTextFile(
             script,
-            'PATH="$STUBS:$PATH"; set -eu; . "$1";'
-            + ' step() { echo ran >> "$RAN"; };'
+            'PATH="$FA_STUBS:$PATH"; set -eu; . "$1";'
+            + ' step() { echo ran >> "$FA_RAN"; };'
             + ' replay_or_run demo -- step\n',
         );
         const sha = await git(scene.repo, ['rev-parse', 'HEAD']);
         for (const [signal, status] of signals) {
             const run = await interrupted(scene, {
                 cwd: scene.repo,
-                env: { STUBS: stubs, RAN: scene.ran },
+                env: { FA_STUBS: stubs, FA_RAN: scene.ran },
                 job: [SHELL, script, LIBRARY],
                 interruption: { signal, alone: false },
             });
@@ -1109,8 +1109,8 @@ async function withReplica(
                     PATH: `${stubs}:${searchPath()}`,
                     CALLS: scene.ran,
                     UTC_PASS_STATUS: '0',
-                    SHA_RESULT_CACHE_ROOT: scene.root,
-                    TOOL_DURATIONS_PATH: NO_LEDGER,
+                    FA_SHA_RESULT_CACHE_ROOT: scene.root,
+                    FA_TOOL_DURATIONS_PATH: NO_LEDGER,
                     ...realDeno(),
                     ...env,
                 }),
@@ -1144,11 +1144,11 @@ async () => {
         );
         assertEquals(calls(), BOTH_PASSES);
 
-        // With POSTGRES_URL set the suite also runs its
+        // With FA_POSTGRES_URL set the suite also runs its
         // Postgres files against that database, and no
         // SHA names a database.
         const named = await run(
-            [], { POSTGRES_URL: 'postgres://stand-in' },
+            [], { FA_POSTGRES_URL: 'postgres://stand-in' },
         );
         assertStrictEquals(named.status, 0);
         assertNotMatch(named.stderr, REPLAYING);
@@ -1183,12 +1183,12 @@ async () => {
         assertEquals(calls(), ['deno test TZ=UTC']);
         assertEquals(entries(scene), []);
         // And where the cache is not asked at all: with
-        // POSTGRES_URL set no SHA names the run. The script
+        // FA_POSTGRES_URL set no SHA names the run. The script
         // refuses a dirty tree at its door, so a dirty one
         // no longer reaches the step.
         const unasked = await run([], {
             UTC_PASS_STATUS: '1',
-            POSTGRES_URL: 'postgres://stand-in',
+            FA_POSTGRES_URL: 'postgres://stand-in',
         });
         assertStrictEquals(unasked.status, 1);
         assertEquals(
@@ -1225,7 +1225,7 @@ Deno.test('the real test script times a run and never its replay',
 async () => {
     await withReplica(async ({ scene, run }) => {
         const ledger = join(scene.dir, 'tool-durations.jsonl');
-        const timed = { TOOL_DURATIONS_PATH: ledger };
+        const timed = { FA_TOOL_DURATIONS_PATH: ledger };
         const first = await run([], timed);
         assertStrictEquals(first.status, 0);
         assertNotMatch(first.stderr, REPLAYING);
@@ -1298,7 +1298,7 @@ async function withBrowserReplica(
             + '    test)\n'
             + '        [ -d "$TMPDIR" ] || exit 2\n'
             + '        echo "deno test $TMPDIR" >> "$CALLS"\n'
-            + '        if [ -n "${STARTED:-}" ]; then\n'
+            + '        if [ -n "${FA_STARTED:-}" ]; then\n'
             + `           ${HOLD}\n`
             + '        fi\n'
             + '        exit "$FILES_STATUS"\n'
@@ -1331,7 +1331,7 @@ async function withBrowserReplica(
         const standIns = {
             PATH: `${stubs}:${searchPath()}`,
             CALLS: scene.ran,
-            CHROME: join(stubs, 'chrome'),
+            FA_CHROME: join(stubs, 'chrome'),
             TMPDIR: tmp,
             BUNDLE_STATUS: '0',
             SEED_STATUS: '0',
@@ -1344,8 +1344,8 @@ async function withBrowserReplica(
             run: (env) =>
                 runInReplica(scene, './bin/test-browser', [], {
                     ...standIns,
-                    SHA_RESULT_CACHE_ROOT: scene.root,
-                    TOOL_DURATIONS_PATH: NO_LEDGER,
+                    FA_SHA_RESULT_CACHE_ROOT: scene.root,
+                    FA_TOOL_DURATIONS_PATH: NO_LEDGER,
                     ...env,
                 }),
             interrupt: (interruption) =>
@@ -1483,7 +1483,7 @@ Deno.test('the real browser script times a run and never its replay',
 async () => {
     await withBrowserReplica(async ({ scene, run }) => {
         const ledger = join(scene.dir, 'tool-durations.jsonl');
-        const timed = { TOOL_DURATIONS_PATH: ledger };
+        const timed = { FA_TOOL_DURATIONS_PATH: ledger };
         const taken = () =>
             samplesIn(ledger).map((sample) => [
                 sample.tool, sample.arguments, sample.exitStatus,

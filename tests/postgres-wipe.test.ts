@@ -58,5 +58,5 @@ Deno.test('render wipe command names the operator tool',
 Deno.test('the wipe wrapper runs without the signing key',
 () => {
     const src = Deno.readTextFileSync('bin/postgres-wipe');
-    assertNotMatch(src, /JWT_HMAC_SIGNING_KEY/);
+    assertNotMatch(src, /(FA_)?JWT_HMAC_SIGNING_KEY/);
 });

@@ -52,7 +52,7 @@
 # No cache failure sets an exit status: each says what
 # failed on stderr, and the step runs for real.
 
-: "${SHA_RESULT_CACHE_ROOT:=/tmp/fusion-angle-sha-result-cache}"
+: "${FA_SHA_RESULT_CACHE_ROOT:=/tmp/fusion-angle-sha-result-cache}"
 
 # Its body is a subshell that ignores SIGPIPE: a reader
 # who has left loses this line and never takes the caller
@@ -77,17 +77,17 @@ result_entry() {
     # would turn a red tree green: the root is this
     # user's own and closed to every other, even one
     # found open.
-    if ! mkdir -p -m 700 "$SHA_RESULT_CACHE_ROOT" \
+    if ! mkdir -p -m 700 "$FA_SHA_RESULT_CACHE_ROOT" \
             2>/dev/null \
-        || [ -L "$SHA_RESULT_CACHE_ROOT" ] \
-        || [ ! -O "$SHA_RESULT_CACHE_ROOT" ] \
-        || ! chmod 700 "$SHA_RESULT_CACHE_ROOT" \
+        || [ -L "$FA_SHA_RESULT_CACHE_ROOT" ] \
+        || [ ! -O "$FA_SHA_RESULT_CACHE_ROOT" ] \
+        || ! chmod 700 "$FA_SHA_RESULT_CACHE_ROOT" \
             2>/dev/null \
-        || ! mkdir -p "$SHA_RESULT_CACHE_ROOT/$sha" \
+        || ! mkdir -p "$FA_SHA_RESULT_CACHE_ROOT/$sha" \
             2>/dev/null
     then
         sha_result_cache_say \
-            "cannot use $SHA_RESULT_CACHE_ROOT;" \
+            "cannot use $FA_SHA_RESULT_CACHE_ROOT;" \
             "running without it"
         return 1
     fi
@@ -102,7 +102,7 @@ result_entry() {
             "cannot name $way; running without the cache"
         return 1
     fi
-    printf '%s\n' "$SHA_RESULT_CACHE_ROOT/$sha/$id"
+    printf '%s\n' "$FA_SHA_RESULT_CACHE_ROOT/$sha/$id"
 }
 
 # Print the id of the bytes at PATH, as they are on disk:

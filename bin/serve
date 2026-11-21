@@ -5,8 +5,8 @@ usage() {
     cat <<'USAGE'
 Usage: ./bin/serve dir/ port
   dir/   Bundle directory (trailing / required)
-  port   PORT (required; no default)
-  Requires POSTGRES_URL and JWT_HMAC_SIGNING_KEY.
+  port   FA_PORT (required; no default)
+  Requires FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY.
 USAGE
 }
 
@@ -22,7 +22,7 @@ if [ $# -ne 2 ]; then
 fi
 
 DIR="$1"
-PORT="$2"
+PORT_ARG="$2"
 
 case "$DIR" in
     */)
@@ -34,18 +34,18 @@ case "$DIR" in
         ;;
 esac
 
-if [ -z "${POSTGRES_URL:-}" ]; then
-    echo "Error: missing required env POSTGRES_URL" >&2
+if [ -z "${FA_POSTGRES_URL:-}" ]; then
+    echo "Error: missing required env FA_POSTGRES_URL" >&2
     exit 1
 fi
-if [ -z "${JWT_HMAC_SIGNING_KEY:-}" ]; then
+if [ -z "${FA_JWT_HMAC_SIGNING_KEY:-}" ]; then
     echo "Error: missing required env" \
-        "JWT_HMAC_SIGNING_KEY" >&2
+        "FA_JWT_HMAC_SIGNING_KEY" >&2
     exit 1
 fi
 
-export PORT="$PORT"
+export FA_PORT="$PORT_ARG"
 
 echo
-echo "Serving on http://localhost:$PORT/"
+echo "Serving on http://localhost:$FA_PORT/"
 cd "$DIR" && exec ./fusion-angle serve

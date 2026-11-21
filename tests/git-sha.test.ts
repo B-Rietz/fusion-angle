@@ -208,10 +208,10 @@ async () => {
 Deno.test('envCommit reads the log', () => {
     const log = SHA + ' ' + String(SECONDS) + ' x';
     assertEquals(
-        envCommit(reader({ GIT_COMMIT_LOG: log })),
+        envCommit(reader({ FA_GIT_COMMIT_LOG: log })),
         commitLogOf(log),
     );
-    assertEquals(envCommit(reader({ GIT_COMMIT_LOG: '' })),
+    assertEquals(envCommit(reader({ FA_GIT_COMMIT_LOG: '' })),
         undefined);
     assertEquals(envCommit(reader({})), undefined);
 });
@@ -240,7 +240,7 @@ async () => {
         clearEnv: true,
         env: {
             ...inherited,
-            GIT_COMMIT_LOG: SHA + ' ' + String(SECONDS),
+            FA_GIT_COMMIT_LOG: SHA + ' ' + String(SECONDS),
         },
         stderr: 'inherit',
     }).output();

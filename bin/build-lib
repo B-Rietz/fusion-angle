@@ -9,15 +9,16 @@
 
 # Fail when the artifact is empty or absent; report its
 # size otherwise — one voice for every emitted artifact.
+# The path prints relative to PREFIX, or as its basename
+# when PREFIX is empty.
 emitted() {
-    local label="$1" artifact="$2"
-    local name rel prefix
+    local label="$1" artifact="$2" prefix="$3"
+    local name rel
     name=$(basename "$artifact")
     if [ ! -s "$artifact" ]; then
         echo "ERROR: $name is empty or missing" >&2
         exit 1
     fi
-    prefix="${dest:-${BUILD_DIR:-}}"
     if [ -n "$prefix" ]; then
         rel="${artifact#"$prefix"/}"
     else
@@ -45,7 +46,7 @@ bundle_client() {
     fi
 
     emitted "Server bundle created" \
-        "$dest/assets/app.js"
+        "$dest/assets/app.js" "$dest"
 
     # Pre-app bootstrap scripts: extracted from former inline
     # <script> blocks so the page can run with a strict
@@ -57,7 +58,8 @@ bundle_client() {
         -o "$dest/assets/sidebar-restore.js" \
         web-app/app/sidebar-restore.ts
 
-    emitted "Bundle created" "$dest/assets/sidebar-restore.js"
+    emitted "Bundle created" \
+        "$dest/assets/sidebar-restore.js" "$dest"
 
     deno bundle --frozen \
         --platform browser \
@@ -66,7 +68,8 @@ bundle_client() {
         -o "$dest/assets/root-redirect.js" \
         web-app/app/root-redirect.ts
 
-    emitted "Bundle created" "$dest/assets/root-redirect.js"
+    emitted "Bundle created" \
+        "$dest/assets/root-redirect.js" "$dest"
 
     deno bundle --frozen \
         --platform browser \
@@ -75,7 +78,8 @@ bundle_client() {
         -o "$dest/assets/status-refresh.js" \
         web-app/app/status-refresh.ts
 
-    emitted "Bundle created" "$dest/assets/status-refresh.js"
+    emitted "Bundle created" \
+        "$dest/assets/status-refresh.js" "$dest"
 
     cp web-app/assets/*.woff2 "$dest/assets/"
     cp web-app/assets/favicon.ico "$dest/assets/"
@@ -104,7 +108,8 @@ bundle_client() {
 
     rm -f "$dest/styles.concat.css"
 
-    emitted "Styles created" "$dest/assets/styles.css"
+    emitted "Styles created" "$dest/assets/styles.css" \
+        "$dest"
 
     for f in web-app/app/styles/pages-*.css; do
         [ -f "$f" ] || continue
@@ -113,7 +118,8 @@ bundle_client() {
             --external '*.woff2' \
             --external '*.png' \
             -o "$dest/assets/$name.css" "$f"
-        emitted "Styles created" "$dest/assets/$name.css"
+        emitted "Styles created" "$dest/assets/$name.css" \
+            "$dest"
     done
     cp web-app/index.html "$dest/"
 

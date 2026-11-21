@@ -3,7 +3,7 @@ import { walkSync } from '@std/fs';
 
 // A test that spawns one of the scripts below hands it a
 // cache root and a ledger of the test's own:
-// SHA_RESULT_CACHE_ROOT and TOOL_DURATIONS_PATH, both, in
+// FA_SHA_RESULT_CACHE_ROOT and FA_TOOL_DURATIONS_PATH, both, in
 // the env of every such spawn. Those are the scripts
 // whose steps ask the SHA result cache and are timed into
 // the duration ledger, and the scripts that run them.
@@ -60,7 +60,7 @@ import { walkSync } from '@std/fs';
 // as `env` or a `deno run` of a program that spawns; a
 // shell in a file that builds a script's path from parts
 // and never spells it; and what value a name is given.
-const RESOURCES = ['SHA_RESULT_CACHE_ROOT', 'TOOL_DURATIONS_PATH'];
+const RESOURCES = ['FA_SHA_RESULT_CACHE_ROOT', 'FA_TOOL_DURATIONS_PATH'];
 
 // A script's path as source spells it. What follows the
 // name keeps bin/test from standing for bin/test-browser,

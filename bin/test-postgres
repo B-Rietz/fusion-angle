@@ -26,12 +26,12 @@ postgres_suite() {
 
     # This process never starts server; 8080 unblocks parse.
     mint_compose_env 8080
-    export COMPOSE_PROJECT_NAME="fusion-test-postgres-$$"
+    export COMPOSE_PROJECT_NAME="fa-test-postgres-$$"
     trap compose_down_once EXIT INT TERM
 
     docker compose up -d --wait postgres
 
-    export SCHEMA_NAME="fusion_test_$(date +%s)_$$"
+    export FA_SCHEMA_NAME="fa_test_$(date +%s)_$$"
     DENO_PG_TEST=(
         deno test --frozen --no-check
         --sanitize-ops --sanitize-resources

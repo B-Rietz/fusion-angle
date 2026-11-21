@@ -22,8 +22,8 @@ ruling is not evidence; the red test is.
 ### Invocation
 
 Use a fresh local Postgres via Docker. Do not set
-`POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, or
-`PORT` by hand — `./bin/deploy --local` mints them.
+`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, or
+`FA_PORT` by hand — `./bin/deploy --local` mints them.
 
 The walk runs in the checkout under test. If another
 checkout holds 8080, deploy on a free port; every
@@ -552,7 +552,7 @@ CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
 the main `tests/*.test.ts` suite and the
 `tests/tz/*.test.ts` timezone suite. Without
-`POSTGRES_URL` the main suite ignores one live-Postgres
+`FA_POSTGRES_URL` the main suite ignores one live-Postgres
 placeholder in each file `bin/test-postgres` names, and
 AT4 runs those files against its own Postgres; read
 their list there. The browser count is the summary line
@@ -595,7 +595,7 @@ same clean SHA is that SHA's result, and the entry
 passes. To run an entry for real, remove that SHA's
 directory under the cache root,
 `/tmp/fusion-angle-sha-result-cache/<sha>` or the same
-under `SHA_RESULT_CACHE_ROOT`.
+under `FA_SHA_RESULT_CACHE_ROOT`.
 
 - [ ] **AT1** Run `deno check --frozen api client shared
   server tests web-app`. PASS: exits 0; no diagnostics emitted.
@@ -618,7 +618,7 @@ under `SHA_RESULT_CACHE_ROOT`.
   reads `ok | N passed | 0 failed`, the main suite's
   with `| M ignored`: the live-Postgres placeholders,
   one in each file `bin/test-postgres` names, which skip
-  without `POSTGRES_URL`. Read N and M from that line.
+  without `FA_POSTGRES_URL`. Read N and M from that line.
   Pin: exploratory — the command is its own witness
 - [ ] **AT3** Run `./bin/test validate`. PASS: exits 0.
   It composes five steps, each also a form of its own:
@@ -653,7 +653,7 @@ under `SHA_RESULT_CACHE_ROOT`.
   owns its own Docker Postgres, not the
   walk DB, under a compose project of its
   own. The suite creates and drops
-  its own `fusion_test_*` schema. It runs
+  its own `fa_test_*` schema. It runs
   `TZ=UTC deno test --frozen --no-check
   --sanitize-ops --sanitize-resources`, one file at a
   time, over the files `bin/test-postgres` names, every
@@ -680,13 +680,13 @@ under `SHA_RESULT_CACHE_ROOT`.
   origin on the memory backend, one Chrome per file,
   four files at a time unless `DENO_JOBS` names another
   count, one Chrome browser context per test. Under
-  `CHROME_DEBUG_URL` every file attaches to that one
+  `FA_CHROME_DEBUG_URL` every file attaches to that one
   Chrome, so the files run one at a time, without
   `--parallel`. The ops sanitizer stays off:
   `useBrowser()` opens one CDP WebSocket per file in
   `Deno.test.beforeAll`, so its pending receive always
-  crosses a test boundary. Needs Chrome (`CHROME` or
-  `CHROME_DEBUG_URL`). PASS: exits 0, and its summary
+  crosses a test boundary. Needs Chrome (`FA_CHROME` or
+  `FA_CHROME_DEBUG_URL`). PASS: exits 0, and its summary
   line reads `ok | N passed | 0 failed`. `./bin/test
   validate browser` runs AT1–AT3 then AT5.
   Pin: exploratory — the command is its own witness
@@ -7798,7 +7798,7 @@ Operator prerequisites:
 - Credentials print once on **stdout**, never HTTP.
 
 Named residual: the backend emits
-`pg_notify('fusion_events', …)` inside the write
+`pg_notify('fa_events', …)` inside the write
 transaction. There is no LISTEN and no SSE client. A
 second browser context looking stale until it
 navigates is **PASS**, not FAIL. BroadcastChannel is

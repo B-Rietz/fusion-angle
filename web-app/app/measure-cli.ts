@@ -46,14 +46,14 @@ export function readMeasureServeEnv(
     env: MeasureEnv,
 ): { kind: 'ok'; env: MeasureServeEnv }
     | { kind: 'error'; message: string } {
-    const postgresUrl = env.POSTGRES_URL;
+    const postgresUrl = env.FA_POSTGRES_URL;
     if (postgresUrl === undefined || postgresUrl === '') {
         return {
             kind: 'error',
-            message: 'missing required env POSTGRES_URL',
+            message: 'missing required env FA_POSTGRES_URL',
         };
     }
-    const jwtHmacSigningKey = env.JWT_HMAC_SIGNING_KEY;
+    const jwtHmacSigningKey = env.FA_JWT_HMAC_SIGNING_KEY;
     if (
         jwtHmacSigningKey === undefined
         || jwtHmacSigningKey === ''
@@ -62,7 +62,7 @@ export function readMeasureServeEnv(
             kind: 'error',
             message:
                 'missing required env'
-                + ' JWT_HMAC_SIGNING_KEY',
+                + ' FA_JWT_HMAC_SIGNING_KEY',
         };
     }
     return {
@@ -323,7 +323,7 @@ export function parseMeasureArgv(
         };
     }
     if (password === null) {
-        const fromEnv = env.MEASURE_PASSWORD;
+        const fromEnv = env.FA_MEASURE_PASSWORD;
         if (
             fromEnv !== undefined
             && fromEnv.length > 0
@@ -336,7 +336,7 @@ export function parseMeasureArgv(
             kind: 'error',
             message:
                 '--base-url requires --password or'
-                + ' MEASURE_PASSWORD',
+                + ' FA_MEASURE_PASSWORD',
         };
     }
     // Profile defaults before finalize so --profile is

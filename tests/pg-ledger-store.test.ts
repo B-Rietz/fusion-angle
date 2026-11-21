@@ -4,7 +4,7 @@ import {
     assertRejects,
 } from '@std/assert';
 import postgres from 'postgres';
-import { FUSION_EVENTS_CHANNEL } from
+import { FA_EVENTS_CHANNEL } from
     '../api/advisory-lock.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { DATE_PLACEHOLDER } from '../api/ledger-root.ts';
@@ -40,13 +40,13 @@ import {
 } from '../shared/pair-root.ts';
 
 // Live pins for the ledger functions and the table.
-// Skip when POSTGRES_URL is unset so ./bin/test validate
+// Skip when FA_POSTGRES_URL is unset so ./bin/test validate
 // stays Postgres-free. One scratch schema; do not
 // share it. The session zone is not UTC, so a
 // function that follows TimeZone or DateStyle
 // cannot match.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
+const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NIL_UUID =
     '00000000-0000-0000-0000-000000000000';
@@ -84,16 +84,16 @@ const NO_SEPARATOR =
     + 'content-length: 5';
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_ledger_store';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
 }
@@ -263,7 +263,7 @@ function listenFor(url: string): {
     });
     let unlisten: (() => Promise<void>) | undefined;
     const ready = sql.listen(
-        FUSION_EVENTS_CHANNEL,
+        FA_EVENTS_CHANNEL,
         (payload) => {
             let taken = false;
             for (const waiter of [...waiters]) {
@@ -327,17 +327,17 @@ function listenFor(url: string): {
     };
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     Deno.test(
         'postgres ledger store skipped without'
-            + ' POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+            + ' FA_POSTGRES_URL',
+        { ignore: true }, // FA_POSTGRES_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(FA_POSTGRES_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const adapter = new BackedDbAdapter(
@@ -1327,7 +1327,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     Deno.test(
         'a land notifies once and a match is silent',
         async () => {
-            const ear = listenFor(POSTGRES_URL);
+            const ear = listenFor(FA_POSTGRES_URL);
             try {
                 await ear.opened();
                 const heard = ear.expect(
@@ -1662,7 +1662,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             const heads = await skipHeads(prefix);
             const landed = schema + '-skip-bell-landed';
             const skipped = schema + '-skip-bell-skipped';
-            const ear = listenFor(POSTGRES_URL);
+            const ear = listenFor(FA_POSTGRES_URL);
             try {
                 await ear.opened();
                 const heard = ear.expect(landed, LAND_WAIT_MS);

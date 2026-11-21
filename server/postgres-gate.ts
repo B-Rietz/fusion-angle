@@ -113,7 +113,7 @@ export function safeErrorMessage(
         return error.message;
     }
     if (error.message.startsWith(
-        'PORT ',
+        'FA_PORT ',
     )) {
         return error.message;
     }

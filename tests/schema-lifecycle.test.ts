@@ -80,20 +80,20 @@ Deno.test('DbAdapter has no snapshot dump or restore',
     );
 });
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
+const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_lifecycle';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
 }
@@ -111,17 +111,17 @@ function urlWithSearchPath(
     return parsed.href;
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     Deno.test(
         'postgres column types skipped without'
-        + ' POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        + ' FA_POSTGRES_URL',
+        { ignore: true }, // FA_POSTGRES_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(FA_POSTGRES_URL, schema),
     );
     const backend = new PostgresBackend(sql);
 

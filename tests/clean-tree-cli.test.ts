@@ -91,9 +91,9 @@ async function sceneAt(
             runInReplica(repository, script, args, {
                 PATH: `${stubs}:${searchPath()}`,
                 CALLS: calls,
-                CHROME: join(stubs, 'chrome'),
-                SHA_RESULT_CACHE_ROOT: root,
-                TOOL_DURATIONS_PATH: ledger,
+                FA_CHROME: join(stubs, 'chrome'),
+                FA_SHA_RESULT_CACHE_ROOT: root,
+                FA_TOOL_DURATIONS_PATH: ledger,
             }),
     });
 }

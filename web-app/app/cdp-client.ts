@@ -36,7 +36,7 @@ export async function pollUntil<T>(
 }
 
 export function chromeBinary(): string {
-    const chrome = Deno.env.get('CHROME');
+    const chrome = Deno.env.get('FA_CHROME');
     if (chrome) {
         return chrome;
     }
@@ -45,7 +45,7 @@ export function chromeBinary(): string {
             + '/Contents/MacOS/Google Chrome';
     }
     throw new Error(
-        'Chrome not found: set CHROME to the browser'
+        'Chrome not found: set FA_CHROME to the browser'
         + ' binary path (no default outside macOS)',
     );
 }

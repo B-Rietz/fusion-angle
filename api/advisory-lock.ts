@@ -8,7 +8,7 @@ import type { NotificationEvent } from
 
 export const ADVISORY_KEY_HEX_DIGITS = 13;
 
-export const FUSION_EVENTS_CHANNEL = 'fusion_events';
+export const FA_EVENTS_CHANNEL = 'fa_events';
 
 export const PG_NOTIFY_PAYLOAD_MAX_BYTES = 8000;
 

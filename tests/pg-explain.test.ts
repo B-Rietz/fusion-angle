@@ -28,10 +28,10 @@ import {
 import { ledgerFields } from './ledger-row.ts';
 
 // Live EXPLAIN pins for schema indexes. ./validate stays
-// Postgres-free: skip when POSTGRES_URL is unset. Private
+// Postgres-free: skip when FA_POSTGRES_URL is unset. Private
 // schema per file; do not share schemas across files.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
+const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const IDEA_COLLECTION = '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/';
@@ -59,16 +59,16 @@ const ORGANIZATION_ID_START = 50000;
 const IDENTITY_ID_START = 80000;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_explain';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
 }
@@ -359,16 +359,16 @@ function assertDocumentWalkPlan(text: string): void {
     assertNotMatch(text, /Seq Scan/);
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     Deno.test(
-        'postgres explain skipped without POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        'postgres explain skipped without FA_POSTGRES_URL',
+        { ignore: true }, // FA_POSTGRES_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(FA_POSTGRES_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const ideaId = id22(IDEA_N);

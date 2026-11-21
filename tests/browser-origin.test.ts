@@ -26,7 +26,7 @@ async () => {
     const staticRoot = Deno.makeTempDirSync({
         prefix: 'fusion-origin-',
     });
-    Deno.env.set('FUSION_ANGLE_STATIC_ROOT', staticRoot);
+    Deno.env.set('FA_STATIC_ROOT', staticRoot);
     const origin = await startOrigin();
     try {
         assert(
@@ -128,7 +128,7 @@ async () => {
         prefix: 'fusion-origin-',
     });
     try {
-        Deno.env.set('FUSION_ANGLE_STATIC_ROOT', staticRoot);
+        Deno.env.set('FA_STATIC_ROOT', staticRoot);
         const ideaId = generateIdentifier();
         await withOrigin(async (written) => {
             await withOrigin(async (beside) => {

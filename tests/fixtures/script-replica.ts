@@ -205,8 +205,8 @@ export async function runInReplica(
         clearEnv: true,
         env: {
             PATH: searchPath(),
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
             TMPDIR: repository.dir,
             GIT_CEILING_DIRECTORIES: repository.dir,
             ...HERMETIC_GIT,

@@ -45,10 +45,10 @@ import { openPoolToFullWidth } from './fixtures/open-pool.ts';
 // genesis, a seat removal under a flow PUT, a flow PUT
 // under a seat removal, a program member created under a
 // flow write, and two flow writes that do not wait on each
-// other. Skip when POSTGRES_URL is unset so
+// other. Skip when FA_POSTGRES_URL is unset so
 // ./validate stays Postgres-free.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
+const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const AT = '2026-01-01T00:00:00.000000Z';
 const REMOVED_AT = '2026-01-01T00:00:01.000000Z';
@@ -75,16 +75,16 @@ const PAUSED_ROSTER = 'fusion-angle-paused-roster';
 const PROBE_LIMIT = 10_000;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_races';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
 }
@@ -490,16 +490,16 @@ function delay(ms: number): Promise<void> {
     });
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     Deno.test(
-        'postgres races skipped without POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        'postgres races skipped without FA_POSTGRES_URL',
+        { ignore: true }, // FA_POSTGRES_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(FA_POSTGRES_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const db = new BackedDbAdapter(
@@ -511,7 +511,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     // A client of this schema whose backends carry
     // `application`, for the probe to name.
     const clientNamed = (application: string): SqlClient => {
-        const url = new URL(urlWithSearchPath(POSTGRES_URL, schema));
+        const url = new URL(urlWithSearchPath(FA_POSTGRES_URL, schema));
         url.searchParams.set('application_name', application);
         return connectPostgres(url.href);
     };
@@ -527,7 +527,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     ): Promise<RacedUnderPausedFlow> => {
         const flowSql = clientNamed(PAUSED_FLOW);
         const probe = connectPostgres(
-            urlWithSearchPath(POSTGRES_URL, schema),
+            urlWithSearchPath(FA_POSTGRES_URL, schema),
         );
         const seam = pausedAfterRosterRead(
             new PostgresBackend(flowSql), ORGANIZATION,
@@ -617,7 +617,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
         const token = await organizationToken();
         const id = generateIdentifier();
         const holder = connectPostgres(
-            urlWithSearchPath(POSTGRES_URL, schema),
+            urlWithSearchPath(FA_POSTGRES_URL, schema),
         );
         const documentLockKey = Number(await advisoryKey(
             'fusion.document.' + FLOW_PREFIX + id,
@@ -699,7 +699,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             )[0];
         assert(liveHead !== undefined);
         const holder = connectPostgres(
-            urlWithSearchPath(POSTGRES_URL, schema),
+            urlWithSearchPath(FA_POSTGRES_URL, schema),
         );
         let raced: Promise<[Response, Response]>
             | undefined;
@@ -894,7 +894,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             () => {},
         );
         const probe = connectPostgres(
-            urlWithSearchPath(POSTGRES_URL, schema),
+            urlWithSearchPath(FA_POSTGRES_URL, schema),
         );
         const flowId = generateIdentifier();
         try {

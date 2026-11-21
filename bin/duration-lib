@@ -15,7 +15,7 @@
 #
 # The ledger is tool-durations.jsonl under the git common
 # dir: every worktree shares it, it outlives a reboot,
-# and no working tree is dirtied. TOOL_DURATIONS_PATH
+# and no working tree is dirtied. FA_TOOL_DURATIONS_PATH
 # redirects it for a test. /dev/null there means no
 # ledger: the command runs, nothing is recorded, no
 # program is run for it, and nothing is said.
@@ -59,7 +59,7 @@ timed() {
     local sha worktree common porcelain tree ledger
     local begun errexit status
     begun=''
-    if [ "${TOOL_DURATIONS_PATH:-}" = /dev/null ]; then
+    if [ "${FA_TOOL_DURATIONS_PATH:-}" = /dev/null ]; then
         # No ledger: the command runs untimed.
         ledger=''
     elif ! sha=$(git rev-parse HEAD 2>/dev/null) \
@@ -75,7 +75,7 @@ timed() {
             tree=clean
         fi
         ledger="$common/tool-durations.jsonl"
-        ledger="${TOOL_DURATIONS_PATH:-$ledger}"
+        ledger="${FA_TOOL_DURATIONS_PATH:-$ledger}"
         if ! begun=$(deno run --frozen --no-prompt \
             --allow-sys=loadavg \
             web-app/app/tool-duration.ts begin \

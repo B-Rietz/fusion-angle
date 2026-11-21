@@ -14,7 +14,7 @@ import { Octets } from
     '../shared/http-message/octets.ts';
 import {
     ADVISORY_KEY_HEX_DIGITS,
-    FUSION_EVENTS_CHANNEL,
+    FA_EVENTS_CHANNEL,
     PG_NOTIFY_PAYLOAD_MAX_BYTES,
     POOL_MAX,
     advisoryKey,
@@ -83,7 +83,7 @@ async () => {
 });
 
 Deno.test('lock and notify constants stay named', () => {
-    assertStrictEquals(FUSION_EVENTS_CHANNEL, 'fusion_events');
+    assertStrictEquals(FA_EVENTS_CHANNEL, 'fa_events');
     assertStrictEquals(PG_NOTIFY_PAYLOAD_MAX_BYTES, 8000);
     assertStrictEquals(POOL_MAX, 10);
 });

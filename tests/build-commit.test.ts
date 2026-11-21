@@ -42,8 +42,8 @@ async function fetchedCommit(
         env: {
             ...HERMETIC_GIT,
             TMPDIR: scratchTmp,
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -139,8 +139,8 @@ async function shLibrary(
         args: ['-c', program, 'sh', arg],
         env: {
             ...HERMETIC_GIT,
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -203,11 +203,11 @@ async () => {
         args: [
             '-c',
             '. ./bin/compose-lib && mint_compose_env 8080'
-            + ' && printf %s "$FUSION_COMMIT_LOG_BASE64"',
+            + ' && printf %s "$FA_COMMIT_LOG_BASE64"',
         ],
         env: {
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -221,8 +221,8 @@ async () => {
 });
 
 const COMPOSE_LOG_ARG = new RegExp(
-    '^ {16}FUSION_COMMIT_LOG_BASE64: '
-    + '\\$\\{FUSION_COMMIT_LOG_BASE64:-\\}$',
+    '^ {16}FA_COMMIT_LOG_BASE64: '
+    + '\\$\\{FA_COMMIT_LOG_BASE64:-\\}$',
     'gm',
 );
 
@@ -232,11 +232,11 @@ Deno.test('every local image build receives the host log', () => {
         'COMMIT_LOG="$(commit_log . "$GIT_SHA")"',
     );
     const hostAt = build.indexOf(
-        'elif [ -n "${FUSION_COMMIT_LOG_BASE64:-}" ]; then',
+        'elif [ -n "${FA_COMMIT_LOG_BASE64:-}" ]; then',
     );
     const decodeAt = build.indexOf(
         'decoded_commit_log \\\n'
-        + '        "$FUSION_COMMIT_LOG_BASE64")"',
+        + '        "$FA_COMMIT_LOG_BASE64")"',
     );
     const renderAt = build.indexOf('fetched_commit \\');
     assertEquals(
@@ -249,14 +249,14 @@ Deno.test('every local image build receives the host log', () => {
     const runtimeAt = docker.indexOf(' AS runtime');
     const builder = docker.slice(0, runtimeAt);
     const argAt = builder.indexOf(
-        '\nARG FUSION_COMMIT_LOG_BASE64\n',
+        '\nARG FA_COMMIT_LOG_BASE64\n',
     );
     const runAt = builder.indexOf(
         'RUN ./bin/build --no-zip render-out/',
     );
     assertEquals(argAt > 0 && argAt < runAt, true);
     assertEquals(
-        docker.slice(runtimeAt).includes('FUSION_COMMIT_LOG'),
+        docker.slice(runtimeAt).includes('FA_COMMIT_LOG'),
         false,
     );
 

@@ -36,7 +36,7 @@ cd "$ROOT"
 #
 # --no-check: deno check covers tests/ in ./bin/test check;
 # checking again at run time buys nothing.
-# Permissions, named: env (signing key, TZ, POSTGRES_URL
+# Permissions, named: env (signing key, TZ, FA_POSTGRES_URL
 # skips), read (fixtures, scripts, source walkers),
 # write (temp dirs for the HTTP tests), net (127.0.0.1
 # listeners), run (the metafile test now spawns deno;
@@ -74,8 +74,10 @@ run_memory() {
             "'$workers'" >&2
         exit 1
     fi
-    JWT_HMAC_SIGNING_KEY="${JWT_HMAC_SIGNING_KEY:-test-hmac-signing-key}"
-    export JWT_HMAC_SIGNING_KEY
+    if [ -z "${FA_JWT_HMAC_SIGNING_KEY:-}" ]; then
+        FA_JWT_HMAC_SIGNING_KEY=test-hmac-signing-key
+    fi
+    export FA_JWT_HMAC_SIGNING_KEY
     ALLOW_RUN=deno,./bin/serve,./bin/deploy,sh,./bin/test,git
     ALLOW_RUN="$ALLOW_RUN,./bin/postgres-wipe"
     ALLOW_RUN="$ALLOW_RUN,./bin/postgres-seed"
@@ -290,7 +292,7 @@ run_api_docs() {
 # suites ask at their own doors, in the scripts this one
 # execs.
 #
-# With POSTGRES_URL set the memory suite also runs its
+# With FA_POSTGRES_URL set the memory suite also runs its
 # Postgres files against that database, and no SHA names
 # a database.
 #
@@ -300,7 +302,7 @@ run_api_docs() {
 # and schema are never asked, so each is timed as it
 # stands.
 replay_or_run_memory() {
-    if [ -n "${POSTGRES_URL:-}" ]; then
+    if [ -n "${FA_POSTGRES_URL:-}" ]; then
         timed './bin/test memory' run_memory
     else
         replay_or_run memory -- timed './bin/test memory' run_memory

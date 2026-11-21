@@ -57,7 +57,7 @@ async function runGun(
 ): Promise<GunResult> {
     const dockerStamp = join(scratchDirectory(), 'called');
     const renderStamp = join(scratchDirectory(), 'called');
-    // POSTGRES_URL and JWT_HMAC_SIGNING_KEY are
+    // FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY are
     // blanked deliberately: ./bin/test exports the
     // latter ambiently, and a merge would leak it.
     // signal only bounds the async output(). The
@@ -73,10 +73,10 @@ async function runGun(
                 dockerStamp,
                 renderStamp,
             ),
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
             ...(home === undefined ? {} : { HOME: home }),
         },
     }).output();

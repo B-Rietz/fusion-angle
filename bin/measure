@@ -8,7 +8,7 @@ set -euo pipefail
 #   --profile (API counts + page-init outside
 #   fetch/render; defaults: 4 pages, 1 run),
 #   --base-url URL (existing origin; skip spawn/seed),
-#   --password SECRET (or MEASURE_PASSWORD),
+#   --password SECRET (or FA_MEASURE_PASSWORD),
 #   --help / -h
 #
 # Permissions, named: read (the module graph, the Chrome
@@ -17,9 +17,9 @@ set -euo pipefail
 # plus budgets, history, and the visualizer HTML); net
 # (the measured origin, Chrome's debug port, and the
 # free-port probe); env granted per option. Help and
-# bare --visualize read none. --base-url reads CHROME
-# and MEASURE_PASSWORD. A local spawn reads CHROME,
-# the signing key, and POSTGRES_URL.
+# bare --visualize read none. --base-url reads FA_CHROME
+# and FA_MEASURE_PASSWORD. A local spawn reads FA_CHROME,
+# the signing key, and FA_POSTGRES_URL.
 #
 # A local spawn owns its compose stack: this wrapper
 # mints the secrets (ambient ones are never read), names
@@ -30,7 +30,7 @@ set -euo pipefail
 #
 # --allow-run is unscoped, as in ./bin/test-browser,
 # because two of its targets are known only at run time:
-# Chrome's path comes from CHROME, and ./fusion-angle is
+# Chrome's path comes from FA_CHROME, and ./fusion-angle is
 # spawned with cwd set to a fresh mktemp directory —
 # Deno checks a scoped entry against THIS process's cwd,
 # where no such file exists. The rest of the list is git,
@@ -70,11 +70,11 @@ if $needs_help \
 then
     env_flag=""
 elif $needs_base_url; then
-    env_flag="--allow-env=CHROME,MEASURE_PASSWORD"
+    env_flag="--allow-env=FA_CHROME,FA_MEASURE_PASSWORD"
 else
-    env_flag="--allow-env=CHROME,JWT_HMAC_SIGNING_KEY,POSTGRES_URL"
+    env_flag="--allow-env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_URL"
     mint_compose_env 8080
-    export COMPOSE_PROJECT_NAME="fusion-measure-$$"
+    export COMPOSE_PROJECT_NAME="fa-measure-$$"
     trap compose_down_once EXIT INT TERM
 fi
 

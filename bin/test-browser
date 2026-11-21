@@ -5,7 +5,7 @@ set -euo pipefail
 # client into $TMPDIR, then runs
 # tests/browser/*.test.ts, each test against an
 # in-process origin of its own on the memory backend.
-# Needs Chrome: CHROME (binary) or CHROME_DEBUG_URL (a
+# Needs Chrome: FA_CHROME (binary) or FA_CHROME_DEBUG_URL (a
 # running Chrome's browser WebSocket URL).
 
 BIN="$(cd "$(dirname "$0")" && pwd)"
@@ -26,22 +26,25 @@ source "$BIN/clean-tree-lib"
 # it looks for a browser.
 require_clean_tree
 
-if [ -z "${CHROME_DEBUG_URL:-}" ]; then
-    CHROME="${CHROME:-/Applications/Google Chrome.app}"
-    CHROME="${CHROME%/}"
-    if [ -d "$CHROME" ]; then
-        CHROME="$CHROME/Contents/MacOS/Google Chrome"
+if [ -z "${FA_CHROME_DEBUG_URL:-}" ]; then
+    FA_CHROME="${FA_CHROME:-/Applications/Google Chrome.app}"
+    FA_CHROME="${FA_CHROME%/}"
+    if [ -d "$FA_CHROME" ]; then
+        FA_CHROME="$FA_CHROME/Contents/MacOS/Google Chrome"
     fi
-    if [ ! -x "$CHROME" ]; then
-        echo "Error: Chrome not found; set CHROME to" \
-            "the binary or CHROME_DEBUG_URL to a" \
+    if [ ! -x "$FA_CHROME" ]; then
+        echo "Error: Chrome not found; set FA_CHROME to" \
+            "the binary or FA_CHROME_DEBUG_URL to a" \
             "running Chrome" >&2
         exit 1
     fi
-    export CHROME
+    export FA_CHROME
 fi
 
-export JWT_HMAC_SIGNING_KEY="${JWT_HMAC_SIGNING_KEY:-test-hmac-signing-key}"
+if [ -z "${FA_JWT_HMAC_SIGNING_KEY:-}" ]; then
+    FA_JWT_HMAC_SIGNING_KEY=test-hmac-signing-key
+fi
+export FA_JWT_HMAC_SIGNING_KEY
 
 browser_suite() {
     # One directory holds the run: the bundle, and every
@@ -53,7 +56,7 @@ browser_suite() {
     trap 'rm -rf "$RUN_DIR"' EXIT
     BUNDLE="$RUN_DIR/site"
     bundle_client "$BUNDLE" > /dev/null
-    export FUSION_ANGLE_STATIC_ROOT="$BUNDLE"
+    export FA_STATIC_ROOT="$BUNDLE"
     mkdir "$RUN_DIR/tmp"
 
     # One mock seed for the run, landed here before any
@@ -66,10 +69,10 @@ browser_suite() {
     # before any test. The landing reads one variable, the
     # signing key that tests/hmac-test-key.ts sets when it
     # is absent.
-    export FUSION_ANGLE_BROWSER_SEED="$RUN_DIR/seed.json"
-    TZ=UTC deno run --frozen --allow-env=JWT_HMAC_SIGNING_KEY \
+    export FA_BROWSER_SEED="$RUN_DIR/seed.json"
+    TZ=UTC deno run --frozen --allow-env=FA_JWT_HMAC_SIGNING_KEY \
         --allow-write="$RUN_DIR" \
-        tests/browser/land-run-seed.ts "$FUSION_ANGLE_BROWSER_SEED"
+        tests/browser/land-run-seed.ts "$FA_BROWSER_SEED"
 
     # A launched Chrome is one per file, so the files run
     # together, four at a time. The operator often runs
@@ -81,7 +84,7 @@ browser_suite() {
     # at a time.
     BROWSER_FILE_WORKERS=4
     SCHEDULE=''
-    if [ -z "${CHROME_DEBUG_URL:-}" ]; then
+    if [ -z "${FA_CHROME_DEBUG_URL:-}" ]; then
         SCHEDULE='--parallel'
         export DENO_JOBS="${DENO_JOBS:-$BROWSER_FILE_WORKERS}"
     fi
@@ -121,10 +124,10 @@ browser_suite() {
 # count is left out: it sets how many files run at once,
 # never which tests run or what they assert. The timer
 # is inside each ask, so a replay is never a sample.
-if [ -n "${CHROME_DEBUG_URL:-}" ]; then
-    replay_or_run "browser $CHROME_DEBUG_URL" -- \
+if [ -n "${FA_CHROME_DEBUG_URL:-}" ]; then
+    replay_or_run "browser $FA_CHROME_DEBUG_URL" -- \
         timed './bin/test browser' browser_suite
-elif BROWSER="$("$CHROME" --version 2>/dev/null)" \
+elif BROWSER="$("$FA_CHROME" --version 2>/dev/null)" \
     && [ -n "$BROWSER" ]
 then
     replay_or_run "browser $BROWSER" -- \

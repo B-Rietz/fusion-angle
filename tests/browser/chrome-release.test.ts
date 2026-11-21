@@ -8,7 +8,7 @@ import { releaseChrome } from './fixtures.ts';
 
 // An attached run launches no Chrome and may have none it
 // could launch, so it has no release to pin.
-const ATTACHED = Deno.env.get('CHROME_DEBUG_URL');
+const ATTACHED = Deno.env.get('FA_CHROME_DEBUG_URL');
 
 // A Chrome still exiting writes into its profile, so the
 // profile may go only once the killed Chrome is gone. The

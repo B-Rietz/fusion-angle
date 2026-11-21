@@ -23,7 +23,7 @@ import { Octets } from '../shared/http-message/octets.ts';
 import type { NotificationEvent } from
     '../shared/notifications.ts';
 import {
-    FUSION_EVENTS_CHANNEL,
+    FA_EVENTS_CHANNEL,
     notifyPayload,
 } from './advisory-lock.ts';
 import {
@@ -362,7 +362,7 @@ function postgresTx(
                     const payload = notifyPayload(event);
                     await sql.query`
                         SELECT pg_notify(
-                            ${FUSION_EVENTS_CHANNEL},
+                            ${FA_EVENTS_CHANNEL},
                             ${payload}
                         )
                     `;

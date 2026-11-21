@@ -61,18 +61,18 @@ fi
 # A checkout embeds the commit log of git rev-parse HEAD.
 # A local Docker build may hold only a worktree's .git
 # pointer: compose passes the host's log as
-# FUSION_COMMIT_LOG_BASE64 instead. Render deletes .git
+# FA_COMMIT_LOG_BASE64 instead. Render deletes .git
 # and passes RENDER_GIT_COMMIT and RENDER_GIT_REPO_SLUG
 # as build args: the build fetches that commit from the
 # public repository and reads the log from it.
 GIT_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
 if [[ "$GIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
     COMMIT_LOG="$(commit_log . "$GIT_SHA")"
-elif [ -n "${FUSION_COMMIT_LOG_BASE64:-}" ]; then
+elif [ -n "${FA_COMMIT_LOG_BASE64:-}" ]; then
     if ! COMMIT_LOG="$(decoded_commit_log \
-        "$FUSION_COMMIT_LOG_BASE64")"
+        "$FA_COMMIT_LOG_BASE64")"
     then
-        echo "Error: FUSION_COMMIT_LOG_BASE64 is not" \
+        echo "Error: FA_COMMIT_LOG_BASE64 is not" \
             "a commit log." >&2
         exit 1
     fi
@@ -81,7 +81,7 @@ else
     then
         echo "Error: no commit SHA to embed." \
             "git rev-parse HEAD failed," \
-            "FUSION_COMMIT_LOG_BASE64 is empty, and" \
+            "FA_COMMIT_LOG_BASE64 is empty, and" \
             "RENDER_GIT_COMMIT is not 40 lowercase hex." \
             >&2
         exit 1
@@ -160,19 +160,20 @@ ENTRY
         --config "$ROOT/deno.json" \
         --include "$BUILD_DIR/site" \
         --allow-net \
-        --allow-env=POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
+        --allow-env=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
 PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,\
 PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,\
 PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS,\
 PGSSLMODE,PGCHANNELBINDING,PGCHANNEL_BINDING,PGMIN,\
 PGQUEUE_TIMEOUT,PGQUERY_TIMEOUT,PGCANCEL_TIMEOUT,\
 PGSCHEDULER,PGINFER,PGSLOT,\
-JWT_HMAC_SIGNING_KEY,PORT,TRUSTED_PROXY_HOPS \
+FA_JWT_HMAC_SIGNING_KEY,FA_PORT,FA_TRUSTED_PROXY_HOPS \
         ${TARGET_FLAG} \
         -o "$BUILD_DIR/fusion-angle" \
         "$BUILD_DIR/main.ts"
 
-    emitted "Executable created" "$BUILD_DIR/fusion-angle"
+    emitted "Executable created" "$BUILD_DIR/fusion-angle" \
+        "$BUILD_DIR"
 
     if [ "$NO_ZIP" = true ]; then
         echo "Bundle: $BUILD_DIR"

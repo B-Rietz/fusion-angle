@@ -53,11 +53,11 @@ async function runTest(
         args,
         signal: AbortSignal.timeout(4000),
         env: {
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
             GIT_DIR: '/dev/null',
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
             ...env,
         },
     }).output();
@@ -425,7 +425,11 @@ Deno.test('test-postgres mints its stack through compose-lib',
     assertMatch(src, /mint_compose_env 8080/);
     assertMatch(
         src,
-        /COMPOSE_PROJECT_NAME="fusion-test-postgres-\$\$"/,
+        /COMPOSE_PROJECT_NAME="fa-test-postgres-\$\$"/,
+    );
+    assertMatch(
+        src,
+        /export FA_SCHEMA_NAME="fa_test_\$\(date \+%s\)_\$\$"/,
     );
     assertMatch(src, /trap compose_down_once EXIT INT TERM/);
     assertNotMatch(src, /openssl rand/);
@@ -441,7 +445,7 @@ Deno.test('test-browser runs files together only unattached',
     const src = Deno.readTextFileSync('bin/test-browser');
     const suite = functionBody(src, 'browser_suite');
     const guard = "    SCHEDULE=''\n"
-        + '    if [ -z "${CHROME_DEBUG_URL:-}" ]; then\n'
+        + '    if [ -z "${FA_CHROME_DEBUG_URL:-}" ]; then\n'
         + "        SCHEDULE='--parallel'\n";
     assert(suite.includes(guard), 'unattached guard missing');
     const named = src.split('\n').filter((line) =>
@@ -466,13 +470,13 @@ Deno.test('test-browser lands one seed before the files',
         Deno.readTextFileSync('bin/test-browser'),
         'browser_suite',
     );
-    const named = 'export FUSION_ANGLE_BROWSER_SEED='
+    const named = 'export FA_BROWSER_SEED='
         + '"$RUN_DIR/seed.json"\n';
     const run = 'deno run --frozen'
-        + ' --allow-env=JWT_HMAC_SIGNING_KEY \\\n'
+        + ' --allow-env=FA_JWT_HMAC_SIGNING_KEY \\\n'
         + '        --allow-write="$RUN_DIR" \\\n';
     const landed = 'tests/browser/land-run-seed.ts'
-        + ' "$FUSION_ANGLE_BROWSER_SEED"\n';
+        + ' "$FA_BROWSER_SEED"\n';
     const namedAt = suite.indexOf(named);
     const runAt = suite.indexOf(run);
     const landedAt = suite.indexOf(landed);
@@ -506,9 +510,9 @@ Deno.test('test-browser asks the result cache per browser',
     const timed = ' -- \\\n'
         + "        timed './bin/test browser' browser_suite\n";
     assertStringIncludes(
-        src, 'replay_or_run "browser $CHROME_DEBUG_URL"' + timed,
+        src, 'replay_or_run "browser $FA_CHROME_DEBUG_URL"' + timed,
     );
-    assertMatch(src, /BROWSER="\$\("\$CHROME" --version/);
+    assertMatch(src, /BROWSER="\$\("\$FA_CHROME" --version/);
     // A Chrome that says nothing names no browser.
     assertMatch(src, /&& \[ -n "\$BROWSER" \]\nthen\n/);
     assertStringIncludes(

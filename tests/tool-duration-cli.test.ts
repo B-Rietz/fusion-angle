@@ -58,8 +58,8 @@ async function spawned(
         args,
         signal: AbortSignal.timeout(SPAWN_BOUND_MS),
         env: {
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: ledger,
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: ledger,
             ...env,
         },
     }).output();
@@ -485,7 +485,7 @@ async function runTest(
         runs.push(await runInReplica(
             repository, `./${TEST}`, args,
             {
-                TOOL_DURATIONS_PATH: ledger,
+                FA_TOOL_DURATIONS_PATH: ledger,
                 ...realDeno(),
                 ...env,
             },
@@ -519,8 +519,8 @@ Deno.test('./bin/test browser with no Chrome records nothing',
 async () => {
     const ledger = freshLedgerPath();
     const result = await runTest(['browser'], ledger, {
-        CHROME: '/nonexistent/chrome',
-        CHROME_DEBUG_URL: '',
+        FA_CHROME: '/nonexistent/chrome',
+        FA_CHROME_DEBUG_URL: '',
     });
     assertStrictEquals(result.status, 1);
     assertMatch(result.stderr, /Chrome not found/);

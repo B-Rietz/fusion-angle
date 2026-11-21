@@ -1,4 +1,4 @@
-// Mint/verify require JWT_HMAC_SIGNING_KEY. Tests that
+// Mint/verify require FA_JWT_HMAC_SIGNING_KEY. Tests that
 // import token-fixtures or this module get a deterministic
 // key so a bare `deno test` run — skipping ./bin/test's own
 // export — still signs.
@@ -9,11 +9,11 @@ import { setPasswordHasher } from
 import { testHashPassword } from './mock-seed.ts';
 
 if (
-    Deno.env.get('JWT_HMAC_SIGNING_KEY') === undefined
-    || Deno.env.get('JWT_HMAC_SIGNING_KEY') === ''
+    Deno.env.get('FA_JWT_HMAC_SIGNING_KEY') === undefined
+    || Deno.env.get('FA_JWT_HMAC_SIGNING_KEY') === ''
 ) {
     Deno.env.set(
-        'JWT_HMAC_SIGNING_KEY', 'test-hmac-signing-key',
+        'FA_JWT_HMAC_SIGNING_KEY', 'test-hmac-signing-key',
     );
 }
 setPasswordHasher(testHashPassword);
