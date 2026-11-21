@@ -6163,7 +6163,7 @@ FSM, unlike `flows/detail`).
   as "—" via `DISPLAY_ABSENT`), a "Connections" card
   (Identity Providers / Tokens buttons), and — for a
   person — an "Erase PII" button
-  (`#identity-erase-btn`). A service identity instead
+  (`#identity-remove-btn`). A service identity instead
   shows no Credentials card and NO erase button (only
   persons carry erasable PII). Source:
   `web-app/identities/index.ts` (`onListClick`),
@@ -6180,7 +6180,7 @@ FSM, unlike `flows/detail`).
        Information card, and never the secret); exploratory — the live
        click-through navigation and the erase button's
        presence for a person versus its absence for a
-       service (neither test asserts `#identity-erase-btn`
+       service (neither test asserts `#identity-remove-btn`
        directly)
 - [ ] **G46** On Jessica Park's identity detail (any
   Stark-visible person row other than the signed-in admin
@@ -6191,12 +6191,12 @@ FSM, unlike `flows/detail`).
   (`identityByEmail`, `api/authentication.ts`); erasing
   her PII would remove that row and strand all three
   later cases unable to sign her in), click "Erase PII"
-  (`#identity-erase-btn`) to open the native `<dialog
-  id="confirm-erase-dialog">` (`role="alertdialog"`,
+  (`#identity-remove-btn`) to open the native `<dialog
+  id="confirm-remove-dialog">` (`role="alertdialog"`,
   title "Erase personal information?", body "The identity
   itself survives; only its personal information is
   erased."); confirm via the
-  `data-action="confirm-erase"` button. PASS:
+  `data-action="confirm-remove"` button. PASS:
   `deleteIdentityPii` runs, a "Personal information
   erased" toast appears, and the view re-renders in
   place — the name becomes "Identity without PII"
@@ -6208,9 +6208,9 @@ FSM, unlike `flows/detail`).
   the bodyless DELETE tombstone (head). Erased name
   remains in superseded pairs; derived reads and login
   show none. Cancel/Escape
-  (`data-dialog-cancel="confirm-erase"`) leaves the PII
+  (`data-dialog-cancel="confirm-remove"`) leaves the PII
   unchanged. Source: `web-app/identities/detail.ts`
-  (`performErase` → `deleteIdentityPii`). Drive the
+  (`performRemove` → `deleteIdentityPii`). Drive the
   native `<dialog>` directly — no `window.confirm` stub
   needed.
   Pin: tests/adapters-identities.test.ts 'getMemberPii is

@@ -2182,7 +2182,7 @@ Off the critical path; each with its oracle.
   - The Erase PII button present for a person and absent
     for a service (G45) — Layer 1; neither
     `presenter-identity-detail.test.ts` fixture asserts
-    `#identity-erase-btn` either way
+    `#identity-remove-btn` either way
   - The sent invitation row's "Invited {date}" sub-line
     (`buildSentRow`,
     `web-app/app/presenters/invitation-list.ts:76`) and

@@ -248,12 +248,12 @@ function buildLinksCard(
         </div>`;
 }
 
-function buildEraseButton(): SafeHtml {
+function buildRemoveButton(): SafeHtml {
     return html`
         <button
             class="btn btn-outline gap-2"
-            id="identity-erase-btn"
-            data-identity-action="erase">
+            id="identity-remove-btn"
+            data-identity-action="remove">
             Erase PII
         </button>`;
 }
@@ -300,7 +300,7 @@ export class IdentityDetailPresenter {
             container,
             '.identity-actions-slot',
             this.#view.identity.isPerson()
-                ? buildEraseButton()
+                ? buildRemoveButton()
                 : html``,
         );
         mutateSlot(

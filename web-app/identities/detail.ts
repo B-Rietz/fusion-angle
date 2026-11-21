@@ -175,7 +175,7 @@ function bindListeners(container: HTMLElement): void {
         'click', e => void onClick(e),
         { signal },
     );
-    // The erase dialog sits outside the page container, so its
+    // The remove dialog sits outside the page container, so its
     // cancel/backdrop clicks route through a document delegate —
     // one voice with every other dialog surface.
     document.addEventListener(
@@ -189,13 +189,13 @@ function bindListeners(container: HTMLElement): void {
         { signal },
     );
     $required(
-        '[data-action="confirm-erase"]',
+        '[data-action="confirm-remove"]',
         document,
     ).addEventListener(
         'click',
         () => {
-            closeDialog('confirm-erase');
-            void performErase();
+            closeDialog('confirm-remove');
+            void performRemove();
         },
         { signal },
     );
@@ -266,8 +266,8 @@ async function onClick(e: MouseEvent): Promise<void> {
         navigateTo('identities');
         return;
     }
-    if (action === 'erase') {
-        openDialog('confirm-erase');
+    if (action === 'remove') {
+        openDialog('confirm-remove');
         return;
     }
     if (action === 'registration') {
@@ -276,7 +276,7 @@ async function onClick(e: MouseEvent): Promise<void> {
     }
 }
 
-async function performErase(): Promise<void> {
+async function performRemove(): Promise<void> {
     if (!currentId || !pageContainer || !lastLoaded) return;
     try {
         await deleteIdentityPii(
