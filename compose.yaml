@@ -61,6 +61,10 @@ services:
             FA_PORT: ${FA_PORT:?required}
             FA_POSTGRES_URL: *api-url
             FA_JWT_HMAC_SIGNING_KEY: ${FA_JWT_HMAC_SIGNING_KEY:?required}
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
+        entrypoint:
+            - ./render-out/fusion-angle
+            - serve
         ports:
             - 127.0.0.1:${FA_PORT:?required}:${FA_PORT:?required}
         stop_grace_period: 15s
@@ -93,6 +97,7 @@ services:
                 condition: service_healthy
         environment:
             FA_POSTGRES_URL: *owner-url
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle
             - seed
@@ -110,6 +115,7 @@ services:
                 condition: service_healthy
         environment:
             FA_POSTGRES_URL: *owner-url
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle
             - wipe

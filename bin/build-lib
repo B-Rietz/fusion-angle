@@ -136,6 +136,15 @@ bundle_client() {
         web-app/app/hash-static.ts --gzip "$dest"
 }
 
+# Write the build record ./bin/serve reads: the head
+# sha of the commit log LOG the executable embeds, 40 hex
+# and one newline, to DIR/FA_GIT_SHA beside the
+# executable, so a ZIP and render-out/ both carry it.
+write_build_record() {
+    local dir="$1" log="$2"
+    printf '%s\n' "${log%% *}" > "$dir/FA_GIT_SHA"
+}
+
 # Print the commit log /status reads, from the repository
 # at DIR: REV's line, then REV's first-parent line from
 # REV itself, newest first, one `%H %ct %s` line each;

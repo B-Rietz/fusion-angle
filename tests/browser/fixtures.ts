@@ -26,6 +26,7 @@ import type { StorageBackend } from '../../api/db.ts';
 import type { MessagePairEntity } from
     '../../shared/types.ts';
 import { testHashPassword } from '../mock-seed.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 import { organizationToken } from
     '../token-fixtures.ts';
 import {
@@ -256,10 +257,10 @@ function seededOnce(): Promise<FileSeed> {
     return fileSeed;
 }
 
-// A status test fixes the commit, so no refresh waits on
-// git, and widens the API's wait past a loaded machine's.
+// Every origin names its build. A status test also widens
+// the API's wait past a loaded machine's.
 export async function startOrigin(
-    status?: Pick<HttpListenOptions, 'commit' | 'apiStatusWaitMs'>,
+    listen: Pick<HttpListenOptions, 'commit' | 'apiStatusWaitMs'>,
 ): Promise<Origin> {
     const staticRoot =
         Deno.env.get('FA_STATIC_ROOT');
@@ -276,7 +277,7 @@ export async function startOrigin(
         staticRoot,
         port: 0,
         host: '127.0.0.1',
-        ...status,
+        ...listen,
     });
     return {
         baseUrl: `http://127.0.0.1:${listener.port}`,
@@ -844,7 +845,7 @@ export async function withAdminPage(
         // the context closes its targets, so page.close()
         // is redundant — and a redundant reject would
         // strand the listener.
-        const origin = await startOrigin();
+        const origin = await startOrigin({ commit: TEST_COMMIT });
         try {
             const page = await browser.newPage();
             try {

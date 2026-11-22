@@ -29,6 +29,7 @@ import { seedPostgres } from '../server/seed.ts';
 import { SEED_HOLDINGS_FAILED } from '../server/postgres-seed.ts';
 import { wipePostgres } from '../server/postgres-wipe.ts';
 import { testHashPassword } from './mock-seed.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 import {
     API_URL,
     createFencedSchema,
@@ -495,6 +496,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 ownerOnSeed,
             );
             assertStrictEquals(run.code, 1);
+            assertNamesBuild(run.records);
             assertEquals(
                 run.records.map((record) => [
                     record.level, record.message, record.code,
@@ -597,6 +599,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 // (tests/sha-result-cache-isolation.test.ts).
                 env: {
                     FA_POSTGRES_URL: ownerOnSeed,
+                    FA_GIT_SHA: TEST_GIT_SHA,
                     FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
                     FA_TOOL_DURATIONS_PATH: '/dev/null',
                 },
@@ -610,8 +613,10 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 .map((line) => JSON.parse(line) as {
                     readonly level: string;
                     readonly message: string;
+                    readonly gitSha?: string;
                     readonly holding?: string;
                 });
+            assertNamesBuild(records);
             const seededAt = records.findIndex(
                 (record) => record.message === 'seeded',
             );
@@ -657,6 +662,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 ownerOnSeed,
             );
             assertStrictEquals(run.code, 0);
+            assertNamesBuild(run.records);
             assertEquals(
                 run.records.map((record) => [
                     record.level, record.message, record.code,
@@ -686,6 +692,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
         readonly records: readonly {
             readonly level: string;
             readonly message: string;
+            readonly gitSha?: string;
             readonly code?: string;
         }[];
     }> {
@@ -696,6 +703,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
             ],
             env: {
                 FA_POSTGRES_URL: postgresUrl,
+                FA_GIT_SHA: TEST_GIT_SHA,
                 FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
                 FA_TOOL_DURATIONS_PATH: '/dev/null',
             },
@@ -708,9 +716,21 @@ if (OWNER_URL === undefined || OWNER_URL === ''
             .map((line) => JSON.parse(line) as {
                 readonly level: string;
                 readonly message: string;
+                readonly gitSha?: string;
                 readonly code?: string;
             });
         return { code: ran.code, records };
+    }
+
+    // Every line an owner verb writes once it has read
+    // FA_GIT_SHA names the build.
+    function assertNamesBuild(
+        records: readonly { readonly gitSha?: string }[],
+    ): void {
+        assertEquals(
+            records.map((record) => record.gitSha),
+            records.map(() => TEST_GIT_SHA),
+        );
     }
 
     async function tableAbsent(sql: SqlClient): Promise<boolean> {
@@ -762,6 +782,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 urlOnDatabase(apiUrl, seedDatabase),
             );
             assertStrictEquals(run.code, 1);
+            assertNamesBuild(run.records);
             assertEquals(
                 run.records.map((record) => [
                     record.level, record.message, record.code,
@@ -786,6 +807,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 urlOnDatabase(apiUrl, seedDatabase),
             );
             assertStrictEquals(run.code, 1);
+            assertNamesBuild(run.records);
             assertEquals(
                 run.records.map((record) => [
                     record.level, record.message,

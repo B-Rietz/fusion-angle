@@ -3,6 +3,7 @@ import {
     assertNotEquals,
     assertStrictEquals,
 } from '@std/assert';
+import { exists } from '@std/fs';
 import { join } from '@std/path';
 import { isHashedAssetName } from
     '../server/http-server.ts';
@@ -54,6 +55,7 @@ function assertGraphResolves(assetsDir: string): void {
 
 async function runHashStatic(
     dest: string,
+    ...flags: readonly string[]
 ): Promise<void> {
     const output = await new Deno.Command('deno', {
         args: [
@@ -61,6 +63,7 @@ async function runHashStatic(
             '--allow-write=' + dest,
             'web-app/app/hash-static.ts',
             dest,
+            ...flags,
         ],
     }).output();
     assertStrictEquals(
@@ -549,3 +552,33 @@ Deno.test(
         }
     },
 );
+
+Deno.test('the build writes no html sidecar', async () => {
+    const dest = await Deno.makeTempDir({
+        prefix: 'hash-static-gzip-',
+    });
+    try {
+        await Deno.mkdir(join(dest, 'assets'));
+        await Deno.writeTextFile(
+            join(dest, 'x.html'),
+            '<html><head></head><body></body></html>',
+        );
+        await Deno.writeTextFile(
+            join(dest, 'assets', 'x.0123456789abcdef.js'),
+            'export const x=1;\n',
+        );
+        await runHashStatic(dest, '--gzip');
+        assertStrictEquals(
+            await exists(join(dest, 'x.html.gz')),
+            false,
+        );
+        assertStrictEquals(
+            await exists(
+                join(dest, 'assets', 'x.0123456789abcdef.js.gz'),
+            ),
+            true,
+        );
+    } finally {
+        await Deno.remove(dest, { recursive: true });
+    }
+});

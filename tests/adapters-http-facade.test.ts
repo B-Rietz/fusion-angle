@@ -20,6 +20,7 @@ import { isIdentifier } from '../shared/identifier.ts';
 import { postPasswordLogin } from
     '../client/authentication.ts';
 import { createAppClient } from '../web-app/app/client.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // The tab's one client: each test's transport binds it, as
 // the client binds its own.
@@ -27,6 +28,7 @@ const client = createAppClient(
     createHttpFacade(
         'http://example.test',
         (input, init) => globalThis.fetch(input, init),
+        TEST_GIT_SHA,
     ),
 );
 
@@ -72,6 +74,7 @@ Deno.test(
             const facade = createHttpFacade(
                 'http://example.test',
                 (input, init) => globalThis.fetch(input, init),
+                TEST_GIT_SHA,
             )({ ...client, navigateToAuth: () => {} });
             await facade.PUT(
                 'organizations/AjdvjuECVZEgZoFajaIEkg/ideas/'
@@ -319,6 +322,7 @@ Deno.test(
             const facade = createHttpFacade(
                 'http://example.test',
                 (input, init) => globalThis.fetch(input, init),
+                TEST_GIT_SHA,
             )({ ...client, navigateToAuth: () => {} });
             const err = await assertRejects(
                 () => facade.GET('organizations/AjdvjuECVZEgZoFajaIEkg/'
@@ -353,6 +357,7 @@ Deno.test(
             const facade = createHttpFacade(
                 'http://example.test',
                 (input, init) => globalThis.fetch(input, init),
+                TEST_GIT_SHA,
             )({ ...client, navigateToAuth: () => {} });
             await assertRejects(
                 () => facade.POST(

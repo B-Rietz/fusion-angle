@@ -13,6 +13,7 @@ import {
     requestHandlerFor,
 } from '../api/api.ts';
 import type { DbAdapter } from '../api/db.ts';
+import { withBuildMeta } from './build-meta.ts';
 import { isSystemStatusPath } from
     '../api/system-status.ts';
 import {
@@ -35,7 +36,6 @@ import {
     apiState,
     apiStatusUrl,
 } from './api-status.ts';
-import { runningCommitFor } from './git-sha.ts';
 import { logStampUtc } from './log-stamp.ts';
 import {
     type ComponentState,
@@ -47,7 +47,6 @@ import {
     jsonRequested,
     statusAssets,
     statusPageHtml,
-    statusUnavailableHtml,
     type StatusComponents,
 } from './status-page.ts';
 import {
@@ -63,6 +62,10 @@ export const HASHED_CACHE_CONTROL =
     'public, max-age=31536000, immutable';
 export const NO_STORE = 'no-store';
 
+// A page is a few kilobytes on the local disk; a read that
+// has not finished by now is a stalled disk, not a slow one.
+const PAGE_READ_TIMEOUT_MS = 5_000;
+
 // The nine directives the page metas carried. A header
 // governs from the first byte; a meta governs only from
 // its parse point and browsers ignore frame-ancestors in
@@ -77,8 +80,10 @@ export const CONTENT_SECURITY_POLICY =
     + " frame-ancestors 'none'; base-uri 'self';"
     + " form-action 'self'";
 
+const HTML_CONTENT_TYPE = 'text/html; charset=utf-8';
+
+// A page never takes this path: servePage answers it.
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
-    '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.json': 'application/json',
@@ -111,7 +116,7 @@ export interface HttpListenOptions {
     readonly drainMs?: number;
     readonly apiStatusWaitMs?: number;
     readonly trustedProxyHops?: string;
-    readonly commit?: RunningCommit;
+    readonly commit: RunningCommit;
 }
 
 export interface HttpListener {
@@ -134,8 +139,6 @@ export function isHashedAssetName(name: string): boolean {
 }
 
 export function staticCacheControl(name: string): string {
-    const ext = extname(name).toLowerCase();
-    if (ext === '.html') return NO_STORE;
     if (isHashedAssetName(name)) {
         return HASHED_CACHE_CONTROL;
     }
@@ -398,8 +401,7 @@ function htmlStatus(
     return new Response(html, {
         status,
         headers: {
-            'Content-Type':
-                'text/html; charset=utf-8',
+            'Content-Type': HTML_CONTENT_TYPE,
             'Cache-Control': NO_STORE,
             'Content-Security-Policy':
                 CONTENT_SECURITY_POLICY,
@@ -432,15 +434,6 @@ async function statusHtml(
     };
 }
 
-// The API reports the commit the listener hands it. The
-// commit is read for a status request alone, as /status
-// reads it, so no other API request waits on git.
-async function systemStatusHandler(
-    given: RunningCommit | undefined,
-): Promise<RequestHandler> {
-    return requestHandlerFor(await runningCommitFor(given));
-}
-
 function internalError(): Response {
     return jsonResponse(
         HTTP_INTERNAL_ERROR,
@@ -451,6 +444,7 @@ function internalError(): Response {
 async function serveStatic(
     request: Request,
     filePath: string,
+    gitSha: string,
 ): Promise<Response> {
     const method = request.method;
     if (method !== 'GET' && method !== 'HEAD') {
@@ -482,6 +476,10 @@ async function serveStatic(
             HTTP_NOT_FOUND, { error: 'Not found' },
         );
     }
+    const ext = extname(filePath).toLowerCase();
+    if (ext === '.html') {
+        return servePage(request, filePath, gitSha);
+    }
     const sidecar = await sidecarStat(filePath);
     const useGzip = sidecar !== undefined
         && gzipAccepted(
@@ -496,7 +494,6 @@ async function serveStatic(
     const size = useGzip && sidecar !== undefined
         ? sidecar.size
         : info.size;
-    const ext = extname(filePath).toLowerCase();
     const mime = MIME_BY_EXT[ext]
         ?? 'application/octet-stream';
     const name = filePath.split(SEPARATOR).pop() ?? '';
@@ -510,10 +507,6 @@ async function serveStatic(
     }
     if (useGzip) {
         headers['Content-Encoding'] = 'gzip';
-    }
-    if (ext === '.html') {
-        headers['Content-Security-Policy'] =
-            CONTENT_SECURITY_POLICY;
     }
     if (method === 'HEAD') {
         return new Response(null, {
@@ -543,16 +536,76 @@ async function serveStatic(
     }
 }
 
+async function gzipped(
+    bytes: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> {
+    const source = new Blob([bytes]).stream()
+        .pipeThrough(
+            new CompressionStream('gzip'),
+        );
+    return new Uint8Array(
+        await new Response(source).arrayBuffer(),
+    );
+}
+
+// A page names the build, so its bytes are made per
+// response: no sidecar can hold them. The coding is chosen
+// per request, so every page varies on Accept-Encoding.
+async function servePage(
+    request: Request,
+    filePath: string,
+    gitSha: string,
+): Promise<Response> {
+    let text: string;
+    try {
+        text = await Deno.readTextFile(filePath, {
+            signal: AbortSignal.timeout(PAGE_READ_TIMEOUT_MS),
+        });
+    } catch (error) {
+        if (error instanceof Deno.errors.NotFound) {
+            return jsonResponse(
+                HTTP_NOT_FOUND, { error: 'Not found' },
+            );
+        }
+        throw error;
+    }
+    const page = new TextEncoder().encode(
+        withBuildMeta(text, gitSha),
+    );
+    const useGzip = gzipAccepted(
+        requestHeaderOf(
+            request.headers,
+            REQUEST_HEADERS.acceptEncoding,
+        ),
+    );
+    const bytes = useGzip ? await gzipped(page) : page;
+    const headers: Record<string, string> = {
+        'Content-Type': HTML_CONTENT_TYPE,
+        'Content-Length': String(bytes.byteLength),
+        'Cache-Control': NO_STORE,
+        'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+        Vary: 'Accept-Encoding',
+    };
+    if (useGzip) {
+        headers['Content-Encoding'] = 'gzip';
+    }
+    return new Response(
+        request.method === 'HEAD' ? null : bytes,
+        { status: 200, headers },
+    );
+}
+
 async function serveMiss(
     request: Request,
     root: string,
+    gitSha: string,
 ): Promise<Response> {
     if (isDocumentNavigation(request)) {
         const notFound = await existingStaticFile(
             root, '/not-found/index.html',
         );
         if (notFound !== undefined) {
-            return serveStatic(request, notFound);
+            return serveStatic(request, notFound, gitSha);
         }
     }
     return jsonResponse(
@@ -614,6 +667,7 @@ function defaultLog(fields: Record<string, unknown>): void {
 // file body, and this line fires when the handler returns.
 // A static asset's transfer time is therefore outside it.
 function logRequest(
+    options: HttpListenOptions,
     log: RequestLog,
     request: Request,
     response: Response | undefined,
@@ -628,6 +682,7 @@ function logRequest(
         path: new URL(request.url).pathname,
         status,
         latencyMs: msSinceMonotonic(started),
+        gitSha: options.commit.sha,
     };
     const operationId = operationIdOf(request);
     if (operationId !== undefined) {
@@ -687,28 +742,11 @@ async function dispatch(
             const wantJson = jsonRequested(
                 request.headers,
             );
-            const commit = await runningCommitFor(
-                options.commit,
-            );
-            if (commit === undefined) {
-                status = HTTP_INTERNAL_ERROR;
-                response = wantJson
-                    ? jsonResponse(
-                        HTTP_INTERNAL_ERROR,
-                        { error: 'git sha unavailable' },
-                        { Vary: STATUS_VARY },
-                    )
-                    : htmlStatus(
-                        HTTP_INTERNAL_ERROR,
-                        statusUnavailableHtml(),
-                    );
-                return response;
-            }
             const components = { api: await askApiState() };
             const answered = wantJson
-                ? statusDocument(commit, components)
+                ? statusDocument(options.commit, components)
                 : await statusHtml(
-                    commit,
+                    options.commit,
                     components,
                     options.staticRoot,
                 );
@@ -723,13 +761,13 @@ async function dispatch(
             );
             if (filePath !== undefined) {
                 response = await serveStatic(
-                    request, filePath,
+                    request, filePath, options.commit.sha,
                 );
                 status = response.status;
                 return response;
             }
             response = await serveMiss(
-                request, options.staticRoot,
+                request, options.staticRoot, options.commit.sha,
             );
             status = response.status;
             return response;
@@ -774,9 +812,11 @@ async function dispatch(
             const bytes = body.kind === 'bytes'
                 ? body.bytes
                 : undefined;
+            // handleRequest holds no build: the status route
+            // alone is answered with the running commit.
             const handleApi = options.handle === undefined
                 && isSystemStatusPath(requestPathname)
-                ? await systemStatusHandler(options.commit)
+                ? requestHandlerFor(options.commit)
                 : handle;
             response = withApiResponseDefaults(await handleApi(
                 options.adapter,
@@ -797,13 +837,13 @@ async function dispatch(
             );
             if (filePath !== undefined) {
                 response = await serveStatic(
-                    request, filePath,
+                    request, filePath, options.commit.sha,
                 );
                 status = response.status;
                 return response;
             }
             response = await serveMiss(
-                request, options.staticRoot,
+                request, options.staticRoot, options.commit.sha,
             );
             status = response.status;
             return response;
@@ -814,13 +854,13 @@ async function dispatch(
         );
         if (filePath !== undefined) {
             response = await serveStatic(
-                request, filePath,
+                request, filePath, options.commit.sha,
             );
             status = response.status;
             return response;
         }
         response = await serveMiss(
-            request, options.staticRoot,
+            request, options.staticRoot, options.commit.sha,
         );
         status = response.status;
         return response;
@@ -830,7 +870,7 @@ async function dispatch(
         return response;
     } finally {
         logRequest(
-            log, request, response, status, started,
+            options, log, request, response, status, started,
         );
     }
 }

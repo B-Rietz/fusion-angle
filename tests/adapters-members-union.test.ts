@@ -77,6 +77,7 @@ import {
     getHumanMember,
 } from '../client/members.ts';
 import { FORMER_MEMBER_NAME } from '../shared/types.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 const NULL_STORAGE: Partial<Storage> = {
     getItem: () => null,
@@ -508,7 +509,7 @@ Deno.test(
             return inner(request);
         };
         const ctx = createAppClient(createHttpFacade(
-            IN_PROCESS_ORIGIN, recording,
+            IN_PROCESS_ORIGIN, recording, TEST_GIT_SHA,
         )).requestContext(await organizationToken());
         const former = await getFormerMembers(ctx);
         assertStrictEquals(former.length, 0);

@@ -20,6 +20,11 @@ import {
     UTF8_REQUIRED,
     safeErrorMessage,
 } from './postgres-gate.ts';
+import {
+    BUILD_MISMATCH,
+    MALFORMED_GIT_SHA,
+    MISSING_GIT_SHA,
+} from './git-sha.ts';
 
 export const SEED_BOOTSTRAP_FLAG = '--bootstrap';
 export const SEED_MOCK_DATA_FLAG = '--mock-data';
@@ -35,6 +40,9 @@ const SAFE_SEED_MESSAGES: ReadonlySet<string> = new Set([
     UTF8_REQUIRED,
     SEED_NONEMPTY,
     SEED_EXCLUSIVE_FLAGS,
+    MISSING_GIT_SHA,
+    MALFORMED_GIT_SHA,
+    BUILD_MISMATCH,
 ]);
 
 export function seedErrorMessage(

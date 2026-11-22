@@ -9,7 +9,6 @@ import {
 import { join } from '@std/path';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import {
-    HTTP_INTERNAL_ERROR,
     HTTP_NOT_FOUND,
     HTTP_OK,
     HTTP_PAYLOAD_TOO_LARGE,
@@ -39,8 +38,10 @@ import { withPerformanceNow } from
     './fixtures/performance-now.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
-import { runningCommitFor } from
-    '../server/git-sha.ts';
+import {
+    TEST_COMMIT,
+    TEST_GIT_SHA,
+} from './fixtures/running-commit.ts';
 
 // The Office of Time: RFC-3339 zulu at the fullest
 // resolution the environment provides — six digits here.
@@ -166,7 +167,7 @@ async function withServer(
         base: string,
         logs: Record<string, unknown>[],
     ) => Promise<void>,
-    commit?: RunningCommit,
+    commit: RunningCommit,
     probe?: () => Promise<ComponentState>,
     apiStatusWaitMs?: number,
 ): Promise<void> {
@@ -198,7 +199,7 @@ async function withServer(
                 logs.push(line);
             },
             ...(handle !== undefined ? { handle } : {}),
-            ...(commit !== undefined ? { commit } : {}),
+            commit,
             apiStatusWaitMs: apiStatusWaitMs ?? ANSWER_WAIT_MS,
         };
         listener = await listenHttp(options);
@@ -246,7 +247,7 @@ async () => {
         assertStrictEquals(
             last['operationId'], undefined,
         );
-    });
+    }, TEST_COMMIT);
 });
 
 Deno.test(
@@ -264,7 +265,7 @@ Deno.test(
                 const last = logs[logs.length - 1];
                 assert(last !== undefined);
                 assertStrictEquals(last['latencyMs'], 0.095);
-            }),
+            }, TEST_COMMIT),
         );
     },
 );
@@ -280,9 +281,19 @@ Deno.test(
             const last = logs[logs.length - 1];
             assert(last !== undefined);
             assertMatch(String(last['at']), ZULU_6);
-        });
+        }, TEST_COMMIT);
     },
 );
+
+Deno.test('the request log line names the build', async () => {
+    await withServer({}, undefined, async (base, logs) => {
+        const res = await fetch(base + '/status', JSON_ASK);
+        await res.body?.cancel();
+        const line = logs.find((fields) => fields['path'] === '/status');
+        assert(line !== undefined);
+        assertStrictEquals(line['gitSha'], TEST_GIT_SHA);
+    }, TEST_COMMIT);
+});
 
 Deno.test('HTML is no-store and hashed assets are immutable',
 async () => {
@@ -316,7 +327,7 @@ async () => {
             hashed.headers.get('cache-control'),
             HASHED_CACHE_CONTROL,
         );
-    });
+    }, TEST_COMMIT);
 });
 
 Deno.test('HTML carries the Content-Security-Policy header',
@@ -366,14 +377,14 @@ async () => {
             miss.headers.get('content-security-policy'),
             null,
         );
-    });
+    }, TEST_COMMIT);
 });
 
 Deno.test('missing static file is 404', async () => {
     await withServer({}, undefined, async (base) => {
         const res = await fetchDiscardingBody(base + '/assets/no.js');
         assertStrictEquals(res.status, HTTP_NOT_FOUND);
-    });
+    }, TEST_COMMIT);
 });
 
 Deno.test('API path without a token is 401 before 404',
@@ -408,7 +419,7 @@ async () => {
         assertStrictEquals(typeof requestId, 'string');
         assertStrictEquals(last['operationId'], operationId);
         assertStrictEquals(last['requestId'], requestId);
-    });
+    }, TEST_COMMIT);
 });
 
 Deno.test('no web-app HTML carries a CSP meta; the server does',
@@ -481,7 +492,7 @@ Deno.test(
                 String(gz.length),
             );
             assertEquals([...res.body], [...gz]);
-        });
+        }, TEST_COMMIT);
     },
 );
 
@@ -514,7 +525,7 @@ Deno.test(
             assertStrictEquals(
                 await res.text(), body,
             );
-        });
+        }, TEST_COMMIT);
     },
 );
 
@@ -548,7 +559,7 @@ Deno.test(
             assertStrictEquals(
                 await res.text(), '',
             );
-        });
+        }, TEST_COMMIT);
     },
 );
 
@@ -577,7 +588,7 @@ Deno.test(
             assertStrictEquals(
                 await res.text(), body,
             );
-        });
+        }, TEST_COMMIT);
     },
 );
 
@@ -594,9 +605,155 @@ Deno.test(
                 base + '/assets/app.deadbeef.js.gz',
             );
             assertStrictEquals(res.status, HTTP_NOT_FOUND);
-        });
+        }, TEST_COMMIT);
     },
 );
+
+const PAGE = '<!doctype html><html><head><title>x</title>'
+    + '</head><body><p>page</p></body></html>';
+
+const BUILT_PAGE = '<!doctype html><html><head><title>x</title>'
+    + '<meta name="fa-git-sha" content="' + TEST_GIT_SHA + '">'
+    + '</head><body><p>page</p></body></html>';
+
+async function gunzipText(bytes: Uint8Array): Promise<string> {
+    const source = new Blob([new Uint8Array(bytes)]).stream()
+        .pipeThrough(
+            new DecompressionStream('gzip'),
+        );
+    return await new Response(source).text();
+}
+
+function decoded(bytes: Uint8Array): string {
+    return new TextDecoder().decode(bytes);
+}
+
+Deno.test('a served page names the build', async () => {
+    await withServer({
+        'x/index.html': PAGE,
+    }, undefined, async (base) => {
+        const res = await rawRequest(base + '/x/', 'GET', {});
+        assertStrictEquals(res.status, HTTP_OK);
+        assertStrictEquals(decoded(res.body), BUILT_PAGE);
+        assertStrictEquals(
+            decoded(res.body).split('name="fa-git-sha"').length,
+            2,
+        );
+        assertStrictEquals(
+            res.header('content-length'),
+            String(res.body.byteLength),
+        );
+        assertStrictEquals(res.header('content-encoding'), null);
+        assertStrictEquals(res.header('vary'), 'Accept-Encoding');
+        assertStrictEquals(res.header('cache-control'), NO_STORE);
+        assertStrictEquals(
+            res.header('content-security-policy'),
+            CONTENT_SECURITY_POLICY,
+        );
+    }, TEST_COMMIT);
+});
+
+Deno.test('a gzip page names the build', async () => {
+    await withServer({
+        'x/index.html': PAGE,
+    }, undefined, async (base) => {
+        const res = await rawRequest(
+            base + '/x/', 'GET', { 'Accept-Encoding': 'gzip' },
+        );
+        assertStrictEquals(res.status, HTTP_OK);
+        assertStrictEquals(res.header('content-encoding'), 'gzip');
+        assertStringIncludes(
+            res.header('vary') ?? '', 'Accept-Encoding',
+        );
+        assertStrictEquals(
+            res.header('content-length'),
+            String(res.body.byteLength),
+        );
+        assertStrictEquals(await gunzipText(res.body), BUILT_PAGE);
+        assertStrictEquals(res.header('cache-control'), NO_STORE);
+    }, TEST_COMMIT);
+});
+
+Deno.test('HEAD of a page sends its built length', async () => {
+    await withServer({
+        'x/index.html': PAGE,
+    }, undefined, async (base) => {
+        for (const [headers, encoding] of [
+            [{}, null],
+            [{ 'Accept-Encoding': 'gzip' }, 'gzip'],
+        ] as const) {
+            const got = await rawRequest(
+                base + '/x/', 'GET', headers,
+            );
+            const head = await rawRequest(
+                base + '/x/', 'HEAD', headers,
+            );
+            assertStrictEquals(head.status, HTTP_OK);
+            assertStrictEquals(
+                head.header('content-encoding'), encoding,
+            );
+            assertStrictEquals(
+                got.header('content-encoding'), encoding,
+            );
+            assertStrictEquals(
+                head.header('content-length'),
+                String(got.body.byteLength),
+            );
+            assertStrictEquals(head.body.byteLength, 0);
+        }
+    }, TEST_COMMIT);
+});
+
+Deno.test('the not-found page names the build', async () => {
+    await withServer({
+        'not-found/index.html': PAGE,
+    }, undefined, async (base) => {
+        const res = await rawRequest(
+            base + '/oPmOpJCSqfhhTFTjvPkLpw',
+            'GET',
+            { 'Sec-Fetch-Mode': 'navigate' },
+        );
+        assertStrictEquals(decoded(res.body), BUILT_PAGE);
+        assertStrictEquals(
+            res.header('content-length'),
+            String(res.body.byteLength),
+        );
+    }, TEST_COMMIT);
+});
+
+Deno.test('a page with no head is served byte for byte',
+async () => {
+    const page = new Uint8Array([
+        0xef, 0xbb, 0xbf,
+        ...new TextEncoder().encode('<p>no head</p>'),
+    ]);
+    await withServer({
+        'x/index.html': page,
+    }, undefined, async (base) => {
+        const res = await rawRequest(base + '/x/', 'GET', {});
+        assertEquals([...res.body], [...page]);
+    }, TEST_COMMIT);
+});
+
+Deno.test('an asset is served byte for byte', async () => {
+    const body = 'console.log("</head>")';
+    const gz = await gzipBytes(body);
+    await withServer({
+        'assets/app.deadbeef.js': body,
+        'assets/app.deadbeef.js.gz': gz,
+    }, undefined, async (base) => {
+        const plain = await rawRequest(
+            base + '/assets/app.deadbeef.js', 'GET', {},
+        );
+        assertStrictEquals(decoded(plain.body), body);
+        const zipped = await rawRequest(
+            base + '/assets/app.deadbeef.js',
+            'GET',
+            { 'Accept-Encoding': 'gzip' },
+        );
+        assertEquals([...zipped.body], [...gz]);
+    }, TEST_COMMIT);
+});
 
 Deno.test('GET /status returns the given git sha',
 async () => {
@@ -631,6 +788,29 @@ async () => {
     }, { sha });
 });
 
+Deno.test('GET /status names a build with no log by its sha alone',
+async () => {
+    await withServer({}, undefined, async (base) => {
+        const res = await fetch(base + '/status', JSON_ASK);
+        assertStrictEquals(res.status, HTTP_OK);
+        const document = await res.json();
+        assertStrictEquals(document['git-sha'], TEST_GIT_SHA);
+        assertEquals('git-subject' in document, false);
+    }, TEST_COMMIT);
+});
+
+// The type is the covenant: no listener is built without
+// the running commit. The closure is checked, never called.
+Deno.test('listenHttp requires the running commit', () => {
+    // @ts-expect-error commit is required
+    const unnamed = (): Promise<HttpListener> => listenHttp({
+        adapter: memoryDbAdapter(),
+        staticRoot: '.',
+        port: 0,
+    });
+    void unnamed;
+});
+
 Deno.test('GET /status asks the API over HTTP',
 async () => {
     const seen: (string | null)[][] = [];
@@ -656,13 +836,24 @@ async () => {
     assertEquals(seen, [['GET', '/status', 'application/json']]);
 });
 
-Deno.test('GET /status reads the worktree when unset',
+Deno.test('GET /status names the commit time and history',
 async () => {
-    const expected = await runningCommitFor(undefined);
-    assert(expected !== undefined, 'worktree commit');
-    assert(expected.subject !== undefined, 'HEAD subject');
-    assert(expected.committedAt !== undefined, 'HEAD time');
-    assert(expected.history !== undefined, 'HEAD history');
+    const expected: RunningCommit = {
+        sha: TEST_GIT_SHA,
+        subject: 'Pin the status commit',
+        committedAt: '2025-11-20T00:00:00.000Z',
+        history: [
+            {
+                sha: 'fedcba9876543210fedcba9876543210fedcba98',
+                subject: 'Merge the history',
+                committedAt: '2025-11-19T00:00:00.000Z',
+            },
+            {
+                sha: 'abcdefabcdefabcdefabcdefabcdefabcdefabcd',
+                committedAt: '2025-11-18T00:00:00.000Z',
+            },
+        ],
+    };
     // An age is read at the request's own clock: each is
     // checked for its shape, and set aside.
     const unaged = (
@@ -695,7 +886,7 @@ async () => {
                 'git-committed-at': entry.committedAt,
             })),
         );
-    });
+    }, expected);
 });
 
 Deno.test('GET /status names the commit by its subject',
@@ -721,36 +912,6 @@ async () => {
             + '&lt;b&gt;&quot;it\'s&quot; \\ ${x} é</p>',
         );
     }, { sha: STATUS_SHA, subject });
-});
-
-Deno.test('GET /status hides an unacceptable sha',
-async () => {
-    let handled = 0;
-    const handle: RequestHandler = async () => {
-        handled += 1;
-        return Response.json({ up: true });
-    };
-    await withServer({}, handle, async (base) => {
-        const res = await fetch(base + '/status', JSON_ASK);
-        assertStrictEquals(
-            res.status, HTTP_INTERNAL_ERROR,
-        );
-        assertStrictEquals(
-            res.headers.get('content-type'),
-            'application/json; charset=utf-8',
-        );
-        const body = await res.json() as {
-            error: string;
-        };
-        assertStrictEquals(
-            body.error, 'git sha unavailable',
-        );
-        assertEquals(
-            JSON.stringify(body).includes('nope'),
-            false,
-        );
-        assertStrictEquals(handled, 0);
-    }, { sha: 'nope' });
 });
 
 Deno.test('GET /status is 503 when postgres is down',
@@ -850,7 +1011,7 @@ async () => {
         );
         assertStrictEquals(res.status, HTTP_NOT_FOUND);
         assertStrictEquals(probes, 0);
-    }, undefined, async () => {
+    }, TEST_COMMIT, async () => {
         probes += 1;
         return 'up';
     });
@@ -1044,27 +1205,6 @@ async () => {
             + 'API down</span>',
         );
     }, { sha: STATUS_SHA }, async () => 'timeout');
-});
-
-Deno.test('GET /status page hides an unacceptable sha',
-async () => {
-    let handled = 0;
-    const handle: RequestHandler = async () => {
-        handled += 1;
-        return Response.json({ up: true });
-    };
-    await withServer({}, handle, async (base) => {
-        const res = await fetch(base + '/status');
-        const html = await res.text();
-        assertHtmlStatus(
-            res, html, HTTP_INTERNAL_ERROR,
-        );
-        assertStringIncludes(
-            html, 'git sha unavailable',
-        );
-        assertEquals(html.includes('nope'), false);
-        assertStrictEquals(handled, 0);
-    }, { sha: 'nope' });
 });
 
 Deno.test(

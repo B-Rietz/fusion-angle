@@ -1,7 +1,13 @@
-import { assertMatch, assertNotMatch, assertStrictEquals } from '@std/assert';
+import {
+    assertMatch,
+    assertNotMatch,
+    assertStrictEquals,
+    assertStringIncludes,
+} from '@std/assert';
 import { existsSync } from '@std/fs';
 import { join } from '@std/path';
 import { scratchDirectories } from './fixtures/scratch-directory.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 type ServeResult = {
     readonly status: number;
@@ -117,4 +123,86 @@ Deno.test('serve does not invoke ./build', () => {
     assertMatch(src, /exec \.\/fusion-angle serve/);
     assertNotMatch(src, /DEFAULT_PORT/);
     assertNotMatch(src, /mktemp/);
+});
+
+// Both secrets are set, so serve reaches its build
+// record; neither names a real database or key.
+const SECRETS = {
+    FA_POSTGRES_URL: 'postgres://fa_api@127.0.0.1/x',
+    FA_JWT_HMAC_SIGNING_KEY: 'serve-cli-signing-key',
+};
+
+// A decoy the record must overwrite: serve never reads
+// an ambient FA_GIT_SHA.
+const AMBIENT_GIT_SHA = 'f'.repeat(40);
+
+const NO_RECORD = /Error: dir\/ holds no build record FA_GIT_SHA/;
+
+// A bundle directory holding a stub executable that
+// prints the build it was handed, and the record when
+// one is given.
+async function withBundle(
+    record: string | undefined,
+    body: (dir: string) => Promise<void>,
+): Promise<void> {
+    const dir = await Deno.makeTempDir({
+        prefix: 'fusion-serve-bundle-',
+    });
+    try {
+        await Deno.writeTextFile(
+            join(dir, 'fusion-angle'),
+            '#!/bin/sh\nprintf \'build %s\\n\' "$FA_GIT_SHA"\n',
+            { mode: 0o755 },
+        );
+        if (record !== undefined) {
+            await Deno.writeTextFile(join(dir, 'FA_GIT_SHA'), record);
+        }
+        await body(`${dir}/`);
+    } finally {
+        await Deno.remove(dir, { recursive: true });
+    }
+}
+
+Deno.test('serve refuses a bundle with no build record',
+async () => {
+    await withBundle(undefined, async (dir) => {
+        const result = await runServe([dir, '8080'], SECRETS);
+        assertStrictEquals(result.status, 1);
+        assertMatch(result.stderr, NO_RECORD);
+        assertNotMatch(result.stdout, /build /);
+    });
+});
+
+Deno.test('serve refuses a malformed build record', async () => {
+    await withBundle('abc\n', async (dir) => {
+        const result = await runServe([dir, '8080'], SECRETS);
+        assertStrictEquals(result.status, 1);
+        assertMatch(result.stderr, NO_RECORD);
+        assertNotMatch(result.stdout, /build /);
+    });
+});
+
+Deno.test('serve exports the recorded build', async () => {
+    await withBundle(TEST_GIT_SHA + '\n', async (dir) => {
+        const result = await runServe([dir, '8080'], {
+            ...SECRETS,
+            FA_GIT_SHA: AMBIENT_GIT_SHA,
+        });
+        assertStrictEquals(result.status, 0);
+        assertStringIncludes(
+            result.stdout, `build ${TEST_GIT_SHA}\n`,
+        );
+        assertNotMatch(result.stdout, new RegExp(AMBIENT_GIT_SHA));
+    });
+});
+
+Deno.test('serve reads a record with no final newline',
+async () => {
+    await withBundle(TEST_GIT_SHA, async (dir) => {
+        const result = await runServe([dir, '8080'], SECRETS);
+        assertStrictEquals(result.status, 0);
+        assertStringIncludes(
+            result.stdout, `build ${TEST_GIT_SHA}\n`,
+        );
+    });
 });

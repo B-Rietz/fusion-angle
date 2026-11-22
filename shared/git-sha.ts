@@ -1,4 +1,4 @@
-const GIT_SHA = /^[0-9a-f]{40}$/;
+export const GIT_SHA = /^[0-9a-f]{40}$/;
 
 export function parseGitSha(
     text: string,

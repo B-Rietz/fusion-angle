@@ -23,7 +23,10 @@ compose_postgres_url() {
 # parses every service, so FA_PORT is required even where
 # nothing binds it. The host's commit log rides along
 # for the image builds, whose .git may be a worktree's
-# pointer to a directory the image lacks.
+# pointer to a directory the image lacks. FA_GIT_SHA names
+# HEAD, the build every binary service and host verb runs:
+# an ambient one is never read, and the callers' clean
+# trees make HEAD exact.
 mint_compose_env() {
     FA_POSTGRES_ROOT_PASSWORD="$(openssl rand -hex 16)"
     FA_POSTGRES_OWNER_PASSWORD="$(openssl rand -hex 16)"
@@ -35,10 +38,11 @@ mint_compose_env() {
         fa_api_compose "$FA_POSTGRES_API_PASSWORD")"
     FA_PORT="$1"
     FA_COMMIT_LOG_BASE64="$(host_commit_log_base64 .)"
+    FA_GIT_SHA="$(git rev-parse HEAD)"
     export FA_POSTGRES_ROOT_PASSWORD FA_POSTGRES_OWNER_PASSWORD
     export FA_POSTGRES_API_PASSWORD FA_JWT_HMAC_SIGNING_KEY
     export FA_POSTGRES_OWNER_URL FA_POSTGRES_API_URL
-    export FA_PORT FA_COMMIT_LOG_BASE64
+    export FA_PORT FA_COMMIT_LOG_BASE64 FA_GIT_SHA
 }
 
 # Take the stack down once, however many traps fire.

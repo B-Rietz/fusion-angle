@@ -60,8 +60,9 @@ project down.
 `./bin/deploy` is the operator path. Compose
 keeps `:?required`; `./bin/deploy` mints before
 compose. The Dockerfile `CMD` is
-`cd render-out && exec ./fusion-angle serve`
-with no env copy.
+`cd render-out && export FA_GIT_SHA="$RENDER_GIT_COMMIT"
+&& exec ./fusion-angle serve`: it maps the host's
+commit variable to `FA_GIT_SHA` and copies no other env.
 
 postgres.js 4.1.1 is embedded behind
 `api/postgres-client.ts` only (named exception).
@@ -101,6 +102,14 @@ worktree with no Render argument. The runtime stage
 declares no `ARG`, unlike the retired native build,
 whose `./validate` step saw the build-time
 database URL.
+The runtime `CMD` maps `RENDER_GIT_COMMIT` to
+`FA_GIT_SHA`, and each verb proves it against the
+commit log the binary embeds: a value that is not the
+build refuses with `FA_GIT_SHA is not the build`, naming
+both shas. The owner verbs, `seed` and `wipe`, run on
+Render as one-off jobs on the owner service, where
+`RENDER_GIT_COMMIT` is present; TODO.md item 0i has each
+job's start command map it as the `CMD` does.
 
 ## Ledger roles
 
@@ -596,6 +605,13 @@ through notification channels. Named non-void exceptions:
   owner-only ledger; `fa_api` reads none of them —
   `tests/pg-fence.test.ts`,
   `tests/api-pii-tombstone.test.ts`
+- Chrome replaces the client's user-agent: the client
+  sends `user-agent: fusion-angle/<sha>`, and Chrome's
+  `fetch` silently sends its own `User-Agent` instead
+  (crbug.com/571722), so a write from Chrome stores
+  Chrome's line, not the build. It closes when its pin
+  flips red — `tests/browser/fa-git-sha.test.ts`
+  ('Chrome replaces the client user-agent')
 
 [AUDIT-PLAN.md](AUDIT-PLAN.md) re-confirms each seam is still
 KNOWN.

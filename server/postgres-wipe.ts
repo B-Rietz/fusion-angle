@@ -16,6 +16,16 @@ import {
     safeErrorMessage,
 } from './postgres-gate.ts';
 import { logStampUtc } from './log-stamp.ts';
+import {
+    BUILD_MISMATCH,
+    MALFORMED_GIT_SHA,
+    MISSING_GIT_SHA,
+    type BuildFields,
+    buildMismatchFields,
+    readGitSha,
+    resolveRunningCommit,
+} from './git-sha.ts';
+import type { RunningCommit } from '../shared/system-status.ts';
 
 const enc = new TextEncoder();
 
@@ -38,18 +48,25 @@ export function renderWipeStartCommand(): string {
     return './render-out/fusion-angle wipe';
 }
 
+const SAFE_WIPE_MESSAGES: ReadonlySet<string> = new Set([
+    MISSING_GIT_SHA,
+    MALFORMED_GIT_SHA,
+    BUILD_MISMATCH,
+]);
+
 export function wipeErrorMessage(
     error: unknown,
 ): string {
     return safeErrorMessage(
         error,
-        new Set(),
+        SAFE_WIPE_MESSAGES,
         WIPE_FAILED,
     );
 }
 
 export async function wipeMain(
     args: readonly string[],
+    commit?: RunningCommit,
 ): Promise<number> {
     try {
         if (args.includes('--help')
@@ -63,6 +80,20 @@ export async function wipeMain(
             ));
             return 0;
         }
+        const build = resolveRunningCommit(
+            readGitSha((name) => Deno.env.get(name)),
+            commit,
+        );
+        return await runWipe(build);
+    } catch (error: unknown) {
+        writeWipeFailure(error, buildMismatchFields(error));
+        return 1;
+    }
+}
+
+// Every line from here on names the build.
+async function runWipe(build: RunningCommit): Promise<number> {
+    try {
         const postgresUrl = requiredEnvBy(
             'FA_POSTGRES_URL',
             (name) => Deno.env.get(name),
@@ -81,15 +112,23 @@ export async function wipeMain(
         }
         return 0;
     } catch (error: unknown) {
-        Deno.stderr.writeSync(enc.encode(
-            JSON.stringify({
-                at: logStampUtc(),
-                level: 'error',
-                message: wipeErrorMessage(error),
-            }) + '\n',
-        ));
+        writeWipeFailure(error, { gitSha: build.sha });
         return 1;
     }
+}
+
+function writeWipeFailure(
+    error: unknown,
+    build: BuildFields,
+): void {
+    Deno.stderr.writeSync(enc.encode(
+        JSON.stringify({
+            at: logStampUtc(),
+            level: 'error',
+            message: wipeErrorMessage(error),
+            ...build,
+        }) + '\n',
+    ));
 }
 
 if (import.meta.main) {

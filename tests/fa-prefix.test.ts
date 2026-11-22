@@ -690,6 +690,17 @@ const PINS: readonly Hit[] = [
         file: 'bin/develop',
         name: 'FA_TRUSTED_PROXY_HOPS',
     },
+    { shape: 'grant', file: 'bin/build', name: 'FA_GIT_SHA' },
+    {
+        shape: 'grantVariable',
+        file: 'bin/develop',
+        name: 'FA_GIT_SHA',
+    },
+    {
+        shape: 'grant',
+        file: 'bin/test-postgres',
+        name: 'FA_GIT_SHA',
+    },
 ];
 
 function sameHit(left: Hit, right: Hit): boolean {
@@ -750,7 +761,7 @@ Deno.test('every Postgres name we create is fa_', async () => {
         login: /^\s+POSTGRES_USER: fa_root$/m.test(compose),
         database: /^\s+POSTGRES_DB: fa_ledger$/m.test(compose),
         testSchema: testPostgres.includes(
-            'export FA_SCHEMA_NAME="fa_test_',
+            '\n    FA_SCHEMA_NAME="fa_test_',
         ),
     }, {
         strays: [],

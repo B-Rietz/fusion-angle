@@ -13,6 +13,7 @@ import { fetchDiscardingBody } from
 import { generateIdentifier } from
     '../shared/identifier.ts';
 import { partBodiesOf } from './http-fixtures.ts';
+import { TEST_COMMIT } from './fixtures/running-commit.ts';
 
 // The list route the API actually exposes: there is no
 // /api/organizations/ collection, so the origin proves
@@ -27,7 +28,7 @@ async () => {
         prefix: 'fusion-origin-',
     });
     Deno.env.set('FA_STATIC_ROOT', staticRoot);
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         assert(
             passwordOf(origin.credentials, ADMIN_EMAIL)
@@ -110,7 +111,7 @@ async function putIdeaStatus(
 async function withOrigin(
     body: (origin: Origin) => Promise<void>,
 ): Promise<void> {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         await body(origin);
     } finally {

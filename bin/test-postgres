@@ -44,11 +44,12 @@ PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,\
 PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,\
 PGTARGETSESSIONATTRS,PGSSLMODE,PGCHANNELBINDING,\
 PGCHANNEL_BINDING,PGMIN,PGQUEUE_TIMEOUT,PGQUERY_TIMEOUT,\
-PGCANCEL_TIMEOUT,PGSCHEDULER,PGINFER,PGSLOT \
+PGCANCEL_TIMEOUT,PGSCHEDULER,PGINFER,PGSLOT,FA_GIT_SHA \
         server/postgres-seed.ts --bootstrap >/dev/null
     compose_api_login
 
-    export FA_SCHEMA_NAME="fa_test_$(date +%s)_$$"
+    FA_SCHEMA_NAME="fa_test_$(date +%s)_$$"
+    export FA_SCHEMA_NAME
     DENO_PG_TEST=(
         deno test --frozen --no-check
         --sanitize-ops --sanitize-resources

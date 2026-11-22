@@ -429,8 +429,9 @@ Deno.test('test-postgres mints its stack through compose-lib',
     );
     assertMatch(
         src,
-        /export FA_SCHEMA_NAME="fa_test_\$\(date \+%s\)_\$\$"/,
+        /\n    FA_SCHEMA_NAME="fa_test_\$\(date \+%s\)_\$\$"\n/,
     );
+    assertMatch(src, /\n    export FA_SCHEMA_NAME\n/);
     assertMatch(src, /trap compose_down_once EXIT INT TERM/);
     assertNotMatch(src, /openssl rand/);
     assertNotMatch(src, /docker compose -p/);

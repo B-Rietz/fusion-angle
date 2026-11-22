@@ -1,4 +1,5 @@
 import { assertEquals, assertNotEquals } from '@std/assert';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // A subject that would change a shell program were it
 // spliced into one unquoted.
@@ -133,10 +134,10 @@ const HOST_LOG = '. ./bin/build-lib && host_commit_log_base64 "$1"';
 const DECODED_LOG = '. ./bin/build-lib && decoded_commit_log "$1"';
 
 async function shLibrary(
-    program: string, arg: string,
+    program: string, ...args: string[]
 ): Promise<{ code: number; stdout: string }> {
     const output = await new Deno.Command('sh', {
-        args: ['-c', program, 'sh', arg],
+        args: ['-c', program, 'sh', ...args],
         env: {
             ...HERMETIC_GIT,
             FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
@@ -265,4 +266,40 @@ Deno.test('every local image build receives the host log', () => {
     const args = compose.match(COMPOSE_LOG_ARG) ?? [];
     assertEquals(builds.length, 3);
     assertEquals(args.length, builds.length);
+});
+
+// bin/serve reads the record a build leaves beside its
+// executable, so the operator never types a sha.
+const BUILD_RECORD =
+    '. ./bin/build-lib && write_build_record "$1" "$2"';
+
+Deno.test('the build records its full sha', async () => {
+    const dir = await Deno.makeTempDir();
+    try {
+        const parent = 'fedcba9876543210fedcba9876543210fedcba98';
+        const log = TEST_GIT_SHA + ' 1795240408 ' + SUBJECT + '\n'
+            + TEST_GIT_SHA + ' 1795240408 ' + SUBJECT + '\n'
+            + parent + ' 1795239823 First';
+        const written = await shLibrary(BUILD_RECORD, dir, log);
+        assertEquals(written.code, 0);
+        assertEquals(
+            await Deno.readTextFile(`${dir}/FA_GIT_SHA`),
+            TEST_GIT_SHA + '\n',
+        );
+    } finally {
+        await Deno.remove(dir, { recursive: true });
+    }
+});
+
+Deno.test('bin/build records the build before it zips', () => {
+    const build = Deno.readTextFileSync('bin/build');
+    const compileAt = build.indexOf('deno compile');
+    const recordAt = build.indexOf(
+        'write_build_record "$BUILD_DIR" "$COMMIT_LOG"',
+    );
+    const zipAt = build.indexOf('zip -r');
+    assertEquals(
+        compileAt > 0 && compileAt < recordAt && recordAt < zipAt,
+        true,
+    );
 });

@@ -8,6 +8,7 @@ import { RequestError } from '../shared/http-errors.ts';
 import { joinParts } from '../shared/http-message/multipart.ts';
 import { HttpMessageError } from '../shared/http-message/types.ts';
 import { recordingFetch } from './fixtures/recording-fetch.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 const NO_SESSION = {
     runSingleFlightRefresh: () => Promise.resolve(null),
@@ -21,6 +22,23 @@ function scripted(
     return () => Promise.resolve(answer());
 }
 
+Deno.test('every API request carries the build user-agent',
+async () => {
+    const userAgents: (string | null)[] = [];
+    const capture: typeof fetch = (_input, init) => {
+        userAgents.push(new Headers(init?.headers).get('user-agent'));
+        return Promise.resolve(Response.json({}));
+    };
+    const facade = createHttpFacade(
+        'http://x', capture, TEST_GIT_SHA,
+    )(NO_SESSION);
+    await facade.GET('ideas/a', 't');
+    await facade.PUT('ideas/a', { title: 'a' }, 't');
+    await facade.POST('ideas/', { title: 'b' }, 't');
+    const token = 'fusion-angle/' + TEST_GIT_SHA;
+    assertEquals(userAgents, [token, token, token]);
+});
+
 Deno.test('a document read is the whole message', async () => {
     const facade = createHttpFacade('http://x', scripted(() =>
         new Response('{"id":"a","name":"Zoë"}', {
@@ -30,7 +48,7 @@ Deno.test('a document read is the whole message', async () => {
                 etag: '"HeadHeadHeadHeadHeadHQ"',
                 'operation-id': 'OpOpOpOpOpOpOpOpOpOpOQ',
             },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const message = await facade.GET<{ id: string, name: string }>(
         'ideas/a', 'token',
     );
@@ -54,7 +72,7 @@ Deno.test('the transport holds octets, not text', async () => {
     const facade = createHttpFacade('http://x', scripted(() =>
         new Response(bytes, {
             headers: { 'content-type': 'application/json' },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const message = await facade.GET('x', 'token');
     assertEquals(message.body().toBytes(), bytes);
 });
@@ -68,7 +86,7 @@ async () => {
                 'content-encoding': 'gzip',
                 'content-length': '27',
             },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const message = await facade.GET<{ a: number }>('x', 't');
     assertEquals(message.body().toValue(), { a: 1 });
     assertStrictEquals(
@@ -94,7 +112,7 @@ Deno.test('a collection read splits its parts', async () => {
                 'content-type':
                     'multipart/mixed; boundary=' + boundary,
             },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const parts = await facade.GETCollection<{ id: string }>(
         'ideas/', 't',
     );
@@ -109,7 +127,7 @@ Deno.test('a collection read splits its parts', async () => {
 
 Deno.test('an empty collection is no parts', async () => {
     const facade = createHttpFacade('http://x', scripted(() =>
-        new Response(null, { status: 204 })))(NO_SESSION);
+        new Response(null, { status: 204 })), TEST_GIT_SHA)(NO_SESSION);
     assertEquals(await facade.GETCollection('ideas/', 't'), []);
 });
 
@@ -130,7 +148,7 @@ Deno.test('a part keeps its non-ASCII octets', async () => {
                 'content-type':
                     'multipart/mixed; boundary=' + boundary,
             },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const parts = await facade.GETCollection<{ name: string }>(
         'identities/', 't',
     );
@@ -145,7 +163,7 @@ async () => {
         Response.json(
             { error: 'If-Match does not match' },
             { status: 412 },
-        )))(NO_SESSION);
+        )), TEST_GIT_SHA)(NO_SESSION);
     const error = await assertRejects(
         () => facade.PUT('ideas/a', {}, 't'),
         RequestError,
@@ -160,7 +178,7 @@ Deno.test('an unauthenticated POST answers whatever it was'
         Response.json({ error: 'invalid_grant' }, {
             status: 401,
             headers: { 'authentication-info': 'x="y"' },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const message = await facade.POSTUnauthenticated(
         'authentication/token', { grant_type: 'refresh' },
     );
@@ -173,7 +191,7 @@ async () => {
         Response.json(
             { error: 'If-Match does not match' },
             { status: 412, headers: { etag: '"NewHead"' } },
-        )))(NO_SESSION);
+        )), TEST_GIT_SHA)(NO_SESSION);
     const error = await assertRejects(
         () => facade.PUT('ideas/a', {}, 't'),
         RequestError,
@@ -193,7 +211,7 @@ async () => {
     const facade = createHttpFacade('http://x', scripted(() =>
         new Response(new TextEncoder().encode('{}'), {
             status: 200,
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     await assertRejects(
         () => facade.GETCollection('ideas/', 't'),
         HttpMessageError,
@@ -208,9 +226,9 @@ Deno.test('a search sends QUERY with its JSON body', async () => {
         contentTypes.push(request.headers.get('content-type'));
         return Promise.resolve(new Response(null, { status: 204 }));
     });
-    const facade = createHttpFacade('http://x', recording.fetch)(
-        NO_SESSION,
-    );
+    const facade = createHttpFacade(
+        'http://x', recording.fetch, TEST_GIT_SHA,
+    )(NO_SESSION);
     await facade.QUERY('ideas/', { q: 'ap' }, 't');
     assertEquals(
         recording.sent.map((row) => [row.method, row.path, row.body]),
@@ -221,7 +239,7 @@ Deno.test('a search sends QUERY with its JSON body', async () => {
 
 Deno.test('a search that matches nothing is no parts', async () => {
     const facade = createHttpFacade('http://x', scripted(() =>
-        new Response(null, { status: 204 })))(NO_SESSION);
+        new Response(null, { status: 204 })), TEST_GIT_SHA)(NO_SESSION);
     assertEquals(
         await facade.QUERY('ideas/', { q: 'ap' }, 't'), [],
     );
@@ -239,7 +257,7 @@ Deno.test('a search splits its matching parts', async () => {
                 'content-type':
                     'multipart/mixed; boundary=' + boundary,
             },
-        })))(NO_SESSION);
+        })), TEST_GIT_SHA)(NO_SESSION);
     const parts = await facade.QUERY<{ id: string }>(
         'ideas/', { q: 'ap' }, 't',
     );
@@ -253,7 +271,7 @@ Deno.test('a refused search throws with its status', async () => {
         Response.json(
             { error: 'q must be a string' },
             { status: 400 },
-        )))(NO_SESSION);
+        )), TEST_GIT_SHA)(NO_SESSION);
     const error = await assertRejects(
         () => facade.QUERY('ideas/', { q: 'ap' }, 't'),
         RequestError,

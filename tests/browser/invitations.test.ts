@@ -12,6 +12,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 // A seeded Wayne-only human: Stark can invite him.
@@ -26,7 +27,7 @@ Deno.test('an accept over a revoke paints the row'
     await withTimeout((async () => {
         // One try per acquisition, so a later failure
         // still releases the earlier resource.
-        const origin = await startOrigin();
+        const origin = await startOrigin({ commit: TEST_COMMIT });
         try {
             const at = nowUtc();
             const granted = await handleRequest(

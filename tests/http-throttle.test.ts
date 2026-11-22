@@ -10,6 +10,7 @@ import {
 import { createAuthThrottle } from '../server/throttle.ts';
 import { fetchDiscardingBody } from
     './fixtures/fetch-discarding-body.ts';
+import { TEST_COMMIT } from './fixtures/running-commit.ts';
 
 async function withServer(
     handle: RequestHandler,
@@ -28,6 +29,7 @@ async function withServer(
             host: '127.0.0.1',
             handle,
             log: () => {},
+            commit: TEST_COMMIT,
             ...(trustedProxyHops !== undefined
                 ? { trustedProxyHops }
                 : {}),

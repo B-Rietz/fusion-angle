@@ -4,13 +4,14 @@ import {
     startOrigin,
     useBrowser,
 } from './fixtures.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 
 Deno.test(
     'unsigned landing stays and signs in',
 async () => {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         const page = await browser.get().newPage();
         try {

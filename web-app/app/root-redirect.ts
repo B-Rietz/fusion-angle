@@ -14,6 +14,7 @@ import {
     probeRefreshSession,
     resolveApexLocation,
 } from './apex-destination.ts';
+import { documentGitSha } from './document-git-sha.ts';
 
 function probeOrigin(): string {
     const origin = location.origin;
@@ -22,7 +23,9 @@ function probeOrigin(): string {
 
 void (async function redirectRoot(): Promise<void> {
     putClient(createAppClient(
-        createHttpFacade(probeOrigin(), fetch),
+        createHttpFacade(
+            probeOrigin(), fetch, documentGitSha(document),
+        ),
     ));
     const dest = await resolveApexLocation(
         probeRefreshSession,

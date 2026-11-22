@@ -226,7 +226,14 @@ Deno.test('build entry carries the running commit', () => {
         true,
     );
     const runtime = docker.slice(runtimeAt);
-    assertEquals(runtime.includes('RENDER_GIT_COMMIT'), false);
+    // The runtime takes no build argument: its CMD alone
+    // reads RENDER_GIT_COMMIT, from Render's runtime env.
+    const cmdAt = runtime.indexOf('\nCMD [');
+    assertStrictEquals(cmdAt > 0, true);
+    assertEquals(
+        runtime.slice(0, cmdAt).includes('RENDER_GIT_COMMIT'),
+        false,
+    );
     assertEquals(
         runtime.includes('RENDER_GIT_REPO_SLUG'), false,
     );

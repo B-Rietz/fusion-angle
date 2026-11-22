@@ -51,6 +51,7 @@ import { FORMER_MEMBER_NAME } from '../shared/types.ts';
 import { STARK_ORGANIZATION } from
     '../api/mock-data/seed-constants.ts';
 import { RequestError } from '../shared/http-errors.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 function buildIdea(
     _id: string, title: string,
@@ -272,7 +273,7 @@ Deno.test(
             }
         };
         const ctx = createAppClient(
-            createHttpFacade(IN_PROCESS_ORIGIN, fetch),
+            createHttpFacade(IN_PROCESS_ORIGIN, fetch, TEST_GIT_SHA),
         ).requestContext(await organizationToken());
         const inFlightAtRejection = await getIdea(
             ctx, ideaId,

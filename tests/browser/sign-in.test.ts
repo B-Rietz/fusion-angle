@@ -8,12 +8,13 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 
 Deno.test('sign-in lands on the dashboard as the seeded admin',
 async () => {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         const page = await browser.get().newPage();
         try {
@@ -39,7 +40,7 @@ async () => {
 
 Deno.test('a wrong password stays on auth with the inline error',
 async () => {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         const page = await browser.get().newPage();
         try {

@@ -31,6 +31,7 @@ import {
     createArchiveDelta,
     createArchiveGraph,
 } from './fixtures/create-archive-graph.ts';
+import { TEST_COMMIT } from './fixtures/running-commit.ts';
 
 // A work-orders QUERY serves the collection GET's parts
 // whose work orders match the search text, best first. A
@@ -726,6 +727,7 @@ async () => {
         port: 0,
         host: '127.0.0.1',
         log: () => {},
+        commit: TEST_COMMIT,
     });
     try {
         const url = 'http://127.0.0.1:' + String(listener.port)

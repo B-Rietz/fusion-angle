@@ -7,6 +7,8 @@ import {
     assertStrictEquals,
 } from '@std/assert';
 import { join } from '@std/path';
+import { headSha } from './fixtures/head-sha.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // bin/develop runs with deno and docker stubbed on PATH.
 // Each stub appends one tab-separated line: docker the
@@ -192,11 +194,11 @@ async function runDevelop(
             dir,
             'deno',
             '#!/bin/bash\n'
-                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
+                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
                 + '    "${FA_POSTGRES_URL-}" \\\n'
                 + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
                 + '    "${FA_JWT_HMAC_SIGNING_KEY-}" \\\n'
-                + '    "${FA_PORT-}" "$*" \\\n'
+                + '    "${FA_PORT-}" "$*" "${FA_GIT_SHA-}" \\\n'
                 + `    >> "${log}"\n`
                 + 'prev=""\n'
                 + 'for arg in "$@"; do\n'
@@ -248,6 +250,7 @@ async function runDevelop(
             FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
             FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
             FA_PORT: AMBIENT,
+            FA_GIT_SHA: AMBIENT,
             COMPOSE_PROJECT_NAME: AMBIENT,
             FA_DEVELOP_DIR: sessionDir,
             TMPDIR: dir,
@@ -539,6 +542,9 @@ Deno.test(
         assertNotStrictEquals(seed[2], AMBIENT);
         assertMatch(seed[3] ?? '', /^[0-9a-f]{64}$/);
         assertStrictEquals(seed[4], '8080');
+        const head = headSha();
+        assertStrictEquals(seed[6], head);
+        assertStrictEquals(served[6], head);
         const args = denoArgs(run);
         assert(args.some((line) =>
             line.includes('server/develop-main.ts')));
@@ -640,11 +646,21 @@ Deno.test('develop does not compile or build an image',
     assertNotMatch(src, /compose build/);
     assertMatch(src, /bundle_client/);
     assertMatch(src, /server\/develop-main\.ts/);
+    // Assigned, then exported: a failed commit_log exits 1
+    // naming it, never an empty FA_GIT_SHA.
+    assertMatch(src, new RegExp([
+        String.raw`if ! FA_GIT_COMMIT_LOG="\$\(commit_log \. HEAD\)"; then`,
+        String.raw`\s*echo "Error: [^"]*" >&2`,
+        String.raw`\s*exit 1`,
+        String.raw`\s*fi`,
+        String.raw`\s*export FA_GIT_COMMIT_LOG\n`,
+    ].join('\n')));
+    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,FA_GIT_COMMIT_LOG"/);
     assertMatch(
         src,
-        /export FA_GIT_COMMIT_LOG="\$\(commit_log \. HEAD\)"/,
+        /export FA_GIT_SHA="\$\{FA_GIT_COMMIT_LOG%% \*\}"/,
     );
-    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,FA_GIT_COMMIT_LOG"/);
+    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,FA_GIT_SHA"/);
     assertNotMatch(src, /server\/develop-watch\.ts/);
     const trapAt = src.indexOf(
         "trap 'RESTARTING=1' USR1",
@@ -676,6 +692,7 @@ async function runMain(
             FA_POSTGRES_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             FA_PORT: '',
+            FA_GIT_SHA: TEST_GIT_SHA,
             ...env,
         },
     }).output();
@@ -717,6 +734,14 @@ Deno.test('return redeploys the server', async () => {
             line.includes('server/develop-main.ts'))
             .length,
         2,
+    );
+    const head = headSha();
+    assertEquals(
+        run.calls
+            .filter((call) =>
+                (call[5] ?? '').includes('develop-main.ts'))
+            .map((call) => call[6]),
+        [head, head],
     );
     assertMatch(run.stderr, /Redeploying/);
     assertNotMatch(run.stderr, /\u0007/);

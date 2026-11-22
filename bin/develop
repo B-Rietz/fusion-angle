@@ -71,6 +71,7 @@ ALLOW_ENV="$ALLOW_ENV,PGINFER,PGSLOT"
 ALLOW_ENV="$ALLOW_ENV,FA_JWT_HMAC_SIGNING_KEY,FA_PORT"
 ALLOW_ENV="$ALLOW_ENV,FA_TRUSTED_PROXY_HOPS"
 ALLOW_ENV="$ALLOW_ENV,FA_GIT_COMMIT_LOG"
+ALLOW_ENV="$ALLOW_ENV,FA_GIT_SHA"
 
 CLEANED=''
 LOOP_PID=''
@@ -131,7 +132,16 @@ read_return() {
 }
 
 start_server() {
-    export FA_GIT_COMMIT_LOG="$(commit_log . HEAD)"
+    # Assigned, then exported: export would return 0 over a
+    # failed commit_log and leave FA_GIT_SHA empty.
+    if ! FA_GIT_COMMIT_LOG="$(commit_log . HEAD)"; then
+        echo "Error: commit log of HEAD failed" >&2
+        exit 1
+    fi
+    export FA_GIT_COMMIT_LOG
+    # The sha is the log's own head, so a commit between
+    # two reads of git cannot split them.
+    export FA_GIT_SHA="${FA_GIT_COMMIT_LOG%% *}"
     FA_POSTGRES_URL="$FA_POSTGRES_API_URL" \
     deno run --frozen --allow-net \
         --allow-read="$SITE" \

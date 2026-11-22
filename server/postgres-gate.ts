@@ -6,6 +6,11 @@ import { isUndefinedTable } from
     '../api/errors-postgres.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
+import {
+    BUILD_MISMATCH,
+    MALFORMED_GIT_SHA,
+    MISSING_GIT_SHA,
+} from './git-sha.ts';
 
 export const STATEMENT_TIMEOUT_MS = 30_000;
 export const POOL_ACQUIRE_TIMEOUT_MS = 5_000;
@@ -96,6 +101,9 @@ const SAFE_BOOT_MESSAGES: ReadonlySet<string> = new Set([
     MISSING_MARKER,
     NO_ARGUMENTS,
     LEGACY_MESSAGE_TABLES,
+    MISSING_GIT_SHA,
+    MALFORMED_GIT_SHA,
+    BUILD_MISMATCH,
 ]);
 
 export function safeErrorMessage(

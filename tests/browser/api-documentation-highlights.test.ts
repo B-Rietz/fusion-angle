@@ -7,6 +7,7 @@ import {
 import { type Page, startOrigin, useBrowser } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 // An endpoint's example exchange as the browser paints it:
 // its request and its response, each a message block.
@@ -26,7 +27,7 @@ async function withExchange(
     hash: string,
     body: (page: Page) => Promise<void>,
 ): Promise<void> {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     const page = await browser.get().newPage();
     try {
         await page.navigate(registryUrl(

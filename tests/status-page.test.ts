@@ -10,7 +10,6 @@ import {
     jsonRequested,
     statusAssets,
     statusPageHtml,
-    statusUnavailableHtml,
 } from '../server/status-page.ts';
 
 // A commit with no commit time renders the same at any
@@ -239,10 +238,6 @@ Deno.test('the status card gives one verdict', () => {
         + ' data-tone="error">',
     );
     assertNotMatch(up + down + late, /style=/);
-    assertStringIncludes(
-        statusUnavailableHtml(),
-        '<a href="/">Fusion Angle</a>',
-    );
 });
 
 Deno.test('the status card names the commit by its subject',
@@ -341,7 +336,6 @@ Deno.test('the status page refreshes only with its script',
     assertNotMatch(still, /<script/);
     assertNotMatch(still, /status-live/);
     assertNotMatch(still, /<template/);
-    assertNotMatch(statusUnavailableHtml(), /<script/);
 });
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -429,13 +423,11 @@ Deno.test('the history follows the commit inside the card',
     }
 });
 
-Deno.test('both status pages pad the main', () => {
-    const padded = ' bg-background py-8">';
+Deno.test('the status page pads the main', () => {
     assertStringIncludes(
         statusPageHtml({ sha: SHA }, { api: 'up' }, {}, NOW),
-        padded,
+        ' bg-background py-8">',
     );
-    assertStringIncludes(statusUnavailableHtml(), padded);
 });
 
 Deno.test('the status history has its type, tone, and rule',

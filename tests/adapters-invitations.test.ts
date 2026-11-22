@@ -86,6 +86,7 @@ import { seedSeat } from './root-admin-fixture.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
 import { framedRequest } from './http-fixtures.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 const AT = '2026-01-01T00:00:00.000000Z';
 const PAST_EXPIRES = '2026-01-02T00:00:00.000000Z';
@@ -877,7 +878,7 @@ Deno.test('getSentInvitations reads ?state=declined',
         return inner(request);
     };
     const ctx = createAppClient(createHttpFacade(
-        IN_PROCESS_ORIGIN, recording,
+        IN_PROCESS_ORIGIN, recording, TEST_GIT_SHA,
     )).requestContext(await organizationToken(
         'XXZruirZyAOoRpNxaDnpSA',
         'BBjWJsjYIDkTRKIIPrzWRw',

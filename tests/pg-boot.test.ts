@@ -9,6 +9,7 @@ import {
 import {
     boot,
     readListenEnv,
+    resolveBuild,
 } from '../server/boot.ts';
 import {
     assertNoLegacyMessageTables,
@@ -23,6 +24,12 @@ import {
 } from '../server/postgres-gate.ts';
 import { connectPostgres } from
     '../api/postgres-client.ts';
+import { BuildMismatch } from '../server/git-sha.ts';
+import {
+    TEST_COMMIT,
+    TEST_GIT_SHA,
+} from './fixtures/running-commit.ts';
+import { toolchainEnv } from './fixtures/toolchain-env.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
 import {
@@ -35,6 +42,13 @@ import { BackedDbAdapter } from '../api/db-backed.ts';
 import { PostgresBackend } from '../api/backend-postgres.ts';
 import { seedPostgres } from '../server/seed.ts';
 import { testHashPassword } from './mock-seed.ts';
+
+// The serve verb's main, as the compiled binary calls it.
+const MAIN_PROGRAM = 'import { main } from '
+    + `'${import.meta.resolve('../server/boot.ts')}';\n`
+    + 'Deno.exit(await main('
+    + `new URL('file:///nowhere/site/'), Deno.args));\n`;
+
 // Unit pins stay Postgres-free. Live SHOW runs only
 // when FA_POSTGRES_OWNER_URL is set (./test-postgres), and
 // the live boot only when FA_POSTGRES_API_URL is set, too.
@@ -278,14 +292,13 @@ async () => {
 
 Deno.test('boot refuses argv before connecting', async () => {
     const error = await assertRejects(
-        () => boot(
+        () => resolveBuild(
             (name) => ({
                 FA_POSTGRES_URL: 'postgres://user:pw@h/db',
                 FA_JWT_HMAC_SIGNING_KEY: 'k',
                 FA_PORT: '8080',
             }[name]),
             ['--seed-mock-data'],
-            '/unused',
         ),
     ) as Error;
     assertInstanceOf(error, Error);
@@ -294,6 +307,29 @@ Deno.test('boot refuses argv before connecting', async () => {
         bootErrorMessage(new Error(NO_ARGUMENTS)),
         NO_ARGUMENTS,
     );
+});
+
+// Port 1 refuses at once, so a boot that reached the
+// connection would reject with another error.
+Deno.test('boot refuses a worktree that is not FA_GIT_SHA'
+    + ' before connecting',
+async () => {
+    const otherBuildSha = 'fedcba9876543210fedcba9876543210fedcba98';
+    const error = await assertRejects(
+        () => resolveBuild(
+            (name) => ({
+                FA_POSTGRES_URL: 'postgres://user:pw@127.0.0.1:1/db',
+                FA_JWT_HMAC_SIGNING_KEY: 'k',
+                FA_PORT: '8080',
+                FA_GIT_SHA: TEST_GIT_SHA,
+                FA_GIT_COMMIT_LOG: otherBuildSha + ' 1795240408 Other',
+            }[name]),
+            [],
+        ),
+    );
+    assertInstanceOf(error, BuildMismatch);
+    assertStrictEquals(error.gitSha, TEST_GIT_SHA);
+    assertStrictEquals(error.buildSha, otherBuildSha);
 });
 
 Deno.test('bootErrorMessage maps seed leftovers to boot failed',
@@ -354,16 +390,17 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
             return port;
         }
 
-        // Boot's SHOW, to_regclass, and schema_marker reads,
-        // and /status's probe, as the api login on a schema a
-        // seed filled and fenced.
-        Deno.test('live boot as api listens and answers /status',
-        async () => {
+        // A fenced schema a bootstrap seed filled, as the
+        // api login sees it, for one body; dropped after.
+        async function withSeededSchema(
+            suffix: string,
+            body: (apiSchemaUrl: string) => Promise<void>,
+        ): Promise<void> {
             const schema = (
                 Deno.env.get('FA_SCHEMA_NAME')
                 ?? 'fa_test_' + String(Date.now()) + '_'
                     + String(Deno.pid)
-            ) + '_boot';
+            ) + suffix;
             const owner = connectPostgres(
                 urlWithSearchPath(ownerUrl, schema),
             );
@@ -382,18 +419,33 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                         write: () => {},
                     },
                 );
+                await body(urlWithSearchPath(apiUrl, schema));
+            } finally {
+                try {
+                    await dropOwnerSchema(owner, schema);
+                } finally {
+                    await owner.end();
+                }
+            }
+        }
+
+        // Boot's SHOW, to_regclass, and schema_marker reads,
+        // and /status's probe, as the api login on a schema a
+        // seed filled and fenced.
+        Deno.test('live boot as api listens and answers /status',
+        async () => {
+            await withSeededSchema('_boot', async (postgresUrl) => {
                 const env: Record<string, string> = {
-                    FA_POSTGRES_URL: urlWithSearchPath(
-                        apiUrl, schema,
-                    ),
+                    FA_POSTGRES_URL: postgresUrl,
                     FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
                     FA_PORT: String(vacantPort()),
+                    FA_GIT_SHA: TEST_GIT_SHA,
                 };
+                const read = (name: string) => env[name];
                 const running = await boot(
-                    (name) => env[name],
-                    [],
+                    read,
                     '/unused',
-                    { sha: '0'.repeat(40) },
+                    await resolveBuild(read, [], TEST_COMMIT),
                 );
                 try {
                     const answer = await fetch(
@@ -409,13 +461,54 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 } finally {
                     await running.close();
                 }
-            } finally {
-                try {
-                    await dropOwnerSchema(owner, schema);
-                } finally {
-                    await owner.end();
+            });
+        });
+
+        // main as the serve verb runs it, in a child, so its
+        // stdout is the listening line itself. The log names
+        // the build, so the child never reads the worktree.
+        Deno.test('the listening line names the build', async () => {
+            await withSeededSchema('_listening', async (postgresUrl) => {
+                const child = new Deno.Command('deno', {
+                    args: [
+                        'eval', '--frozen', '--config', 'deno.json',
+                        '--allow-env', '--allow-net', '--allow-read',
+                        MAIN_PROGRAM,
+                    ],
+                    signal: AbortSignal.timeout(60_000),
+                    clearEnv: true,
+                    env: {
+                        ...toolchainEnv(),
+                        FA_POSTGRES_URL: postgresUrl,
+                        FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
+                        FA_PORT: String(vacantPort()),
+                        FA_GIT_SHA: TEST_GIT_SHA,
+                        FA_GIT_COMMIT_LOG: TEST_GIT_SHA + ' 1795240408',
+                    },
+                    stdout: 'piped',
+                    stderr: 'piped',
+                }).spawn();
+                const stderr = new Response(child.stderr).text();
+                const reader = child.stdout
+                    .pipeThrough(new TextDecoderStream())
+                    .getReader();
+                let stdout = '';
+                while (!stdout.includes('\n')) {
+                    const chunk = await reader.read();
+                    if (chunk.done) break;
+                    stdout += chunk.value;
                 }
-            }
+                if (stdout.includes('\n')) child.kill('SIGTERM');
+                await reader.cancel();
+                const status = await child.status;
+                const failure = await stderr;
+                assertStrictEquals(status.code, 0, failure);
+                const line = JSON.parse(
+                    stdout.slice(0, stdout.indexOf('\n')),
+                ) as Record<string, unknown>;
+                assertStrictEquals(line['message'], 'listening');
+                assertStrictEquals(line['gitSha'], TEST_GIT_SHA);
+            });
         });
     }
 }

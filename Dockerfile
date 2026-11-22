@@ -14,4 +14,6 @@ WORKDIR /srv
 COPY --from=builder /srv/render-out ./render-out
 USER deno
 CMD ["sh", "-c", \
-    "cd render-out && exec ./fusion-angle serve"]
+    "cd render-out \
+    && export FA_GIT_SHA=\"$RENDER_GIT_COMMIT\" \
+    && exec ./fusion-angle serve"]

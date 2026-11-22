@@ -14,7 +14,7 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Thirteen items, in this order — each its own brainstorm
+Twelve items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
 The 0-items finish the release: the ledger's one
@@ -22,8 +22,10 @@ deploy — `fa_` names (shipped;
 docs/superpowers/specs/fa-prefix-design.md), the
 fence (shipped;
 docs/superpowers/specs/ledger-fence-design.md),
-`FA_GIT_SHA` (0g), migrations (0h), and the wipe and
-reseed that ships them (0i). Then what
+`FA_GIT_SHA` (shipped;
+docs/superpowers/specs/fa-git-sha-design.md),
+migrations (0h), and the wipe and reseed that ships
+them (0i). Then what
 a pilot tenant needs (5–7), the process engine and
 its AI worker on that (9–12; 11a is the assigned
 workbox pool), two processes (13), and the member
@@ -32,32 +34,6 @@ item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0g.** `FA_GIT_SHA` — the commit that built the running
-  binary, supplied by the environment as every `FA_`
-  value is and never defaulted, read once at boot and
-  carried in the context so every log line names the
-  build (the Office of Structured Observability), and
-  the one source of the `<sha>` in the `user-agent`
-  token the client and item 0h send. `./bin/deploy` fills it from
-  `git rev-parse HEAD`, exact because the build refuses
-  a dirty tree; on Render from the commit the build
-  fetches from GitHub, named by the host's commit
-  variable (`RENDER_GIT_COMMIT`), a name that stays at
-  the edge
-  (`docs/superpowers/specs/fa-prefix-design.md`).
-  Today the build embeds the
-  commit log — the sha, subject, and commit time, then
-  the ten commits before it on its first-parent
-  line (`embeddedCommit`,
-  `server/git-sha.ts`) — and `/status` and
-  `/api/status` report it. How the page bundle
-  learns it — embedded at build, or served — is this
-  bullet's to settle. Nothing sends the token yet: no
-  `user-agent` line appears under `client/`,
-  `api/`, `shared/`, or `server/`. Oracle: a boot without
-  it refuses, as a boot without `FA_POSTGRES_URL` does; a
-  request log line carries it; and every API request the
-  client sends carries `user-agent: fusion-angle/<sha>`
 - **0h.** Retire `schema_marker` for migrations the ledger
   holds — the marker (`api/schema-postgres.ts:46-49`)
   proves only that a seed once finished; it cannot tell
@@ -85,9 +61,6 @@ code comments cite; specs and plans written before the
   the whole definition for `0001-bootstrap`, the drops
   and the new fence for a later one — as the body of a
   PUT `fa_owner` writes, its requester as the root's,
-  whose `user-agent` line names the build that ran
-  it, `fusion-angle/<sha>` (RFC 9110 §10.1.5; the SHA
-  `FA_GIT_SHA` supplies, item 0g),
   provenance the owner's `check` can report and
   never the key; and its `response`
   is the digest of its fixed SQL, DDL and DML
@@ -251,7 +224,13 @@ code comments cite; specs and plans written before the
   index `fa_message_pairs_body`
   (`WHERE path = '/invitations/'`). Oracle: every live
   database has been wiped and reseeded after the ledger
-  store's landing, and holds `/migrations/0000-root`
+  store's landing, and holds `/migrations/0000-root`.
+  Each Render job start command — seed and wipe — maps
+  `FA_GIT_SHA="$RENDER_GIT_COMMIT"` as the web `CMD`
+  does: the owner verbs run as one-off jobs on the
+  Render owner service, where `RENDER_GIT_COMMIT` is
+  present, and each refuses without a `FA_GIT_SHA` that
+  is the build.
 - **5.** A person's first sign-in — no page mints a
   credential: the seed does
   (`formSeedCredentialMessagePairs`,
@@ -3740,14 +3719,13 @@ Off the critical path; each with its oracle.
   → 6, 9, 11, 13 (its findings are their oracles).
 - 0d is shipped: an organization's admin stops at its
   own identities. 0i remains the wipe
-- 0g → 0h → 0i, one deploy, on the `fa_` names
+- 0h → 0i, one deploy, on the `fa_` names
   (docs/superpowers/specs/fa-prefix-design.md) and
   the fence (docs/superpowers/specs/ledger-fence-design.md):
   names first, so
   operators rename once and item 0f's verbs read
-  `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`, which
-  item 0h's migration documents name in their
-  `user-agent`; the migrations; then the wipe and
+  `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`
+  (shipped); the migrations; then the wipe and
   reseed that land them together
 - 6 → 13 (item 4 shipped: health, then per process)
 - 0h, 0i → 14 (the member kinds move storage, so item

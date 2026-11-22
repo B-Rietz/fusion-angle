@@ -93,7 +93,10 @@ build, a deploy, or a walk.
 
 `./bin/serve` needs `FA_POSTGRES_URL`, naming an
 `fa_api` login, and `FA_JWT_HMAC_SIGNING_KEY` already
-set; `./bin/serve dir/ port` sets `FA_PORT` from `port`.
+set; `./bin/serve dir/ port` sets `FA_PORT` from `port`
+and exports `FA_GIT_SHA` from the build's `FA_GIT_SHA`
+record, which `./bin/build` writes beside the binary.
+The operator never types it.
 `./bin/deploy --local`,
 `./bin/test postgres`, and a local `./bin/measure` sweep
 mint those for their children through `bin/compose-lib`
@@ -565,10 +568,18 @@ when asked.
   test and removed after its last), `owner-pairs.ts`
   (the owner's view of the ledger, every column of
   every stored pair, for a test that pins a field
-  `fa_api` cannot read), and `postgres-logins.ts` (the
+  `fa_api` cannot read), `postgres-logins.ts` (the
   three compose logins' URLs as `./bin/test postgres`
   mints them, and a test file's own fenced schema, made
-  by `fa_owner`);
+  by `fa_owner`), `running-commit.ts` (the build a test
+  names, `TEST_GIT_SHA` and `TEST_COMMIT`, passed
+  explicitly wherever a process needs `FA_GIT_SHA` or a
+  listener a running commit), `toolchain-env.ts`
+  (`PATH`, `HOME`, and `DENO_DIR`, the whole env a
+  `clearEnv` child inherits, so an absence it meets is
+  the test's), and `head-sha.ts` (the sha this
+  checkout's HEAD names, for a pin on what a launcher
+  reads from git);
   `client-init.ts` (the test composition
   root) and `in-page-facade.ts` (the in-process
   transport)
@@ -685,7 +696,11 @@ branch of either is `docker compose run`, so it needs
 the three compose passwords —
 `FA_POSTGRES_ROOT_PASSWORD`,
 `FA_POSTGRES_OWNER_PASSWORD`, and
-`FA_POSTGRES_API_PASSWORD` — in its environment.
+`FA_POSTGRES_API_PASSWORD` — and `FA_GIT_SHA` in its
+environment. Every verb proves `FA_GIT_SHA` against the
+build it runs, so a stale compose image refuses with
+`FA_GIT_SHA is not the build` until `docker compose
+build`.
 
 ### Same-tab refresh; other browsers stale
 
@@ -766,6 +781,9 @@ as a `--preload`, not an import.
 `FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, and
 `FA_PORT` are required. Never log them, nor the
 compose passwords and URLs `bin/compose-lib` mints.
+`FA_GIT_SHA` is required too — 40 lowercase hex, never
+defaulted — and logged on purpose as `gitSha`: it names
+a commit and is no secret.
 The product never creates a login and never handles a
 database password.
 

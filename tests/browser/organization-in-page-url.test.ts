@@ -9,6 +9,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 // Seed index 0, so a Stark idea.
@@ -43,7 +44,7 @@ async function withPageAs(
     fn: (page: Page, origin: Origin) => Promise<void>,
 ): Promise<void> {
     await withTimeout((async () => {
-        const origin = await startOrigin();
+        const origin = await startOrigin({ commit: TEST_COMMIT });
         try {
             const page = await browser.get().newPage();
             try {
