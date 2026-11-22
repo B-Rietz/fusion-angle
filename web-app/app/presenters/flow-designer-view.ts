@@ -200,7 +200,7 @@ class="text-xs text-muted"
         trusted(isLocked ? ' disabled' : '');
     const humanName = (h: HumanMember): string => {
         const p = h.pii();
-        return p.erased
+        return p.deleted
             ? MEMBER_WITHOUT_PII_NAME
             : p.name;
     };

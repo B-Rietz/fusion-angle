@@ -393,7 +393,7 @@ function itemRequests(
 // Session B), not a raw db.identityPii.delete: the enrichment
 // joins below now read deriveIdentityPiiRows (the message
 // ledger), so a raw row delete leaves the slot's message pair
-// intact and the "erased" identity would still show up in the
+// intact and the "deleted" identity would still show up in the
 // derived read. The live DELETE appends a bodyless
 // tombstone pair, matching what an actual erasure does.
 // `actor` is the caller (self or admin);
@@ -558,7 +558,7 @@ Deno.test('the invitee reads their own pending invitation',
     assertStrictEquals(stark.state, 'accepted');
 }));
 
-Deno.test('the view omits the inviter name when PII is erased',
+Deno.test('the view omits the inviter name when PII is deleted',
 () => withLocalStorageAsync(freshStorage(), async () => {
     const { db } = await ctxFor('XXZruirZyAOoRpNxaDnpSA'
         , 'BBjWJsjYIDkTRKIIPrzWRw');
@@ -976,7 +976,7 @@ Deno.test(
     assertStrictEquals(parts.length, 1);
 }));
 
-Deno.test('the sent view omits the email when PII is erased',
+Deno.test('the sent view omits the email when PII is deleted',
 () => withLocalStorageAsync(freshStorage(), async () => {
     const { db } = await ctxFor('XXZruirZyAOoRpNxaDnpSA'
         , 'BBjWJsjYIDkTRKIIPrzWRw');

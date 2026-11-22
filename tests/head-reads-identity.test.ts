@@ -44,7 +44,7 @@ async function seedSeatedIdentity(
     return id;
 }
 
-Deno.test('an erased PII answers 410', async () => {
+Deno.test('a deleted PII answers 410', async () => {
     const db = await seededMockDb();
     const token = await organizationToken();
     const path = '/identities/' + ME + '/pii';
@@ -53,10 +53,10 @@ Deno.test('an erased PII answers 410', async () => {
     }));
     assertStrictEquals(before.status, 200);
     await before.body?.cancel();
-    const erased = await handleRequest(db, apiRequest({
+    const deleted = await handleRequest(db, apiRequest({
         method: 'DELETE', path, token,
     }));
-    assertStrictEquals(erased.status, 204);
+    assertStrictEquals(deleted.status, 204);
     const after = await handleRequest(db, apiRequest({
         method: 'GET', path, token,
     }));
@@ -67,9 +67,9 @@ Deno.test('an erased PII answers 410', async () => {
 });
 
 // The fence runs before the head is read, so a foreign
-// identity's PII answers 403 live or erased: a 410 would tell
+// identity's PII answers 403 live or deleted: a 410 would tell
 // a stranger the erasure happened.
-Deno.test('a foreign identity\'s erased PII answers 403, never'
+Deno.test('a foreign identity\'s deleted PII answers 403, never'
     + ' Gone', async () => {
     const db = await seededMockDb();
     const stranger = await organizationToken();
@@ -81,10 +81,10 @@ Deno.test('a foreign identity\'s erased PII answers 403, never'
     }));
     assertStrictEquals(live.status, 403);
     await live.body?.cancel();
-    const erased = await handleRequest(db, apiRequest({
+    const deleted = await handleRequest(db, apiRequest({
         method: 'DELETE', path, token: theirAdmin,
     }));
-    assertStrictEquals(erased.status, 204);
+    assertStrictEquals(deleted.status, 204);
     const gone = await handleRequest(db, apiRequest({
         method: 'GET', path, token: theirAdmin,
     }));

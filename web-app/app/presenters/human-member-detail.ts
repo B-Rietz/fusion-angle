@@ -87,14 +87,14 @@ export function humanMemberDraftFromMember(
     const pii = member.pii();
     const profile = member.profile();
     return {
-        name: pii.erased ? '' : pii.name,
-        email: pii.erased ? '' : pii.email,
-        phone: pii.erased ? '' : pii.phone,
+        name: pii.deleted ? '' : pii.name,
+        email: pii.deleted ? '' : pii.email,
+        phone: pii.deleted ? '' : pii.phone,
         title: profile.present ? profile.title : '',
         department: profile.present
             ? profile.department
             : '',
-        bio: pii.erased ? '' : pii.bio,
+        bio: pii.deleted ? '' : pii.bio,
         strengths: profile.present
             ? [...profile.strengths]
             : [],
@@ -222,7 +222,7 @@ function buildReadonlyTitleSection(
 ): SafeHtml {
     const pii = member.pii();
     const profile = member.profile();
-    const name = pii.erased
+    const name = pii.deleted
         ? MEMBER_WITHOUT_PII_NAME
         : pii.name;
     return html`
@@ -250,7 +250,7 @@ function buildEditableTitleSection(
     draft: HumanMemberDraftFields,
 ): SafeHtml {
     const pii = member.pii();
-    const name = pii.erased
+    const name = pii.deleted
         ? MEMBER_WITHOUT_PII_NAME
         : pii.name;
     return html`
@@ -369,12 +369,12 @@ function buildReadonlyPersonalInfoBody(
 ): SafeHtml {
     const pii = member.pii();
     const profile = member.profile();
-    const name = pii.erased
+    const name = pii.deleted
         ? MEMBER_WITHOUT_PII_NAME
         : pii.name;
-    const email = pii.erased ? '' : pii.email;
-    const phone = pii.erased ? '' : pii.phone;
-    const bio = pii.erased ? '' : pii.bio;
+    const email = pii.deleted ? '' : pii.email;
+    const phone = pii.deleted ? '' : pii.phone;
+    const bio = pii.deleted ? '' : pii.bio;
     return html`
         <div class="${
             'flex items-start gap-6 mb-6'
@@ -426,7 +426,7 @@ function buildEditablePersonalInfoBody(
     draft: HumanMemberDraftFields,
 ): SafeHtml {
     const pii = member.pii();
-    const name = pii.erased
+    const name = pii.deleted
         ? MEMBER_WITHOUT_PII_NAME
         : pii.name;
     return html`

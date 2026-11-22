@@ -65,7 +65,7 @@ async () => {
     });
     const before = (await db.messagePairs.getAll()).length;
     await assertOutside(
-        () => deleteIdentityPii(ctx, ORPHAN, { erased: true }),
+        () => deleteIdentityPii(ctx, ORPHAN, { deleted: true }),
         'DELETE', '/identities/' + ORPHAN + '/pii',
     );
     assertStrictEquals(

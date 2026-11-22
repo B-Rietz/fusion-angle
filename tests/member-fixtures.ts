@@ -100,7 +100,7 @@ export function makeHumanMember(
         memberParentEntity(id, 'human'),
         { present: true, ...humanDetail() },
         {
-            erased: false,
+            deleted: false,
             ...pii,
             message: responseMessage<IdentityPiiEntity>({
                 id, ...pii,

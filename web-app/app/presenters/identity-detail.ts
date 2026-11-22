@@ -90,7 +90,7 @@ function buildTitleSection(
 ): SafeHtml {
     const kind = view.identity.kindValue();
     const name = view.identity.isPerson()
-        ? (view.pii.erased
+        ? (view.pii.deleted
             ? IDENTITY_WITHOUT_PII_NAME
             : view.pii.name)
         : (view.service.named
@@ -124,12 +124,12 @@ function buildBio(value: string): SafeHtml {
 function buildPersonalInfoCard(
     view: IdentityDetailView,
 ): SafeHtml {
-    const name = view.pii.erased
+    const name = view.pii.deleted
         ? IDENTITY_WITHOUT_PII_NAME
         : view.pii.name;
-    const email = view.pii.erased ? '' : view.pii.email;
-    const phone = view.pii.erased ? '' : view.pii.phone;
-    const bio = view.pii.erased ? '' : view.pii.bio;
+    const email = view.pii.deleted ? '' : view.pii.email;
+    const phone = view.pii.deleted ? '' : view.pii.phone;
+    const bio = view.pii.deleted ? '' : view.pii.bio;
     return html`
         <div class="card p-6">
             <h3 class="${

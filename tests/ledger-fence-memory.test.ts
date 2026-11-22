@@ -285,7 +285,7 @@ Deno.test(
 );
 
 Deno.test(
-    'erased pii leaves the DELETE as its history and head',
+    'deleted pii leaves the DELETE as its history and head',
     async () => {
         const db = await seeded();
         assertStrictEquals((await putPii(db, 'One')).status, 201);
@@ -364,7 +364,7 @@ Deno.test(
 );
 
 Deno.test(
-    'an If-Match naming erased pii is 412 and lands nothing',
+    'an If-Match naming deleted pii is 412 and lands nothing',
     async () => {
         const db = await seeded();
         const first = await putPii(db, 'One');

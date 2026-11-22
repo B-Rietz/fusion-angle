@@ -393,7 +393,7 @@ Deno.test('a deleted idea does not match, even by id', async () => {
     assertEquals(await matched(db, admin, 'harbor'), []);
 });
 
-Deno.test('an erased member\'s email does not match', async () => {
+Deno.test('a deleted member\'s email does not match', async () => {
     const { db, admin } = await basis();
     const zebulon = await human(
         db, admin, 'Zebulon Quartermaine', 'zebulon@example.com',

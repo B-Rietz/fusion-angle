@@ -272,7 +272,7 @@ Deno.test(
 
 Deno.test(
     'memberName degrades visibly when a human'
-    + ' has no identity_pii row (erased)',
+    + ' has no identity_pii row (deleted)',
     () => withLocalStorageAsync(NULL_STORAGE, async () => {
         const db = memoryDbAdapter();
         await seedAdminSchema(db);
@@ -333,7 +333,7 @@ Deno.test(
 );
 
 Deno.test(
-    'getMembers fills live PII names; an erased'
+    'getMembers fills live PII names; a deleted'
     + ' slot stays Member without PII',
     () => withLocalStorageAsync(NULL_STORAGE, async () => {
         const { db, ctx } = await adminContext();
@@ -351,8 +351,8 @@ Deno.test(
         );
         assert(alice && isHumanMember(alice));
         const pii = alice.pii();
-        assert(!pii.erased);
-        if (!pii.erased) {
+        assert(!pii.deleted);
+        if (!pii.deleted) {
             assertStrictEquals(pii.name, 'Alice Test');
         }
         const agent = members.find(

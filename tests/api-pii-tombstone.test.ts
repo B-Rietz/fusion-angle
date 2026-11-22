@@ -36,7 +36,7 @@ import { sha256Bytes } from '../shared/digest.ts';
 import { bytesToBase64Url } from '../shared/base64url.ts';
 
 // PII writes append. DELETE is a marked tombstone; derive
-// treats a DELETE head as absence. Erased values remain in
+// treats a DELETE head as absence. Deleted values remain in
 // superseded pairs.
 
 const BASE = 'http://localhost';
@@ -297,7 +297,7 @@ async () => {
     assertStrictEquals(domainRow.name, 'Erin');
 });
 
-// ── 5. Seam: erased PII remains in superseded pairs ──
+// ── 5. Seam: deleted PII remains in superseded pairs ──
 
 const ERASED_NAME = 'Erasable Person';
 const ERASED_EMAIL = 'erasable@example.com';
@@ -308,7 +308,7 @@ const EDITED_EMAIL = 'erasable-renamed@example.com';
 const EDITED_PHONE = '555-0199';
 const EDITED_BIO = 'the edited erasure-completeness pin text';
 
-Deno.test('erased PII remains in superseded pairs; login is 401',
+Deno.test('deleted PII remains in superseded pairs; login is 401',
 async () => {
     const db = await freshDb();
     const id = SELF;

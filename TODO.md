@@ -1289,7 +1289,7 @@ Off the critical path; each with its oracle.
   `2026-09-23-message-plane-design.md:871-875`) — so
   the brainstorm settles whether erasure reaches it.
   Oracle: `tests/api-pii-tombstone.test.ts`
-  'erased PII remains in superseded pairs; login is 401'
+  'deleted PII remains in superseded pairs; login is 401'
   inverted for the erased pairs, and each erased
   document's one remaining pair is its tombstone.
 - The reporter — `fa_reporter`, named in product-path
@@ -2488,7 +2488,7 @@ Off the critical path; each with its oracle.
   35-36`; examination report). Oracle: the sort
   helper takes the same string the keyed path does;
   a missing stamp throws
-- Roster map mints `{ erased: true }` before the PII
+- Roster map mints `{ deleted: true }` before the PII
   fill. `buildHumanMemberMap` plants a tombstone on
   every seat (`client/members.ts:128`);
   `getHumanMemberMap` then overwrites it: a sentinel

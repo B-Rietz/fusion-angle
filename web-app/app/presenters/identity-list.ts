@@ -38,14 +38,14 @@ function buildServiceAvatar(): SafeHtml {
 function buildRow(row: IdentityRosterRow): SafeHtml {
     const isPerson = row.kind === 'person';
     const name = row.kind === 'person'
-        ? (row.pii.erased
+        ? (row.pii.deleted
             ? IDENTITY_WITHOUT_PII_NAME
             : row.pii.name)
         : (row.service.named
             ? row.service.name
             : UNNAMED_SERVICE_NAME);
     const sub = row.kind === 'person'
-        ? (row.pii.erased
+        ? (row.pii.deleted
             ? DISPLAY_ABSENT
             : row.pii.email)
         : (row.service.named

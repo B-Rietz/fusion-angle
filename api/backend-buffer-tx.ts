@@ -94,11 +94,11 @@ function isHiddenPii(
     if (!path.startsWith(IDENTITIES_PREFIX)) return false;
     const at = String(rec['response_at']);
     return rows.some((other) => {
-        const erase = other as Record<string, unknown>;
-        return erase['path'] === path
-            && erase['name'] === PII_DOCUMENT_NAME
-            && erase['method'] === DELETE_METHOD
-            && String(erase['response_at']) > at;
+        const deletion = other as Record<string, unknown>;
+        return deletion['path'] === path
+            && deletion['name'] === PII_DOCUMENT_NAME
+            && deletion['method'] === DELETE_METHOD
+            && String(deletion['response_at']) > at;
     });
 }
 

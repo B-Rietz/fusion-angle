@@ -6219,7 +6219,7 @@ FSM, unlike `flows/detail`).
        identity and person kind' (together decide the erase
        call blanks PII while the identity and its kind
        survive); tests/presenter-identity-detail.test.ts
-       'erased person shows IDENTITY_WITHOUT_PII_NAME and
+       'deleted person shows IDENTITY_WITHOUT_PII_NAME and
        the absent marker for the blanked fields' (decides
        the name fallback and that AT LEAST ONE "—" absent
        marker renders; `assert.match(out, /—/)` proves one
