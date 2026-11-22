@@ -18,18 +18,26 @@ import {
 // one the real driver actually returns.
 import { Buffer } from 'node:buffer';
 import {
+    COLLECTION_HEAD_PAIRS_CONTAINING_SQL,
+    COLLECTION_HEAD_PAIRS_SQL,
     POSTGRES_DROP_SCHEMA,
     PostgresBackend,
+    PublicStillHoldsError,
 } from '../api/backend-postgres.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
-import { POSTGRES_SCHEMA } from
-    '../api/schema-postgres.ts';
+import {
+    POSTGRES_FENCE,
+    POSTGRES_OWNER_ROLE,
+    POSTGRES_SCHEMA,
+    POSTGRES_SCHEMA_FENCE,
+} from '../api/schema-postgres.ts';
 import { Octets } from
     '../shared/http-message/octets.ts';
 import { uuidTextOfIdentifier } from
     '../shared/identifier.ts';
 import { ledgerFields } from './ledger-row.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
 import {
     ApiError,
     HTTP_INTERNAL_ERROR,
@@ -57,11 +65,13 @@ function fakeClient(): {
     readonly calls: QueryCall[];
     rows: Record<string, unknown>[];
     failWith: unknown;
+    begins: number;
 } {
     const calls: QueryCall[] = [];
     const state = {
         rows: [] as Record<string, unknown>[],
         failWith: undefined as unknown,
+        begins: 0,
         sql: undefined as unknown as SqlClient,
         calls,
     };
@@ -117,6 +127,7 @@ function fakeClient(): {
             return [] as T[];
         },
         begin: async (fn) => {
+            state.begins += 1;
             return fn(sql);
         },
         end: async () => {},
@@ -147,21 +158,26 @@ const MESSAGE_PAIR_ROW = {
     }),
 };
 
-Deno.test('ensureTable runs compile-time SCHEMA', async () => {
+Deno.test('ensureTable runs compile-time SCHEMA as fa_owner',
+async () => {
     const fake = fakeClient();
     const backend = new PostgresBackend(fake.sql);
     await backend.ensureTable();
-    assertStrictEquals(fake.calls.length, 3);
-    assertStrictEquals(fake.calls[0]!.text, POSTGRES_SCHEMA);
-    assertMatch(fake.calls[1]!.text, /0000-root/);
+    assertStrictEquals(fake.begins, 1);
+    assertStrictEquals(fake.calls.length, 4);
+    assertStrictEquals(fake.calls[0]!.text, POSTGRES_OWNER_ROLE);
+    assertStrictEquals(fake.calls[1]!.text, POSTGRES_SCHEMA);
+    assertMatch(fake.calls[2]!.text, /0000-root/);
     assertMatch(
-        fake.calls[2]!.text,
+        fake.calls[3]!.text,
         /INSERT INTO fa_message_pairs/,
     );
     fake.rows = [{ id: MESSAGE_PAIR_ID }];
     await backend.ensureTable();
-    assertStrictEquals(fake.calls.length, 5);
-    assertMatch(fake.calls[4]!.text, /0000-root/);
+    assertStrictEquals(fake.begins, 2);
+    assertStrictEquals(fake.calls.length, 7);
+    assertStrictEquals(fake.calls[4]!.text, POSTGRES_OWNER_ROLE);
+    assertMatch(fake.calls[6]!.text, /0000-root/);
 });
 
 Deno.test('schema declares collection indexes', () => {
@@ -205,19 +221,19 @@ Deno.test('POSTGRES_DROP_SCHEMA drops schema public',
         POSTGRES_DROP_SCHEMA,
         'DROP SCHEMA public CASCADE;\n'
         + 'CREATE SCHEMA public;\n'
-        + 'GRANT ALL ON SCHEMA public TO CURRENT_USER;\n'
-        + 'GRANT ALL ON SCHEMA public TO public;',
+        + 'GRANT ALL ON SCHEMA public TO CURRENT_USER;',
     );
 });
 
-Deno.test('deleteSchema unsafes POSTGRES_DROP_SCHEMA',
+Deno.test('deleteSchema drops the schema as fa_owner',
 async () => {
     const fake = fakeClient();
     const backend = new PostgresBackend(fake.sql);
     await backend.deleteSchema();
-    assertStrictEquals(
-        fake.calls[0]!.text,
-        POSTGRES_DROP_SCHEMA,
+    assertStrictEquals(fake.begins, 1);
+    assertEquals(
+        fake.calls.map((call) => call.text),
+        [POSTGRES_OWNER_ROLE, POSTGRES_DROP_SCHEMA],
     );
 });
 
@@ -312,7 +328,7 @@ async () => {
 Deno.test('get reads BYTEA via latin1, not TextDecoder',
 async () => {
     const fake = fakeClient();
-    const wire = MESSAGE_PAIR_ROW.request;
+    const wire = MESSAGE_PAIR_ROW.response;
     const bytes = Octets.fromLatin1(wire).asBytes();
     fake.rows = [{
         id: uuidTextOfIdentifier(MESSAGE_PAIR_ROW.id),
@@ -343,15 +359,150 @@ async () => {
     const backend = new PostgresBackend(fake.sql);
     const row = await backend.transaction(
         'readonly',
-        (tx) => tx.getById<typeof MESSAGE_PAIR_ROW>(
-            MESSAGE_PAIR_ROW.id,
-        ),
+        (tx) => tx.getById(MESSAGE_PAIR_ROW.id),
     );
-    assertStrictEquals(row?.request, wire);
+    assertStrictEquals(row?.response, wire);
     assertNotStrictEquals(
-        row?.request,
+        row?.response,
         new TextDecoder('latin1').decode(bytes),
     );
+});
+
+// A client for the seed's transaction: the role probe
+// answers `roleAbsent`, the database read answers
+// fa_ledger, the reduction's check answers `publicHolds`,
+// and every other statement answers no rows.
+interface PublicHolds {
+    readonly database_connect: boolean;
+    readonly database_temporary: boolean;
+    readonly schema_usage: boolean;
+    readonly schema_create: boolean;
+}
+
+const PUBLIC_HOLDS_NOTHING: PublicHolds = {
+    database_connect: false,
+    database_temporary: false,
+    schema_usage: false,
+    schema_create: false,
+};
+
+function seedClient(
+    roleAbsent: boolean,
+    publicHolds: PublicHolds,
+): {
+    readonly sql: SqlClient;
+    readonly calls: QueryCall[];
+} {
+    const calls: QueryCall[] = [];
+    const sql: SqlClient = {
+        query: <T>(
+            strings: TemplateStringsArray,
+            ...values: unknown[]
+        ) => {
+            const text = taggedText(strings, values);
+            calls.push({ text, values });
+            if (text.includes('to_regrole')) {
+                return Promise.resolve(
+                    [{ absent: roleAbsent }] as T[],
+                );
+            }
+            if (text.includes('has_database_privilege')) {
+                return Promise.resolve([publicHolds] as T[]);
+            }
+            if (text.includes('current_database()')) {
+                return Promise.resolve(
+                    [{ name: 'fa_ledger' }] as T[],
+                );
+            }
+            return Promise.resolve([] as T[]);
+        },
+        unsafe: async <T>(query: string) => {
+            calls.push({ text: query, values: [] });
+            return [] as T[];
+        },
+        begin: async (fn) => fn(sql),
+        end: async () => {},
+    };
+    return { sql, calls };
+}
+
+const DATABASE_REDUCTION =
+    'REVOKE CONNECT, TEMPORARY ON DATABASE "fa_ledger"'
+    + ' FROM PUBLIC;\n'
+    + 'GRANT CONNECT ON DATABASE "fa_ledger" TO fa_api;';
+
+Deno.test('seed creates an absent role, reduces, DDL, fence',
+async () => {
+    const fake = seedClient(true, PUBLIC_HOLDS_NOTHING);
+    const backend = new PostgresBackend(fake.sql);
+    await backend.seedTransaction((tx) => tx.getAll());
+    const texts = fake.calls.map((call) => call.text);
+    assertStrictEquals(texts.length, 11);
+    assertStrictEquals(texts[0], POSTGRES_OWNER_ROLE);
+    assertMatch(texts[1]!, /to_regrole\(\$1\) IS NULL/);
+    assertEquals(fake.calls[1]!.values, ['fa_api']);
+    assertStrictEquals(texts[2], 'CREATE ROLE fa_api NOLOGIN');
+    assertMatch(texts[3]!, /current_database\(\)/);
+    assertStrictEquals(texts[4], DATABASE_REDUCTION);
+    assertStrictEquals(texts[5], POSTGRES_SCHEMA_FENCE);
+    assertMatch(texts[6]!, /has_schema_privilege/);
+    assertStrictEquals(texts[7], POSTGRES_SCHEMA);
+    assertStrictEquals(texts[8], POSTGRES_FENCE);
+    assertMatch(texts[9]!, /FROM fa_message_pairs/);
+    assertMatch(texts[10]!, /INSERT INTO schema_marker/);
+});
+
+Deno.test('seed creates no role the probe finds present',
+async () => {
+    const fake = seedClient(false, PUBLIC_HOLDS_NOTHING);
+    const backend = new PostgresBackend(fake.sql);
+    await backend.seedTransaction((tx) => tx.getAll());
+    const texts = fake.calls.map((call) => call.text);
+    assertStrictEquals(texts.length, 10);
+    assertStrictEquals(texts[0], POSTGRES_OWNER_ROLE);
+    assertMatch(texts[1]!, /to_regrole/);
+    assertMatch(texts[2]!, /current_database\(\)/);
+    assertStrictEquals(texts[3], DATABASE_REDUCTION);
+    assertNotMatch(texts.join('\n'), /CREATE ROLE/);
+});
+
+// A REVOKE by a role that does not own the object is a
+// warning, so the seed asks what PUBLIC still holds and
+// refuses before the DDL, naming each right.
+Deno.test('seed refuses a reduction that did not take',
+async () => {
+    const fake = seedClient(false, {
+        database_connect: false,
+        database_temporary: true,
+        schema_usage: true,
+        schema_create: false,
+    });
+    const backend = new PostgresBackend(fake.sql);
+    const error = await assertRejects(
+        () => backend.seedTransaction((tx) => tx.getAll()),
+        PublicStillHoldsError,
+    );
+    assertStrictEquals(
+        error.message,
+        'PUBLIC still holds database TEMPORARY,'
+        + ' schema public USAGE; refuse to seed',
+    );
+    const texts = fake.calls.map((call) => call.text);
+    assertMatch(texts.at(-1)!, /has_schema_privilege/);
+    assertStrictEquals(texts.includes(POSTGRES_SCHEMA), false);
+});
+
+// The seed is an operator verb, not a wire answer: its
+// refusal keeps the SQLSTATE the operator reads.
+Deno.test('seedTransaction keeps the refusal\'s SQLSTATE',
+async () => {
+    const fake = fakeClient();
+    fake.failWith = { code: '42501' };
+    const backend = new PostgresBackend(fake.sql);
+    const err = await assertRejects(
+        () => backend.seedTransaction((tx) => tx.getAll()),
+    );
+    assertStrictEquals(errorCodeOf(err), '42501');
 });
 
 Deno.test('transaction maps deadlock to loud 500',
@@ -419,6 +570,18 @@ Deno.test(
         assertNotMatch(fake.calls[0]!.text, /DISTINCT ON/);
     },
 );
+
+// The api role reads twelve columns; a star names the
+// fenced seven too.
+Deno.test('the collection head reads name their columns', () => {
+    for (const text of [
+        COLLECTION_HEAD_PAIRS_SQL,
+        COLLECTION_HEAD_PAIRS_CONTAINING_SQL,
+    ]) {
+        assertNotMatch(text, /SELECT \*/);
+        assertNotMatch(text, /head\.\*/);
+    }
+});
 
 Deno.test(
     'append casts the response stamp to timestamptz',

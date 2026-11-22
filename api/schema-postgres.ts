@@ -1,6 +1,8 @@
 // Compile-time Postgres DDL. The only input to sql.unsafe.
 // Never concatenate request identifiers into these strings.
 
+import { VISIBLE_PAIR_COLUMNS } from './db.ts';
+
 export const POSTGRES_MESSAGE_PAIRS_TABLE =
     String.raw`CREATE TABLE IF NOT EXISTS fa_message_pairs (
     id uuid PRIMARY KEY,
@@ -301,3 +303,146 @@ export const POSTGRES_SCHEMA =
     + POSTGRES_FA_REQUEST_ID_OF_FUNCTION
     + '\n\n'
     + POSTGRES_INDEXES;
+
+// The owner verbs' session role, its own statement first in
+// every owner transaction: what the transaction creates,
+// fa_owner owns, whichever member login connected.
+export const POSTGRES_OWNER_ROLE = 'SET LOCAL ROLE fa_owner';
+
+// The cluster roles the product names. seed creates each
+// one absent, so a role is checked by name before its
+// CREATE runs.
+export const FA_ROLES: readonly {
+    readonly name: string;
+    readonly create: string;
+}[] = [
+    { name: 'fa_api', create: 'CREATE ROLE fa_api NOLOGIN' },
+];
+
+// The schema half of what PUBLIC holds: only fa_api, besides
+// the owner, resolves a name in public.
+export const POSTGRES_SCHEMA_FENCE =
+    'REVOKE ALL ON SCHEMA public FROM PUBLIC;\n'
+    + 'GRANT USAGE ON SCHEMA public TO fa_api;';
+
+// The organization's genesis row, the lock a flow write
+// shares and a roster write takes (spec decision 5). $1 is
+// the organization. The path is written in the statement,
+// as the body index's is; tests/schema-postgres.test.ts
+// pins that it is ORGANIZATIONS_PATH.
+const ORGANIZATION_ROW_BODY =
+    "SELECT id FROM fa_message_pairs WHERE path = '/organizations/'"
+    + ' AND name = $1'
+    + " AND supersedes = '00000000-0000-0000-0000-000000000000'::uuid"
+    + " AND method = 'PUT'";
+export const ORGANIZATION_ROW_FOR_SHARE_BODY =
+    ORGANIZATION_ROW_BODY + ' FOR SHARE';
+export const ORGANIZATION_ROW_FOR_UPDATE_BODY =
+    ORGANIZATION_ROW_BODY + ' FOR UPDATE';
+
+// Every function of ours, by signature: PUBLIC runs none of
+// them, and fa_api runs each.
+const FA_FUNCTIONS = [
+    'fa_imf_fixdate(timestamptz)',
+    'fa_pair_root(uuid, uuid, text, text, uuid, text, text,'
+        + ' timestamptz, bytea, bytea, bytea, bytea)',
+    'fa_message_body_bytes(bytea)',
+    'fa_message_body_json(bytea)',
+    'fa_request_id_of(bytea)',
+    'fa_organization_row_for_share(text)',
+    'fa_organization_row_for_update(text)',
+    'fa_credential_secrets(text, text)',
+].join(',\n    ');
+
+// The fence: what fa_api may read, write, and run (spec
+// decisions 2, 4, 5, 6, and 10). Views, policies, and
+// grants hold no data, so seed rebuilds it whole. A row
+// lock needs UPDATE, so fa_api locks through the owner's
+// functions; LANGUAGE sql, because PUBLIC holds no
+// plpgsql. Each definer runs with fa_owner's rights, so
+// its search_path is fixed when seed creates it (FROM
+// CURRENT), and fa_api holds no TEMPORARY, so no pg_temp
+// table of its own can shadow a name a body reads; each
+// body only reads or locks. A SQL function's bare `path`
+// binds to the column, so its parameters are qualified by
+// its name. The
+// select policy reads fa_pii_deletes as fa_api, which is
+// refused without SELECT on the view (measured: 42501).
+export const POSTGRES_FENCE = POSTGRES_SCHEMA_FENCE + '\n'
+    + String.raw`ALTER TABLE fa_message_pairs ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE VIEW fa_pii_deletes AS
+SELECT path, response_at
+FROM fa_message_pairs
+WHERE name = 'pii'
+  AND method = 'DELETE'
+  AND left(path, 12) = '/identities/';
+
+CREATE OR REPLACE FUNCTION
+    fa_organization_row_for_share(organization text)
+RETURNS SETOF uuid
+LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path FROM CURRENT
+AS $$ ${ORGANIZATION_ROW_FOR_SHARE_BODY} $$;
+
+CREATE OR REPLACE FUNCTION
+    fa_organization_row_for_update(organization text)
+RETURNS SETOF uuid
+LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path FROM CURRENT
+AS $$ ${ORGANIZATION_ROW_FOR_UPDATE_BODY} $$;
+
+CREATE OR REPLACE FUNCTION
+    fa_credential_secrets(path text, name text)
+RETURNS bytea
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path FROM CURRENT
+AS $$
+SELECT CASE
+    WHEN head.method = 'PUT'
+        AND fa_credential_secrets.path
+            LIKE '/identities/%/credentials/'
+    THEN head.response_secrets
+END
+FROM (
+    SELECT method, response_secrets
+    FROM fa_message_pairs
+    WHERE path = fa_credential_secrets.path
+      AND name = fa_credential_secrets.name
+      AND method IN ('PUT', 'DELETE')
+    ORDER BY response_at DESC, id DESC
+    LIMIT 1
+) AS head
+$$;
+
+DROP POLICY IF EXISTS fa_api_select ON fa_message_pairs;
+CREATE POLICY fa_api_select ON fa_message_pairs
+    FOR SELECT TO fa_api
+    USING (NOT (
+        name = 'pii'
+        AND left(path, 12) = '/identities/'
+        AND EXISTS (
+            SELECT 1 FROM fa_pii_deletes d
+            WHERE d.path = fa_message_pairs.path
+              AND d.response_at > fa_message_pairs.response_at
+        )
+    ));
+DROP POLICY IF EXISTS fa_api_insert ON fa_message_pairs;
+CREATE POLICY fa_api_insert ON fa_message_pairs
+    FOR INSERT TO fa_api
+    WITH CHECK (true);
+
+REVOKE ALL ON fa_message_pairs, fa_pii_deletes, schema_marker
+    FROM PUBLIC, fa_api;
+REVOKE ALL ON FUNCTION
+    ${FA_FUNCTIONS}
+    FROM PUBLIC, fa_api;
+
+GRANT INSERT ON fa_message_pairs TO fa_api;
+GRANT SELECT (${VISIBLE_PAIR_COLUMNS.join(', ')})
+    ON fa_message_pairs TO fa_api;
+GRANT SELECT ON schema_marker TO fa_api;
+GRANT SELECT ON fa_pii_deletes TO fa_api;
+GRANT EXECUTE ON FUNCTION
+    ${FA_FUNCTIONS}
+    TO fa_api;`;

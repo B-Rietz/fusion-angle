@@ -1,4 +1,4 @@
-import type { DbAdapter } from '../api/db.ts';
+import type { DbAdapter, VisiblePair } from '../api/db.ts';
 import {
     formWriteMessagePair,
     runStateWrite,
@@ -15,7 +15,6 @@ import {
     type Id,
     type InvitationState,
     type MembershipType,
-    type MessagePairEntity,
 } from '../shared/types.ts';
 import { seedOrganizationDocument } from
     './root-admin-fixture.ts';
@@ -37,7 +36,7 @@ export async function landMembership(
     state: InvitationState,
     type: MembershipType,
     at: string,
-): Promise<MessagePairEntity> {
+): Promise<VisiblePair> {
     await seedOrganizationDocument(
         db, organizationId, 'Organization ' + organizationId,
     );

@@ -44,7 +44,7 @@ async function runDeploy(
     // signal only bounds the async output() — the
     // sync outputSync() ignores it and blocks
     // regardless.
-    // FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY are
+    // The three URL names and FA_JWT_HMAC_SIGNING_KEY are
     // blanked deliberately: Deno.Command MERGES,
     // and ./bin/test exports FA_JWT_HMAC_SIGNING_KEY
     // ambiently, so omitting this would leak it
@@ -67,6 +67,8 @@ async function runDeploy(
         env: {
             PATH: pathWithDockerStub(stamp),
             FA_POSTGRES_URL: '',
+            FA_POSTGRES_OWNER_URL: '',
+            FA_POSTGRES_API_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             GIT_DIR: '/dev/null',
             FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
@@ -244,12 +246,28 @@ Deno.test('deploy source owns the local stack', () => {
     assertNotMatch(src, /bin\/serve/);
     assertNotMatch(src, /bin\/build --no-zip/);
     assertNotMatch(src, /HTTP_SERVER_PORT/);
-    assertNotMatch(src, /echo \$FA_POSTGRES_URL/);
-    assertNotMatch(src, /echo \$FA_POSTGRES_PASSWORD/);
+    assertNotMatch(
+        src,
+        /echo \$FA_POSTGRES_\w*(URL|PASSWORD)/,
+    );
     assertNotMatch(src, /echo \$FA_JWT_HMAC_SIGNING_KEY/);
     assertMatch(src, /\. "\$BIN\/compose-lib"/);
     assertMatch(src, /mint_compose_env "\$LOCAL_PORT"/);
     assertNotMatch(src, /openssl rand/);
+    const order = [
+        'docker compose up -d --wait postgres',
+        'docker compose build',
+        './bin/postgres-wipe --postgres local',
+        './bin/postgres-seed --postgres local "$MODE"',
+        'compose_api_login',
+        'docker compose up -d --wait server',
+    ].map((step) => src.indexOf(step));
+    for (const [at, step] of order.entries()) {
+        assert(step >= 0, `step ${at} missing`);
+        assert(at === 0 || (order[at - 1] ?? 0) < step,
+            `step ${at} out of order`);
+    }
+    assertNotMatch(src, /docker compose run --rm migrate/);
     const trapAt = src.indexOf('trap ');
     const upAt = src.indexOf(
         'docker compose up -d --wait postgres',

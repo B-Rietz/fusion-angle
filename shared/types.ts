@@ -511,10 +511,10 @@ export type IdentityCredentialStatus =
 
 // Append-only credential lifecycle event. One row per
 // event; current validity = the latest event per
-// (identity_id, kind). `secret` is OPAQUE material
-// projected out at every read route (credentialReader),
-// so it never crosses the API boundary — never rendered.
-// Revocation is a NEW 'revoked' event, never a splice
+// (identity_id, kind). The state holds no secret: the
+// server mints every verifier and stores it as the pair's
+// secrets line (spec decision 6), so none crosses the API
+// boundary. Revocation is a NEW 'revoked' event, never a splice
 // (contrast identity_pii). The client-assertion crypto is
 // REAL (RFC 7523 JWS, RS256/ES256) and the OAuth spine
 // (client registrations, identity-tokens,
@@ -526,7 +526,6 @@ export interface IdentityCredentialEntity {
     identity_id: Id;
     kind: IdentityCredentialKind;
     status: IdentityCredentialStatus;
-    secret: string;
     at: string;
 }
 

@@ -91,13 +91,19 @@ commit per feature and run `./bin/test validate` before the
 operator's merge. Run `./bin/test validate browser` before a
 build, a deploy, or a walk.
 
-`./bin/serve` needs `FA_POSTGRES_URL` and
-`FA_JWT_HMAC_SIGNING_KEY` already set;
-`./bin/serve dir/ port` sets `FA_PORT` from `port`.
+`./bin/serve` needs `FA_POSTGRES_URL`, naming an
+`fa_api` login, and `FA_JWT_HMAC_SIGNING_KEY` already
+set; `./bin/serve dir/ port` sets `FA_PORT` from `port`.
 `./bin/deploy --local`,
 `./bin/test postgres`, and a local `./bin/measure` sweep
 mint those for their children through `bin/compose-lib`
-and take their compose stack down on exit; the measure
+and take their compose stack down on exit. Compose
+mints three logins: `fa_root`, the image's superuser,
+which runs the host's first-login SQL;
+`fa_owner_compose`, an `fa_owner` member, for seed and
+wipe; and `fa_api_compose`, an `fa_api` member, which
+`compose_api_login` creates after the seed. Each script
+runs up → [wipe] → seed → api login → serve. The measure
 and `./bin/test postgres` name a compose project of their
 own, so neither touches an operator's stack. Each needs
 127.0.0.1:5432 free.
@@ -554,9 +560,15 @@ when asked.
   checks), `script-replica.ts` (a repository of a
   test's own that holds the scripts as the working tree
   has them, committed, for the scripts that refuse a
-  dirty tree), and `scratch-directory.ts` (directories
+  dirty tree), `scratch-directory.ts` (directories
   of a test file's own, under one made before its first
-  test and removed after its last);
+  test and removed after its last), `owner-pairs.ts`
+  (the owner's view of the ledger, every column of
+  every stored pair, for a test that pins a field
+  `fa_api` cannot read), and `postgres-logins.ts` (the
+  three compose logins' URLs as `./bin/test postgres`
+  mints them, and a test file's own fenced schema, made
+  by `fa_owner`);
   `client-init.ts` (the test composition
   root) and `in-page-facade.ts` (the in-process
   transport)
@@ -656,10 +668,24 @@ its files still import `node:test`.
 ### Operator seed and wipe
 
 The `fusion-angle` executable has three verbs: `serve`,
-`seed`, and `wipe`. `./bin/postgres-seed` runs
-in-process on an empty database and refuses a
-non-empty one. `./bin/postgres-wipe` is the
-public-schema reset; it does not seed.
+`seed`, and `wipe`; there is no `migrate`. `seed` and
+`wipe` read `FA_POSTGRES_URL` naming an `fa_owner`
+member, and each runs as `fa_owner` (`SET LOCAL ROLE
+fa_owner`) in one transaction. Seed runs in-process on
+an empty database and refuses a non-empty one. It
+creates the absent `fa_` roles, takes the database and
+the schema from PUBLIC — refusing and rolling back if
+PUBLIC still holds one of those rights — applies the
+DDL and the fence, and lands the pairs and the marker.
+After it commits, it reports what PUBLIC still holds of
+the four superuser revokes, as information.
+`./bin/postgres-wipe` is the public-schema reset; it
+does not seed, and the roles survive it. The local
+branch of either is `docker compose run`, so it needs
+the three compose passwords —
+`FA_POSTGRES_ROOT_PASSWORD`,
+`FA_POSTGRES_OWNER_PASSWORD`, and
+`FA_POSTGRES_API_PASSWORD` — in its environment.
 
 ### Same-tab refresh; other browsers stale
 
@@ -738,7 +764,10 @@ as a `--preload`, not an import.
 ### Required env is never logged
 
 `FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, and
-`FA_PORT` are required. Never log them.
+`FA_PORT` are required. Never log them, nor the
+compose passwords and URLs `bin/compose-lib` mints.
+The product never creates a login and never handles a
+database password.
 
 ### Transaction bodies await only row ops
 
@@ -763,7 +792,7 @@ op.
 |---|---|
 | README.md | product sentence, modules |
 | ARCHITECTURE.md | tenancy, KNOWN seams, do-not-resurrect |
-| SCHEMA.md | the one table, secrets, PII erasure |
+| SCHEMA.md | the one table, secrets, the fence, PII removal |
 | API.md | dispatch, compositions, seed count |
 | DESIGN-SYSTEM.md | tokens, heat ramp, breakpoints, CSS |
 | FLOW-CANVAS.md | canvas FSM, camera MUST NOTs, hazards |

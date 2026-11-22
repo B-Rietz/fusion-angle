@@ -132,6 +132,7 @@ read_return() {
 
 start_server() {
     export FA_GIT_COMMIT_LOG="$(commit_log . HEAD)"
+    FA_POSTGRES_URL="$FA_POSTGRES_API_URL" \
     deno run --frozen --allow-net \
         --allow-read="$SITE" \
         --allow-env="$ALLOW_ENV" \
@@ -268,6 +269,7 @@ docker compose down --remove-orphans
 docker compose up -d --wait postgres
 SEED_TEXT=''
 if ! SEED_TEXT="$(
+    FA_POSTGRES_URL="$FA_POSTGRES_OWNER_URL" \
     deno run --frozen --allow-net \
         --allow-env="$ALLOW_ENV" \
         server/postgres-seed.ts "--$MODE"
@@ -278,6 +280,7 @@ then
     fi
     exit 1
 fi
+compose_api_login
 bundle_client "$SITE"
 trap 'RESTARTING=1' USR1
 read_return

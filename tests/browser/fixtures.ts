@@ -22,6 +22,9 @@ import {
     type HttpListenOptions,
     listenHttp,
 } from '../../server/http-server.ts';
+import type { StorageBackend } from '../../api/db.ts';
+import type { MessagePairEntity } from
+    '../../shared/types.ts';
 import { testHashPassword } from '../mock-seed.ts';
 import { organizationToken } from
     '../token-fixtures.ts';
@@ -77,9 +80,34 @@ export const RUN_SEED_ENV = 'FA_BROWSER_SEED';
 const RUN_SEED_MODE = 0o444;
 
 type RunSeed = {
-    readonly rows: readonly { readonly id: string }[];
+    readonly rows: readonly MessagePairEntity[];
     readonly credentials: SeededCredentials;
 };
+
+// A stored row's columns. The compiler holds the list to
+// the row's type, so a column added there is added here.
+const PAIR_COLUMNS = Object.keys({
+    id: true, operation_id: true, path: true, name: true,
+    supersedes: true, requester_identity_id: true,
+    method: true, response_at: true, request: true,
+    request_salt: true, request_hash: true,
+    request_secrets: true, request_secrets_hash: true,
+    response: true, response_salt: true, response_hash: true,
+    response_secrets: true, response_secrets_hash: true,
+    pair_hash: true,
+} satisfies Record<keyof MessagePairEntity, true>);
+
+// Every stored row of a memory ledger, whole and in the
+// order it landed: the owner's view. A read through the
+// fence answers the visible columns of the visible rows,
+// and a backend rebuilt from those would be another ledger.
+export function storedRowsOf(
+    backend: StorageBackend,
+): Promise<readonly MessagePairEntity[]> {
+    return backend.read((tx) => Promise.resolve(
+        tx.ledgerBuffer!() as MessagePairEntity[],
+    ));
+}
 
 async function seedMockData(): Promise<FileSeed> {
     const backend = new MemoryStorageBackend();
@@ -97,7 +125,7 @@ export async function writeRunSeed(
     seed: FileSeed,
 ): Promise<void> {
     const runSeed: RunSeed = {
-        rows: await seed.backend.read((tx) => tx.getAll()),
+        rows: await storedRowsOf(seed.backend),
         credentials: seed.credentials,
     };
     await Deno.writeTextFile(path, JSON.stringify(runSeed), {
@@ -124,11 +152,12 @@ function isStringRecord(
         );
 }
 
+// A whole row: every column, each a string.
 function isSeedRow(
     value: unknown,
-): value is { readonly id: string } {
+): value is MessagePairEntity {
     return isStringRecord(value)
-        && typeof value['id'] === 'string';
+        && PAIR_COLUMNS.every((column) => column in value);
 }
 
 function isCredential(value: unknown): boolean {

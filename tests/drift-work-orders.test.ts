@@ -59,6 +59,7 @@ import {
 import { parseWire } from '../shared/http-message/wire-codec.ts';
 import { HttpMessage } from '../shared/http-message/http-message.ts';
 import { seededMockDb } from './mock-seed.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { getWorkOrderEvents } from
     './fixtures/work-order-events.ts';
 import {
@@ -919,8 +920,11 @@ async () => {
     assertStrictEquals(documentMessagePairs.length, 1);
     assertStrictEquals(documentMessagePairs[0]!.method, 'PUT');
 
-    const postRow = pairsAt.find(
+    const postId = pairsAt.find(
         (r) => r.method === 'POST',
+    )!.id;
+    const postRow = (await ownerPairsOf(db)).find(
+        (r) => r.id === postId,
     )!;
     const createBodyKeys = new Set(
         Object.keys(decodeRequestMessage(postRow.request).body),

@@ -797,7 +797,7 @@ async function deepDb(): Promise<DeepDb> {
             id === pa ? paCred : pbCred,
             {
             identity_id: id, kind: 'password',
-            status: 'set', secret: 'HASH-' + id, at: T8_AT,
+            status: 'set', at: T8_AT,
         });
         await seedMembershipPair(
             db, generateIdentifier(), organization, id, admin,
@@ -1456,7 +1456,7 @@ async () => {
     const credId = generateIdentifier();
     await seedIdentityCredential(fx.db, orphan, credId, {
         identity_id: orphan, kind: 'password',
-        status: 'set', secret: 'HASH-orphan', at: T8_AT,
+        status: 'set', at: T8_AT,
     });
     const before =
         (await fx.db.messagePairs.getAll()).length;

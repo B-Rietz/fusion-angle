@@ -3,7 +3,8 @@
 // Uses Deno APIs + global WebSocket; never runs in a browser.
 //
 // Flow: optional bare --visualize (disk only) → clean-tree
-// gate → (build → ./postgres-seed → ./fusion-angle serve) or
+// gate → (build → ./postgres-seed → api login →
+// ./fusion-angle serve) or
 // --base-url origin → Chrome → login → detail-URL
 // discovery → N-run sweep → report → optional
 // --check / --record / --visualize. Cleanup always in
@@ -31,11 +32,14 @@ import {
 import {
     DEFAULT_RUNS,
     DEFAULT_BUDGET_SIGMAS,
+    MEASURE_API_LOGIN_COMMAND,
     MEASURE_DEMO_EMAIL,
     MEASURE_SEED_COMMAND,
     MEASURE_SERVER_ENTRY,
+    apiLoginFailure,
     isVisualizeOnly,
     lastJsonLogMessage,
+    measureApiLoginArgs,
     measureSeedArgs,
     measureServerArgs,
     needsLocalMeasureServer,
@@ -425,7 +429,9 @@ async function main(): Promise<void> {
     let localServe: MeasureServeEnv | null = null;
     if (needsLocalMeasureServer(cli)) {
         const serveEnv = readMeasureServeEnv({
-            FA_POSTGRES_URL: Deno.env.get('FA_POSTGRES_URL'),
+            FA_POSTGRES_API_URL: Deno.env.get(
+                'FA_POSTGRES_API_URL',
+            ),
             FA_JWT_HMAC_SIGNING_KEY: Deno.env.get(
                 'FA_JWT_HMAC_SIGNING_KEY',
             ),
@@ -540,11 +546,11 @@ async function main(): Promise<void> {
                 );
             }
 
-            // 2. Seed via ./postgres-seed, then spawn
-            //    ./fusion-angle serve
+            // 2. Seed via ./postgres-seed, log the api
+            //    in, then spawn ./fusion-angle serve
             if (localServe === null) {
                 throw new Error(
-                    'missing required env FA_POSTGRES_URL',
+                    'missing required env FA_POSTGRES_API_URL',
                 );
             }
             Deno.stderr.writeSync(enc.encode('Seeding Postgres …\n'));
@@ -561,14 +567,15 @@ async function main(): Promise<void> {
                     signal: AbortSignal.timeout(
                         SEED_TIMEOUT_MS,
                     ),
+                    // No URL overlay: compose interpolates
+                    // the owner password the wrapper
+                    // minted into the seed service.
                     // Named overlay, not a spread:
                     // clearEnv defaults to false, so the
                     // child still inherits PATH and the
                     // operator's PG* tuning, and no
                     // Deno.env.toObject() is needed.
                     env: {
-                        FA_POSTGRES_URL:
-                            localServe.postgresUrl,
                         FA_JWT_HMAC_SIGNING_KEY:
                             localServe.jwtHmacSigningKey,
                     },
@@ -603,6 +610,34 @@ async function main(): Promise<void> {
                 );
             }
             password = parsed;
+
+            // fa_api exists once the seed has run. The
+            // login child inherits the wrapper's compose
+            // names and api password.
+            Deno.stderr.writeSync(enc.encode(
+                'Creating the api login …\n',
+            ));
+            const loggedIn = await new Deno.Command(
+                MEASURE_API_LOGIN_COMMAND,
+                {
+                    args: measureApiLoginArgs(),
+                    cwd: repoRoot,
+                    // Bounded as the seed is; a hung login
+                    // surfaces below as !success.
+                    signal: AbortSignal.timeout(
+                        SEED_TIMEOUT_MS,
+                    ),
+                    stdout: 'null',
+                    stderr: 'piped',
+                },
+            ).output();
+            if (!loggedIn.success) {
+                throw new Error(apiLoginFailure({
+                    code: loggedIn.code,
+                    signal: loggedIn.signal,
+                    stderr: dec.decode(loggedIn.stderr),
+                }));
+            }
 
             const port = await freePort();
             baseUrl = `http://127.0.0.1:${port}`;

@@ -1,4 +1,4 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import type { BackedDbAdapter } from './db-backed.ts';
 import { MemoryStorageBackend } from
     './backend-memory.ts';
@@ -46,7 +46,6 @@ import type {
 } from './routes.ts';
 import type {
     Id,
-    MessagePairEntity,
     StateEntity,
 } from '../shared/types.ts';
 import {
@@ -292,7 +291,7 @@ async function hashSeedCredentials(
 
 // Pass 2's last wave: the credential documents, through
 // the op every live PUT identities/:id/credentials/:cid
-// rides. The seed reads no answer, so it sees the whole.
+// rides.
 async function postSeedCredentialsIn(
     adapter: DbAdapter,
     plan: SeedCredentialPlan,
@@ -305,7 +304,6 @@ async function postSeedCredentialsIn(
                 cred.id,
                 identityCredentialSeedBody(
                     cred.identityId, 'password',
-                    cred.secret,
                 ),
                 SYSTEM_MEMBER_ID,
                 requireMessagePair(
@@ -315,7 +313,6 @@ async function postSeedCredentialsIn(
                         cred.id,
                     ),
                 ),
-                { sees: 'whole' },
             )),
     );
 }
@@ -443,7 +440,7 @@ async function postSeedInstanceIn(
 async function requireWorkOrderHeadIn(
     adapter: DbAdapter,
     workOrderId: Id,
-): Promise<MessagePairEntity> {
+): Promise<VisiblePair> {
     const head = await workOrderHeadFor(
         adapter, STARK_ORGANIZATION, workOrderId,
     );

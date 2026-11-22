@@ -19,6 +19,8 @@ import {
 } from '../api/message-pair.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
+import type { Reader } from '../api/served-response.ts';
 
 const ORGANIZATION = 'AjdvjuECVZEgZoFajaIEkg';
 const IDEA = 'yXVKeCiguypnNcNelXVldQ';
@@ -26,6 +28,22 @@ const IDEA_PATH = '/organizations/' + ORGANIZATION
     + '/ideas/';
 const MEMBER = 'XXZruirZyAOoRpNxaDnpSA';
 const AT = '2026-09-25T00:00:00.000000Z';
+
+// A projecting reader: the member reads the open value; no
+// attribute in its schema names the closed one.
+const OPEN_VALUE = { attribute_id: 'open', value: '1' };
+const BOTH_VALUES = [
+    OPEN_VALUE, { attribute_id: 'closed', value: '2' },
+];
+const MEMBER_READER: Reader = {
+    sees: 'values',
+    attributesById: new Map([['open', {
+        id: 'open', name: 'open', attributeType: 'text',
+        options: [], constraints: [],
+        readRoles: ['member'], writeRoles: [],
+    }]]),
+    roles: ['member'],
+};
 
 function openLedger(): {
     backend: MemoryStorageBackend,
@@ -137,7 +155,11 @@ Deno.test(
             responseRecordOf(head.response),
             { id: IDEA, title: 'Born' },
         );
-        assertStrictEquals(head.request, '');
+        const owned = (await ownerPairsOf(db)).find(
+            (row) => row.id === head.id,
+        );
+        assert(owned !== undefined);
+        assertStrictEquals(owned.request, '');
         assertStrictEquals(writeAnswerOf(pair), answer);
     },
 );
@@ -221,7 +243,7 @@ Deno.test(
             answer.response.headers.get('set-cookie'), null,
         );
         await answer.response.body?.cancel();
-        const stored = (await db.messagePairs.getAll()).find(
+        const stored = (await ownerPairsOf(db)).find(
             (row) => row.id === pair.id,
         );
         assert(stored !== undefined);
@@ -437,7 +459,7 @@ Deno.test(
         const { db } = openLedger();
         await db.ensureTable();
         const headId = await born(db, {
-            id: IDEA, title: 'A', hidden: 'h',
+            id: IDEA, title: 'A', values: BOTH_VALUES,
         });
         const head = await db.messagePairs.getHeadPair(
             IDEA_PATH, IDEA,
@@ -445,7 +467,7 @@ Deno.test(
         assert(head !== null);
         assertStrictEquals(
             sameAsHead(
-                head, { id: IDEA, title: 'A', hidden: 'h' },
+                head, { id: IDEA, title: 'A', values: BOTH_VALUES },
             ),
             true,
         );
@@ -455,14 +477,10 @@ Deno.test(
             kind: 'siblings',
             received: await received(undefined),
             siblings: [idea(
-                { id: IDEA, title: 'A', hidden: 'h' },
+                { id: IDEA, title: 'A', values: BOTH_VALUES },
                 { kind: 'in-order', head: headId },
             )],
-            reader: {
-                sees: 'keys',
-                readRoles: new Map([['hidden', []]]),
-                roles: [],
-            },
+            reader: MEMBER_READER,
             answer: { kind: 'parent' },
         });
         assertStrictEquals(answer.outcome, 'matched');
@@ -473,7 +491,7 @@ Deno.test(
         );
         assertEquals(
             await answer.response.json(),
-            { id: IDEA, title: 'A' },
+            { id: IDEA, title: 'A', values: [OPEN_VALUE] },
         );
         assertStrictEquals(
             (await db.messagePairs.getAll()).length, before,
@@ -493,27 +511,23 @@ Deno.test(
             kind: 'siblings',
             received: pair,
             siblings: [idea(
-                { id: IDEA, title: 'A', hidden: 'written' },
+                { id: IDEA, title: 'A', values: BOTH_VALUES },
                 { kind: 'in-order', head: headId },
             )],
-            reader: {
-                sees: 'keys',
-                readRoles: new Map([['hidden', []]]),
-                roles: [],
-            },
+            reader: MEMBER_READER,
             answer: { kind: 'parent' },
         });
         assertStrictEquals(answer.outcome, 'land');
         assertEquals(
             await answer.response.json(),
-            { id: IDEA, title: 'A' },
+            { id: IDEA, title: 'A', values: [OPEN_VALUE] },
         );
         const stored = (await db.messagePairs.getAll())
             .find((row) => row.id === pair.id);
         assert(stored !== undefined);
         assertEquals(
             responseRecordOf(stored.response),
-            { id: IDEA, title: 'A', hidden: 'written' },
+            { id: IDEA, title: 'A', values: BOTH_VALUES },
         );
     },
 );

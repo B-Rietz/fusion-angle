@@ -45,7 +45,7 @@ argv; `seed` and `wipe` are the other two
 verbs of the same binary (wrappers:
 `bin/postgres-seed`, `bin/postgres-wipe`).
 Wipe is `DROP SCHEMA public CASCADE`,
-recreate `public`, re-grant. Missing
+recreate `public` as `fa_owner`'s. Missing
 `schema_marker` refuses with `schema_marker
 absent; seed with ./bin/postgres-seed`. One
 mint process — do not run two replicas.
@@ -101,6 +101,59 @@ worktree with no Render argument. The runtime stage
 declares no `ARG`, unlike the retired native build,
 whose `./validate` step saw the build-time
 database URL.
+
+## Ledger roles
+
+Two cluster roles hold the ledger, and neither logs in.
+A deployment joins its logins to them; the product never
+creates a login or handles a database password.
+
+- `fa_owner` owns the database, schema `public`, the
+  table, its indexes and functions, the view, the
+  policies, the root row, and `schema_marker`. It holds
+  CREATEROLE. A member does not inherit CREATEROLE, so
+  every owner transaction begins `SET LOCAL ROLE
+  fa_owner`, which also makes `fa_owner` the owner of
+  what the transaction creates (`ownerTransaction`,
+  `api/backend-postgres.ts`).
+- `fa_api` holds CONNECT on the database and USAGE on
+  schema `public`, INSERT on `fa_message_pairs` and
+  SELECT on its twelve readable columns, SELECT on
+  `fa_pii_deletes` and `schema_marker`, and EXECUTE on
+  eight named functions: the DDL's five, the two
+  organization-row locks, and `fa_credential_secrets`.
+  On the ledger's objects, nothing else: no UPDATE,
+  DELETE, or TRUNCATE, and none of the seven fenced
+  columns. Beyond these rights it holds only what PUBLIC
+  keeps. `serve` connects as a member of `fa_api`.
+
+The host's first login runs two fixed steps once
+(`compose-host-init.sql`, then
+`compose-superuser-init.sql`): it creates `fa_owner` and
+the owner login, and makes `fa_owner` the owner of the
+database and of schema `public`; then, where it is a
+superuser, it revokes four rights from PUBLIC —
+`plpgsql`, large-object creation, the advisory-lock
+functions, and catalog reads — and grants `plpgsql` and
+the catalog back to `fa_owner`. A host without a
+superuser keeps those four as its recorded seam.
+
+`seed` runs as a member of `fa_owner`, in one owner
+transaction: it creates each absent `fa_` role, revokes
+CONNECT and TEMPORARY on the database and every right on
+schema `public` from PUBLIC, grants CONNECT and USAGE to
+`fa_api`, and then asks what PUBLIC still holds of those
+four; if the reduction did not take — a REVOKE by a
+non-owner only warns — it refuses and rolls back. Then
+it lands the DDL, the fence (`POSTGRES_FENCE`, its one
+caller), the pairs, and the marker. After it commits it
+reports `publicHoldings`, which of the four superuser
+revokes PUBLIC still holds, as information; a failed
+report is a `warn` line and the seed still succeeds.
+Roles belong to the cluster and survive a wipe, so a
+seed after a wipe creates no role. There is no
+`migrate` verb: wipe and reseed is the only upgrade
+path.
 
 ## Layers
 
@@ -529,15 +582,19 @@ through notification channels. Named non-void exceptions:
   `tests/advisory-lock.test.ts`
 - XSS can use the refresh cookie from the page —
   `tests/api-authentication-token.test.ts`
-- A raw dump still has verbatim auth messages —
-  `tests/api-shadow-ledger-auth.test.ts`
+- A raw dump still has verbatim auth messages; their
+  bytes persist in the owner-only ledger, and `fa_api`
+  reads none of them —
+  `tests/api-shadow-ledger-auth.test.ts`,
+  `tests/pg-fence.test.ts`
 - Single mint process — `server/boot.ts`
   (one process, not enforced)
 - Throttle is a global cap if `FA_TRUSTED_PROXY_HOPS`
   is wrong; refresh/exchange unlimited —
   `tests/http-throttle.test.ts`
-- Erased PII persists as superseded pairs;
-  derived reads and login show none —
+- Removed PII persists as superseded pairs in the
+  owner-only ledger; `fa_api` reads none of them —
+  `tests/pg-fence.test.ts`,
   `tests/api-pii-tombstone.test.ts`
 
 [AUDIT-PLAN.md](AUDIT-PLAN.md) re-confirms each seam is still

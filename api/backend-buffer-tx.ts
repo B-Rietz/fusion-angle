@@ -4,10 +4,13 @@ import {
 import {
     UniqueConstraintError,
     uniqueColumns,
+    VISIBLE_PAIR_COLUMNS,
     type CollectionHeadRead,
     type Tx,
     type TxMode,
+    type VisiblePair,
 } from './db.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
 import { BODY_INDEXED_PATH } from './schema-postgres.ts';
 import {
     noOrganizationDocument,
@@ -19,6 +22,7 @@ import {
 } from '../shared/identifier.ts';
 import { Octets } from '../shared/http-message/octets.ts';
 import { latestByKey } from '../shared/ledger-reduction.ts';
+import { PII_DOCUMENT_NAME } from './message-pair.ts';
 
 function compareResponseAtThenId(
     left: { id: string },
@@ -70,6 +74,48 @@ function headOf(
         rows.map(keyedByResponseAt), () => 'head',
     ).get('head');
     return head === undefined ? null : head.row;
+}
+
+// The pii row policy (spec decision 4), as the fa_api_select
+// policy draws it: a pii pair under /identities/ is hidden
+// when a pii DELETE at its path has a later response_at.
+// Stamps strictly increase within a succession, so the
+// latest DELETE and every PUT after it stay visible, and a
+// hidden pair is never a head.
+const IDENTITIES_PREFIX = '/identities/';
+
+function isHiddenPii(
+    row: { id: string },
+    rows: readonly { id: string }[],
+): boolean {
+    const rec = row as Record<string, unknown>;
+    if (rec['name'] !== PII_DOCUMENT_NAME) return false;
+    const path = String(rec['path']);
+    if (!path.startsWith(IDENTITIES_PREFIX)) return false;
+    const at = String(rec['response_at']);
+    return rows.some((other) => {
+        const erase = other as Record<string, unknown>;
+        return erase['path'] === path
+            && erase['name'] === PII_DOCUMENT_NAME
+            && erase['method'] === DELETE_METHOD
+            && String(erase['response_at']) > at;
+    });
+}
+
+// The credentials paths, as fa_credential_secrets matches
+// them with LIKE '/identities/%/credentials/'.
+const CREDENTIALS_PATH = /^\/identities\/.*\/credentials\/$/;
+
+// The pair as the api role reads it: a new object holding
+// the twelve visible columns and no more (spec decision 2).
+export function visiblePairOf(
+    row: Record<string, unknown>,
+): VisiblePair {
+    const visible: Record<string, unknown> = {};
+    for (const column of VISIBLE_PAIR_COLUMNS) {
+        visible[column] = row[column];
+    }
+    return visible as VisiblePair;
 }
 
 const JSON_CONTENT_TYPE =
@@ -145,15 +191,17 @@ function documentRows(
         const rec = row as Record<string, unknown>;
         return rec['path'] === path
             && rec['name'] === name
-            && isDocumentMethod(rec['method']);
+            && isDocumentMethod(rec['method'])
+            && !isHiddenPii(row, buffer);
     });
 }
 
 // The live PUT heads among a collection's PUT and DELETE
-// rows, one per name, as copies in (response_at, id) order.
+// rows, one per name, as visible pairs in (response_at, id)
+// order.
 function liveHeadsOf(
     documents: readonly { id: string }[],
-): { id: string }[] {
+): VisiblePair[] {
     const heads = latestByKey(
         documents.map(keyedByResponseAt),
         (keyed) => String(keyed.row['name']),
@@ -166,17 +214,18 @@ function liveHeadsOf(
     }
     return live
         .sort(byResponseAtThenId)
-        .map((row) => ({ ...row }));
+        .map(visiblePairOf);
 }
 
 function collectionHeadPairs(
     buffer: readonly { id: string }[],
     path: string,
-): { id: string }[] {
+): VisiblePair[] {
     return liveHeadsOf(buffer.filter((row) => {
         const rec = row as Record<string, unknown>;
         return rec['path'] === path
-            && isDocumentMethod(rec['method']);
+            && isDocumentMethod(rec['method'])
+            && !isHiddenPii(row, buffer);
     }));
 }
 
@@ -184,7 +233,7 @@ function collectionHeadPairsContaining(
     buffer: readonly { id: string }[],
     path: string,
     contains: Readonly<Record<string, string>>,
-): { id: string }[] {
+): VisiblePair[] {
     if (path !== BODY_INDEXED_PATH) {
         throw new Error('no body index at ' + path);
     }
@@ -192,6 +241,7 @@ function collectionHeadPairsContaining(
     for (const row of buffer) {
         const rec = row as Record<string, unknown>;
         if (rec['path'] !== path) continue;
+        if (isHiddenPii(row, buffer)) continue;
         if (!bodyContains(row, contains)) continue;
         names.add(String(rec['name']));
     }
@@ -199,7 +249,8 @@ function collectionHeadPairsContaining(
         const rec = row as Record<string, unknown>;
         return rec['path'] === path
             && names.has(String(rec['name']))
-            && isDocumentMethod(rec['method']);
+            && isDocumentMethod(rec['method'])
+            && !isHiddenPii(row, buffer);
     }));
 }
 
@@ -213,11 +264,15 @@ function collectionHeadPairsContaining(
 // rolls back. An existing id is left as it is and reported
 // `false` — the buffer is append-only like the table.
 //
-// Reads hand out copies, never the buffered or committed
-// row objects — the seam's value semantics: Postgres
-// materializes a fresh row per read, and the test backend
-// must not be weaker. A caller mutating a fetched row can
-// never rewrite committed state.
+// Reads hand out visible pairs — new objects holding the
+// twelve columns the api role reads, never the buffered or
+// committed row objects. Postgres materializes a fresh row
+// of those columns per read, and the test backend must not
+// be weaker: a fenced read fails here first, and a caller
+// mutating a fetched row can never rewrite committed state.
+// Every read also leaves out the pii pairs the row policy
+// hides; `ledgerBuffer` alone hands out the whole buffer,
+// for the statement and the owner's reader.
 export function bufferTx(
     buffer: { id: string }[],
     mode: TxMode,
@@ -230,45 +285,47 @@ export function bufferTx(
         }
     };
     return {
-        async getById<T extends { id: string }>(
+        async getById(
             id: string,
-        ): Promise<T | null> {
+        ): Promise<VisiblePair | null> {
             const row = buffer.find(
                 r => r.id === id,
             );
-            return row === undefined
+            return row === undefined || isHiddenPii(row, buffer)
                 ? null
-                : { ...row } as T;
+                : visiblePairOf(row);
         },
-        async getAll<T extends { id: string }>(): Promise<T[]> {
-            return buffer.map(
-                row => ({ ...row }),
-            ) as T[];
+        async getAll(): Promise<VisiblePair[]> {
+            return buffer
+                .filter((row) => !isHiddenPii(row, buffer))
+                .map(visiblePairOf);
         },
-        async getCollectionPairs<T extends { id: string }>(
+        async getCollectionPairs(
             path: string,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             return buffer
                 .filter(row => (
                     row as Record<string, unknown>
-                )['path'] === path)
+                )['path'] === path
+                    && !isHiddenPii(row, buffer))
                 .sort(byResponseAtThenId)
-                .map(row => ({ ...row })) as T[];
+                .map(visiblePairOf);
         },
-        async getDocumentHistory<T extends { id: string }>(
+        async getDocumentHistory(
             path: string,
             name: string,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             return buffer
                 .filter((row) => {
                     const rec = row as
                         Record<string, unknown>;
                     return rec['path']
                         === path
-                        && rec['name'] === name;
+                        && rec['name'] === name
+                        && !isHiddenPii(row, buffer);
                 })
                 .sort(byResponseAtThenId)
-                .map((row) => ({ ...row })) as T[];
+                .map(visiblePairOf);
         },
         async getHead(
             path: string,
@@ -282,46 +339,60 @@ export function bufferTx(
                 ? null
                 : { id: head.id, method: String(head['method']) };
         },
-        async getHeadPair<T extends { id: string }>(
+        async getHeadPair(
             path: string,
             name: string,
-        ): Promise<T | null> {
+        ): Promise<VisiblePair | null> {
             const head = headOf(documentRows(buffer, path, name));
-            return head === null ? null : { ...head } as T;
+            return head === null
+                ? null
+                : visiblePairOf(head);
         },
-        async getCollectionHeadPairs<
-            T extends { id: string },
-        >(path: string): Promise<T[]> {
-            return collectionHeadPairs(buffer, path) as T[];
+        async getCollectionHeadPairs(
+            path: string,
+        ): Promise<VisiblePair[]> {
+            return collectionHeadPairs(buffer, path);
         },
-        async getCollectionHeadPairsContaining<
-            T extends { id: string },
-        >(
+        async getCollectionHeadPairsContaining(
             path: string,
             contains: Readonly<Record<string, string>>,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             return collectionHeadPairsContaining(
                 buffer, path, contains,
-            ) as T[];
+            );
         },
-        async getCollectionHeadPairsBatch<
-            T extends { id: string },
-        >(reads: readonly CollectionHeadRead[]): Promise<T[][]> {
+        async getCollectionHeadPairsBatch(
+            reads: readonly CollectionHeadRead[],
+        ): Promise<VisiblePair[][]> {
             return reads.map((read) => (
                 'contains' in read
                     ? collectionHeadPairsContaining(
                         buffer, read.path, read.contains,
                     )
                     : collectionHeadPairs(buffer, read.path)
-            ) as T[]);
+            ));
         },
-        async append<T extends { id: string }>(
-            row: T,
+        async getCredentialSecrets(
+            path: string,
+            name: string,
+        ): Promise<Uint8Array | null> {
+            if (!CREDENTIALS_PATH.test(path)) return null;
+            const head = headOf(documentRows(buffer, path, name));
+            return head === null || head['method'] !== PUT_METHOD
+                ? null
+                : Octets.fromLatin1(
+                    String(head['response_secrets']),
+                ).asBytes();
+        },
+        async append(
+            row: MessagePairEntity,
         ): Promise<boolean> {
             assertWritable();
             if (buffer.some((existing) => existing.id === row.id)) {
                 return false;
             }
+            const record =
+                row as unknown as Record<string, unknown>;
             // Scan BEFORE serializeRecord/splice: absence
             // is unindexed, so a row lacking the column
             // never collides (genesis rows coexist).
@@ -330,9 +401,7 @@ export function bufferTx(
                     'fa_message_pairs',
                 )
             ) {
-                const value = (
-                    row as Record<string, unknown>
-                )[column];
+                const value = record[column];
                 if (value === undefined) continue;
                 const collision = buffer.find(
                     (existing) =>
@@ -351,7 +420,7 @@ export function bufferTx(
             }
             const written = {
                 ...serializeRecord(
-                    row as Record<string, unknown>,
+                    record,
                     'fa_message_pairs',
                 ),
                 id: row.id,

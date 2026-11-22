@@ -1,4 +1,5 @@
 import {
+    assert,
     assertEquals,
     assertMatch,
     assertNotMatch,
@@ -6,12 +7,15 @@ import {
 } from '@std/assert';
 import {
     DEFAULT_RUNS,
+    MEASURE_API_LOGIN_COMMAND,
     MEASURE_DEMO_EMAIL,
     MEASURE_SEED_COMMAND,
     MEASURE_SERVER_ENTRY,
+    apiLoginFailure,
     finalizeMeasureCli,
     isVisualizeOnly,
     lastJsonLogMessage,
+    measureApiLoginArgs,
     measureSeedArgs,
     measureServerArgs,
     needsLocalMeasureServer,
@@ -233,7 +237,7 @@ Deno.test(
     );
     assertMatch(
         src,
-        /--allow-env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_URL/,
+        /sweep_env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_API_URL/,
     );
     assertNotMatch(
         src,
@@ -266,10 +270,10 @@ Deno.test('local serve requires Postgres and HMAC env', () => {
     });
     assertStrictEquals(missingUrl.kind, 'error');
     if (missingUrl.kind !== 'error') return;
-    assertMatch(missingUrl.message, /FA_POSTGRES_URL/);
+    assertMatch(missingUrl.message, /FA_POSTGRES_API_URL/);
 
     const missingKey = readMeasureServeEnv({
-        FA_POSTGRES_URL: 'postgres://x',
+        FA_POSTGRES_API_URL: 'postgres://x',
     });
     assertStrictEquals(missingKey.kind, 'error');
     if (missingKey.kind !== 'error') return;
@@ -279,13 +283,13 @@ Deno.test('local serve requires Postgres and HMAC env', () => {
     );
 
     const empty = readMeasureServeEnv({
-        FA_POSTGRES_URL: '',
+        FA_POSTGRES_API_URL: '',
         FA_JWT_HMAC_SIGNING_KEY: 'k',
     });
     assertStrictEquals(empty.kind, 'error');
 
     const ok = readMeasureServeEnv({
-        FA_POSTGRES_URL: 'postgres://x',
+        FA_POSTGRES_API_URL: 'postgres://x',
         FA_JWT_HMAC_SIGNING_KEY: 'k',
     });
     assertStrictEquals(ok.kind, 'ok');
@@ -348,6 +352,58 @@ Deno.test('local spawn is seed then ./fusion-angle serve', () => {
     ]);
     assertStrictEquals(MEASURE_SERVER_ENTRY, './fusion-angle');
     assertEquals(measureServerArgs(), ['serve']);
+});
+
+Deno.test('the api login child runs compose_api_login', () => {
+    assertStrictEquals(MEASURE_API_LOGIN_COMMAND, 'bash');
+    assertEquals(measureApiLoginArgs(), [
+        '-c', '. ./bin/compose-lib && compose_api_login',
+    ]);
+});
+
+Deno.test('a failed api login names psql\'s reason', async () => {
+    const ended = await new Deno.Command('sh', {
+        args: [
+            '-c',
+            'echo \'psql: ERROR: role "fa_api" does not exist\' >&2;'
+                + ' exit 1',
+        ],
+        // This file names bin/measure, so the shell is
+        // handed /dev/null for the result cache's root
+        // and for the timer's ledger
+        // (tests/sha-result-cache-isolation.test.ts).
+        env: {
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
+        },
+        stdout: 'null',
+        stderr: 'piped',
+    }).output();
+    assertStrictEquals(
+        apiLoginFailure({
+            code: ended.code,
+            signal: ended.signal,
+            stderr: new TextDecoder().decode(ended.stderr),
+        }),
+        'api login failed: exit 1: psql: ERROR: role "fa_api"'
+            + ' does not exist',
+    );
+    assertStrictEquals(
+        apiLoginFailure({ code: 143, signal: 'SIGTERM', stderr: '' }),
+        'api login failed: signal SIGTERM',
+    );
+});
+
+Deno.test('measure seeds, logs the api in, then serves', () => {
+    const src = Deno.readTextFileSync('web-app/app/measure.ts');
+    const commandAt = (command: string): number =>
+        src.search(new RegExp('new Deno\\.Command\\(\\s*' + command));
+    const seedAt = commandAt('MEASURE_SEED_COMMAND');
+    const loginAt = commandAt('MEASURE_API_LOGIN_COMMAND');
+    const serveAt = commandAt('MEASURE_SERVER_ENTRY');
+    assert(seedAt !== -1, 'no seed child');
+    assert(loginAt > seedAt, 'no api login child after the seed');
+    assert(serveAt > loginAt, 'the server starts before the login');
 });
 
 Deno.test('measure discovery has no identity sentinel', () => {

@@ -8,11 +8,18 @@ import {
     type StorageBackend,
     type Tx,
     type TxMode,
+    VISIBLE_PAIR_COLUMNS,
+    type VisiblePair,
 } from './db.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
 import type { SqlClient } from './postgres-client.ts';
 import {
     BODY_INDEXED_PATH,
+    FA_ROLES,
+    POSTGRES_FENCE,
+    POSTGRES_OWNER_ROLE,
     POSTGRES_SCHEMA,
+    POSTGRES_SCHEMA_FENCE,
 } from './schema-postgres.ts';
 import { serializeRecord } from './storage-serialize.ts';
 import { mapPostgresError } from './errors-postgres.ts';
@@ -28,12 +35,10 @@ import {
 } from './advisory-lock.ts';
 import {
     identifierOfUuidText,
-    NIL_IDENTIFIER,
     uuidTextOfIdentifier,
 } from '../shared/identifier.ts';
 import {
     noOrganizationDocument,
-    ORGANIZATIONS_PATH,
     ownOrganizationDocumentsOf,
     rosterOrganizationsOf,
 } from './organization-hold.ts';
@@ -53,30 +58,128 @@ import {
 export const POSTGRES_DROP_SCHEMA =
     'DROP SCHEMA public CASCADE;\n'
     + 'CREATE SCHEMA public;\n'
-    + 'GRANT ALL ON SCHEMA public TO CURRENT_USER;\n'
-    + 'GRANT ALL ON SCHEMA public TO public;';
+    + 'GRANT ALL ON SCHEMA public TO CURRENT_USER;';
 
-// The organization's genesis row for $1 the organizations
-// path, $2 the organization, $3 the nil predecessor. One
-// text per lock mode, so an EXPLAIN reads the product's
-// own statement.
-const ORGANIZATION_ROW_SQL =
-    'SELECT id FROM fa_message_pairs\n'
-    + 'WHERE path = $1\n'
-    + '  AND name = $2\n'
-    + '  AND supersedes = $3\n'
-    + "  AND method = 'PUT'\n";
+// A name as a Postgres quoted identifier: double quotes
+// around it, each embedded double quote doubled.
+export function quotedIdentifier(name: string): string {
+    return '"' + name.replaceAll('"', '""') + '"';
+}
+
+// An owner verb's transaction: fa_owner's session role
+// first, as its own statement, then the body.
+export function ownerTransaction<R>(
+    sql: SqlClient,
+    fn: (tx: SqlClient) => Promise<R>,
+): Promise<R> {
+    return sql.begin(async (tx) => {
+        await tx.unsafe(POSTGRES_OWNER_ROLE);
+        return fn(tx);
+    });
+}
+
+// What the reduction takes from PUBLIC, each right as the
+// seed's refusal names it.
+export type ReducedRight =
+    | 'database CONNECT'
+    | 'database TEMPORARY'
+    | 'schema public USAGE'
+    | 'schema public CREATE';
+
+// A reduction that did not take. Postgres answers a REVOKE
+// by a role that does not own the object with a warning,
+// not a refusal, so the seed asks what PUBLIC holds after.
+// The message holds only the rights' fixed names.
+export class PublicStillHoldsError extends Error {
+    constructor(held: readonly ReducedRight[]) {
+        super(
+            'PUBLIC still holds ' + held.join(', ')
+            + '; refuse to seed',
+        );
+    }
+}
+
+// Inside an owner transaction: each absent fa_ role, then
+// the database and schema public reduced to what fa_api
+// needs. A racing seed's role CREATE fails and rolls its
+// whole transaction back.
+async function postDatabaseReduction(
+    tx: SqlClient,
+): Promise<void> {
+    for (const role of FA_ROLES) {
+        const found = await tx.query<{ absent: boolean }>`
+            SELECT to_regrole(${role.name}) IS NULL AS absent
+        `;
+        if (found[0]?.absent === true) {
+            await tx.unsafe(role.create);
+        }
+    }
+    const named = await tx.query<{ name: string }>`
+        SELECT current_database() AS name
+    `;
+    const database = quotedIdentifier(named[0]!.name);
+    await tx.unsafe(
+        'REVOKE CONNECT, TEMPORARY ON DATABASE ' + database
+        + ' FROM PUBLIC;\n'
+        + 'GRANT CONNECT ON DATABASE ' + database
+        + ' TO fa_api;',
+    );
+    await tx.unsafe(POSTGRES_SCHEMA_FENCE);
+    const rights = await tx.query<{
+        readonly database_connect: boolean;
+        readonly database_temporary: boolean;
+        readonly schema_usage: boolean;
+        readonly schema_create: boolean;
+    }>`
+        SELECT
+            has_database_privilege('public', current_database(),
+                'CONNECT') AS database_connect,
+            has_database_privilege('public', current_database(),
+                'TEMPORARY') AS database_temporary,
+            has_schema_privilege('public', 'public', 'USAGE')
+                AS schema_usage,
+            has_schema_privilege('public', 'public', 'CREATE')
+                AS schema_create
+    `;
+    const row = rights[0]!;
+    const asked: readonly [ReducedRight, boolean][] = [
+        ['database CONNECT', row.database_connect],
+        ['database TEMPORARY', row.database_temporary],
+        ['schema public USAGE', row.schema_usage],
+        ['schema public CREATE', row.schema_create],
+    ];
+    const held = asked
+        .filter(([, holds]) => holds)
+        .map(([right]) => right);
+    if (held.length > 0) throw new PublicStillHoldsError(held);
+}
+
+// Inside an owner transaction, after the DDL: the fence,
+// rebuilt whole. Its one caller is seed.
+export async function postFence(sql: SqlClient): Promise<void> {
+    await sql.unsafe(POSTGRES_FENCE);
+}
+
+// The organization's genesis row for $1 the organization,
+// locked through the owner's function (spec decision 5): a
+// row lock needs UPDATE, which the api role does not hold.
+// The function's set column takes the function's name, so
+// the alias names it id.
 export const ORGANIZATION_ROW_FOR_SHARE_SQL =
-    ORGANIZATION_ROW_SQL + 'FOR SHARE';
+    'SELECT id FROM fa_organization_row_for_share($1) AS id';
 export const ORGANIZATION_ROW_FOR_UPDATE_SQL =
-    ORGANIZATION_ROW_SQL + 'FOR UPDATE';
-const NIL_UUID = uuidTextOfIdentifier(NIL_IDENTIFIER);
+    'SELECT id FROM fa_organization_row_for_update($1) AS id';
+
+// The owner's function reads the one fenced column the api
+// role needs (spec decision 6): one row, the bytea or null.
+const CREDENTIAL_SECRETS_SQL =
+    'SELECT fa_credential_secrets($1, $2) AS secrets';
 
 export interface PostgresTx extends Tx {
-    getDocumentHistory<T extends { id: string }>(
+    getDocumentHistory(
         path: string,
         name: string,
-    ): Promise<T[]>;
+    ): Promise<VisiblePair[]>;
     getHead(path: string, name: string): Promise<{
         readonly id: string;
         readonly method: string;
@@ -118,44 +221,43 @@ export class PostgresBackend implements StorageBackend {
         }
     }
 
-    async seedTransaction<R>(
+    // The seed is an operator verb, never a wire answer, so
+    // its refusal keeps the SQLSTATE the operator reads.
+    seedTransaction<R>(
         fn: (tx: Tx) => Promise<R>,
     ): Promise<R> {
-        try {
-            return await this.#sql.begin(async (sql) => {
-                await sql.unsafe(POSTGRES_SCHEMA);
-                const result = await fn(
-                    postgresTx(sql, 'readwrite', true),
-                );
-                await sql.query`
-                    INSERT INTO schema_marker ("only")
-                    VALUES (true)
-                `;
-                return result;
-            });
-        } catch (error) {
-            throw mapPostgresError(error);
-        }
+        return ownerTransaction(this.#sql, async (sql) => {
+            await postDatabaseReduction(sql);
+            await sql.unsafe(POSTGRES_SCHEMA);
+            await postFence(sql);
+            const result = await fn(
+                postgresTx(sql, 'readwrite', true),
+            );
+            await sql.query`
+                INSERT INTO schema_marker ("only")
+                VALUES (true)
+            `;
+            return result;
+        });
     }
 
     async ensureTable(): Promise<void> {
         try {
-            await this.#sql.unsafe(POSTGRES_SCHEMA);
-            const root = await this.#sql.query<{
-                id: string;
-            }>`
-                SELECT id FROM fa_message_pairs
-                WHERE path = '/migrations/'
-                  AND name = '0000-root'
-                LIMIT 1
-            `;
-            if (root.length > 0) return;
-            await this.executeLedger(
-                'blind',
-                [mintRootBind()],
-                undefined,
-                undefined,
-            );
+            await ownerTransaction(this.#sql, async (sql) => {
+                await sql.unsafe(POSTGRES_SCHEMA);
+                const root = await sql.query<{
+                    id: string;
+                }>`
+                    SELECT id FROM fa_message_pairs
+                    WHERE path = '/migrations/'
+                      AND name = '0000-root'
+                    LIMIT 1
+                `;
+                if (root.length > 0) return;
+                await queryStatement(
+                    sql, 'blind', [mintRootBind()],
+                );
+            });
         } catch (error) {
             throw mapPostgresError(error);
         }
@@ -230,7 +332,10 @@ export class PostgresBackend implements StorageBackend {
 
     async deleteSchema(): Promise<void> {
         try {
-            await this.#sql.unsafe(POSTGRES_DROP_SCHEMA);
+            await ownerTransaction(
+                this.#sql,
+                (sql) => sql.unsafe(POSTGRES_DROP_SCHEMA),
+            );
         } catch (error) {
             throw mapPostgresError(error);
         }
@@ -266,60 +371,56 @@ function postgresTx(
         }
     };
     const tx: Tx = {
-        async getById<T extends { id: string }>(
+        async getById(
             id: string,
-        ): Promise<T | null> {
+        ): Promise<VisiblePair | null> {
             const rows = await selectPairById(sql, id);
             const row = rows[0];
             return row === undefined
                 ? null
-                : entityOf<T>(row);
+                : entityOf(row);
         },
-        async getAll<T extends { id: string }>(): Promise<T[]> {
+        async getAll(): Promise<VisiblePair[]> {
             const rows = await selectAll(sql);
-            return rows.map((row) => entityOf<T>(row));
+            return rows.map((row) => entityOf(row));
         },
-        async getCollectionPairs<T extends { id: string }>(
+        async getCollectionPairs(
             path: string,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             const rows = await selectCollectionPairs(
                 sql, path,
             );
-            return rows.map((row) => entityOf<T>(row));
+            return rows.map((row) => entityOf(row));
         },
-        async getDocumentHistory<T extends { id: string }>(
+        async getDocumentHistory(
             path: string,
             name: string,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             const rows = await selectDocumentHistory(
                 sql, path, name,
             );
-            return rows.map((row) => entityOf<T>(row));
+            return rows.map((row) => entityOf(row));
         },
-        async getHeadPair<T extends { id: string }>(
+        async getHeadPair(
             path: string,
             name: string,
-        ): Promise<T | null> {
+        ): Promise<VisiblePair | null> {
             const rows = await selectHeadPair(sql, path, name);
             const row = rows[0];
             return row === undefined
                 ? null
-                : entityOf<T>(row);
+                : entityOf(row);
         },
-        async getCollectionHeadPairs<
-            T extends { id: string },
-        >(path: string): Promise<T[]> {
+        async getCollectionHeadPairs(path: string): Promise<VisiblePair[]> {
             const rows = await selectCollectionHeadPairs(
                 sql, path,
             );
-            return rows.map((row) => entityOf<T>(row));
+            return rows.map((row) => entityOf(row));
         },
-        async getCollectionHeadPairsContaining<
-            T extends { id: string },
-        >(
+        async getCollectionHeadPairsContaining(
             path: string,
             contains: Readonly<Record<string, string>>,
-        ): Promise<T[]> {
+        ): Promise<VisiblePair[]> {
             assertBodyIndexed(path);
             // npm:postgres describes $2::jsonb, then
             // JSON.stringifies the value. A string is
@@ -330,11 +431,11 @@ function postgresTx(
                 COLLECTION_HEAD_PAIRS_CONTAINING_SQL,
                 [path, contains],
             );
-            return rows.map((row) => entityOf<T>(row));
+            return rows.map((row) => entityOf(row));
         },
-        async getCollectionHeadPairsBatch<
-            T extends { id: string },
-        >(reads: readonly CollectionHeadRead[]): Promise<T[][]> {
+        async getCollectionHeadPairsBatch(
+            reads: readonly CollectionHeadRead[],
+        ): Promise<VisiblePair[][]> {
             if (reads.length === 0) {
                 return [];
             }
@@ -342,14 +443,26 @@ function postgresTx(
             const rows = await sql.unsafe<
                 Record<string, unknown>
             >(statement.text, statement.parameters);
-            return batchAnswers<T>(reads.length, rows);
+            return batchAnswers(reads.length, rows);
         },
-        async append<T extends { id: string }>(
-            row: T,
+        async getCredentialSecrets(
+            path: string,
+            name: string,
+        ): Promise<Uint8Array | null> {
+            const rows = await sql.unsafe<{ secrets: unknown }>(
+                CREDENTIAL_SECRETS_SQL, [path, name],
+            );
+            const secrets = rows[0]!.secrets;
+            return secrets === null
+                ? null
+                : bytesOfBytea(secrets);
+        },
+        async append(
+            row: MessagePairEntity,
         ): Promise<boolean> {
             assertWritable();
             const written = serializeRecord(
-                row as Record<string, unknown>,
+                row as unknown as Record<string, unknown>,
                 'fa_message_pairs',
             );
             return insertPair(sql, written);
@@ -391,8 +504,7 @@ function postgresTx(
         ): Promise<void> {
             assertWritable();
             const rows = await sql.unsafe<{ id: string }>(
-                ORGANIZATION_ROW_FOR_SHARE_SQL,
-                [ORGANIZATIONS_PATH, organizationId, NIL_UUID],
+                ORGANIZATION_ROW_FOR_SHARE_SQL, [organizationId],
             );
             if (rows.length === 0) {
                 throw noOrganizationDocument(organizationId);
@@ -416,8 +528,7 @@ async function takeOrganizations(
 ): Promise<void> {
     for (const organizationId of organizations) {
         const rows = await sql.unsafe<{ id: string }>(
-            ORGANIZATION_ROW_FOR_UPDATE_SQL,
-            [ORGANIZATIONS_PATH, organizationId, NIL_UUID],
+            ORGANIZATION_ROW_FOR_UPDATE_SQL, [organizationId],
         );
         if (rows.length === 0 && !own.has(organizationId)) {
             throw noOrganizationDocument(organizationId);
@@ -425,34 +536,32 @@ async function takeOrganizations(
     }
 }
 
-function entityOf<T extends { id: string }>(
+// The twelve visible columns, decoded; any other column the
+// row carries is not the api role's and is not kept. An
+// absent column throws.
+function entityOf(
     row: Record<string, unknown>,
-): T {
+): VisiblePair {
     return {
-        ...row,
-        id: identifierOfUuidText(String(row.id)),
+        id: identifierOfUuidText(textField(row, 'id')),
         operation_id: identifierOfUuidText(
-            String(row.operation_id),
+            textField(row, 'operation_id'),
         ),
+        path: textField(row, 'path'),
+        name: textField(row, 'name'),
         supersedes: identifierOfUuidText(
-            String(row.supersedes),
+            textField(row, 'supersedes'),
         ),
-        request: latin1OfBytea(row.request),
-        request_salt: hexOfBytea(row.request_salt),
+        requester_identity_id: textField(
+            row, 'requester_identity_id',
+        ),
+        method: textField(row, 'method'),
+        response_at: textField(row, 'response_at'),
         request_hash: hexOfBytea(row.request_hash),
-        request_secrets: latin1OfBytea(row.request_secrets),
-        request_secrets_hash: hexOfBytea(
-            row.request_secrets_hash,
-        ),
         response: latin1OfBytea(row.response),
         response_salt: hexOfBytea(row.response_salt),
         response_hash: hexOfBytea(row.response_hash),
-        response_secrets: latin1OfBytea(row.response_secrets),
-        response_secrets_hash: hexOfBytea(
-            row.response_secrets_hash,
-        ),
-        pair_hash: hexOfBytea(row.pair_hash),
-    } as unknown as T;
+    };
 }
 
 // Node Buffer.toString('latin1') — never TextDecoder.
@@ -520,12 +629,13 @@ function textField(
     return value;
 }
 
-// Every pair read names its columns so the two stamps come
-// back as the six-digit zulu text the gate minted: the
-// columns are timestamptz, the seam speaks RFC-3339. The
-// list is written per statement — the SqlClient seam carries
-// no fragments — and ORDER BY qualifies the native column,
-// because a bare name binds to the alias.
+// Every pair read names the twelve visible columns, never a
+// star: the api role may read no other. The stamp comes back
+// as the six-digit zulu text the gate minted: the column is
+// timestamptz, the seam speaks RFC-3339. The list is written
+// per statement — the SqlClient seam carries no fragments —
+// and ORDER BY qualifies the native column, because a bare
+// name binds to the alias.
 
 async function selectPairById(
     sql: SqlClient,
@@ -537,11 +647,8 @@ async function selectPairById(
             to_char(response_at AT TIME ZONE 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS response_at,
-            request, request_salt, request_hash,
-            request_secrets, request_secrets_hash,
-            response, response_salt, response_hash,
-            response_secrets, response_secrets_hash,
-            pair_hash
+            request_hash, response, response_salt,
+            response_hash
         FROM fa_message_pairs
         WHERE id = ${uuidTextOfIdentifier(id)}
     `;
@@ -556,11 +663,8 @@ async function selectAll(
             to_char(response_at AT TIME ZONE 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS response_at,
-            request, request_salt, request_hash,
-            request_secrets, request_secrets_hash,
-            response, response_salt, response_hash,
-            response_secrets, response_secrets_hash,
-            pair_hash
+            request_hash, response, response_salt,
+            response_hash
         FROM fa_message_pairs
         ORDER BY fa_message_pairs.response_at, fa_message_pairs.id
     `;
@@ -576,11 +680,8 @@ async function selectCollectionPairs(
             to_char(response_at AT TIME ZONE 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS response_at,
-            request, request_salt, request_hash,
-            request_secrets, request_secrets_hash,
-            response, response_salt, response_hash,
-            response_secrets, response_secrets_hash,
-            pair_hash
+            request_hash, response, response_salt,
+            response_hash
         FROM fa_message_pairs
         WHERE path = ${path}
         ORDER BY fa_message_pairs.response_at, fa_message_pairs.id
@@ -598,11 +699,8 @@ async function selectDocumentHistory(
             to_char(response_at AT TIME ZONE 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS response_at,
-            request, request_salt, request_hash,
-            request_secrets, request_secrets_hash,
-            response, response_salt, response_hash,
-            response_secrets, response_secrets_hash,
-            pair_hash
+            request_hash, response, response_salt,
+            response_hash
         FROM fa_message_pairs
         WHERE path = ${path}
           AND name = ${name}
@@ -638,11 +736,8 @@ async function selectHeadPair(
             to_char(response_at AT TIME ZONE 'UTC',
                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS response_at,
-            request, request_salt, request_hash,
-            request_secrets, request_secrets_hash,
-            response, response_salt, response_hash,
-            response_secrets, response_secrets_hash,
-            pair_hash
+            request_hash, response, response_salt,
+            response_hash
         FROM fa_message_pairs
         WHERE path = ${path}
           AND name = ${name}
@@ -653,8 +748,9 @@ async function selectHeadPair(
     `;
 }
 
-// The collection head reads' projection: the pair's
-// columns, its stamp rendered as RFC 3339 text in UTC.
+// The collection head reads' projection: the pair's twelve
+// visible columns, its stamp rendered as RFC 3339 text in
+// UTC.
 const HEAD_COLUMNS: readonly string[] = [
     'heads.id, heads.operation_id, heads.path,',
     '    heads.name, heads.supersedes,',
@@ -662,15 +758,15 @@ const HEAD_COLUMNS: readonly string[] = [
     "    to_char(response_at AT TIME ZONE 'UTC',",
     `        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
     '        AS response_at,',
-    '    heads.request, heads.request_salt,',
-    '    heads.request_hash,',
-    '    heads.request_secrets, heads.request_secrets_hash,',
-    '    heads.response, heads.response_salt,',
-    '    heads.response_hash,',
-    '    heads.response_secrets,',
-    '    heads.response_secrets_hash,',
-    '    heads.pair_hash',
+    '    heads.request_hash, heads.response,',
+    '    heads.response_salt, heads.response_hash',
 ];
+
+// The twelve as the row `head` stores them: the head reads
+// order on the native stamp before rendering it.
+const HEAD_PAIR_COLUMNS = VISIBLE_PAIR_COLUMNS
+    .map((column) => 'head.' + column)
+    .join(', ');
 
 const HEADS_ORDER = 'ORDER BY heads.response_at, heads.id';
 
@@ -705,7 +801,8 @@ function collectionHeadsSelect(
         'SELECT ' + columns.join('\n'),
         'FROM names',
         'CROSS JOIN LATERAL (',
-        '    SELECT * FROM fa_message_pairs head',
+        '    SELECT ' + HEAD_PAIR_COLUMNS,
+        '    FROM fa_message_pairs head',
         '    WHERE head.path = ' + path,
         '      AND head.name = names.name',
         "      AND head.method IN ('PUT', 'DELETE')",
@@ -760,7 +857,7 @@ function containingHeadsSelect(
     return [
         'SELECT ' + columns.join('\n'),
         'FROM (',
-        '    SELECT DISTINCT ON (head.name) head.*',
+        '    SELECT DISTINCT ON (head.name) ' + HEAD_PAIR_COLUMNS,
         '    FROM fa_message_pairs head',
         "    WHERE head.path = '/invitations/'",
         '      AND head.path = ' + path,
@@ -827,11 +924,11 @@ export function collectionHeadBatchStatement(
 }
 
 // One answer per entry; a row names its entry.
-function batchAnswers<T extends { id: string }>(
+function batchAnswers(
     count: number,
     rows: readonly Record<string, unknown>[],
-): T[][] {
-    const answers: T[][] = Array.from(
+): VisiblePair[][] {
+    const answers: VisiblePair[][] = Array.from(
         { length: count }, () => [],
     );
     for (const row of rows) {
@@ -846,7 +943,7 @@ function batchAnswers<T extends { id: string }>(
         if (answer === undefined) {
             throw new Error('head batch row outside its entries');
         }
-        answer.push(entityOf<T>(pair));
+        answer.push(entityOf(pair));
     }
     return answers;
 }
@@ -953,11 +1050,12 @@ type StatementResult = {
     pair_hash: string,
 };
 
-async function queryStatement(
-    sql: SqlClient,
+// The ledger statement's binds: the attempt class, then
+// each row's, in the order statementText declares them.
+export function statementParametersOf(
     attempt: Attempt,
     rows: readonly StatementBind[],
-): Promise<StatementAnswer[]> {
+): unknown[] {
     const parameters: unknown[] = [attempt];
     for (const row of rows) {
         parameters.push(
@@ -980,11 +1078,19 @@ async function queryStatement(
             row.notify,
         );
     }
+    return parameters;
+}
+
+async function queryStatement(
+    sql: SqlClient,
+    attempt: Attempt,
+    rows: readonly StatementBind[],
+): Promise<StatementAnswer[]> {
     let result: StatementResult[];
     try {
         result = await sql.unsafe<StatementResult>(
             statementText(rows.length),
-            parameters,
+            statementParametersOf(attempt, rows),
         );
     } catch (error) {
         throw mapStatementError(error);

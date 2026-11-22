@@ -12,6 +12,7 @@ import {
 import {
     EntityNotFoundError,
     RetiredEntityError,
+    type VisiblePair,
 } from '../api/db.ts';
 import {
     selectVersionAt,
@@ -31,7 +32,6 @@ import { generateIdentifier } from
     '../shared/identifier.ts';
 import { parseWire } from
     '../shared/http-message/wire-codec.ts';
-import type { MessagePairEntity } from '../shared/types.ts';
 
 const PREFIX = '/version-pin/';
 const TABLE = 'documents';
@@ -130,7 +130,7 @@ function assertHeadLines(wire: string): void {
 
 async function assertServedPair(
     response: Response,
-    stored: MessagePairEntity,
+    stored: VisiblePair,
 ): Promise<void> {
     const served = servedResponse(
         stored.response, TX, envelopeOf(stored), READER,

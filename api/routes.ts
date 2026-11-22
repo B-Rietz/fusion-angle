@@ -4,6 +4,7 @@ import {
 } from './db.ts';
 import type {
     DbAdapter,
+    VisiblePair,
 } from './db.ts';
 import { missedReadError } from './derive-states.ts';
 import type {
@@ -36,7 +37,6 @@ import type {
     ProjectObjectiveActualScoreEntity,
     RecordEntity,
     IdentityProviderEntity,
-    MessagePairEntity,
     TransitionFieldValueEntity,
     MemberEntity,
     AttributeType,
@@ -188,7 +188,6 @@ import {
     INSTANCE_VERSION_PATTERN,
     CREDENTIALS_COLLECTION_PATTERN,
     CREDENTIAL_DETAIL_PATTERN,
-    CREDENTIAL_KEY_READ_ROLES,
 } from './family-registry.ts';
 import {
     deriveDocumentsAt,
@@ -2047,7 +2046,7 @@ async function landWorkOrderTransition(
     db: DbAdapter,
     head: {
         readonly version: WorkOrderVersion,
-        readonly pair: MessagePairEntity,
+        readonly pair: VisiblePair,
     },
     messagePair: MessagePair,
     event: Parameters<typeof transitionedVersion>[1],
@@ -2055,7 +2054,7 @@ async function landWorkOrderTransition(
         | { readonly kind: 'none' }
         | {
             readonly kind: 'revised',
-            readonly head: MessagePairEntity,
+            readonly head: VisiblePair,
             readonly state: Record<string, unknown>,
         },
     tags: readonly string[],
@@ -2159,7 +2158,7 @@ async function requireWorkOrderHead(
     workOrderId: Id,
 ): Promise<{
     readonly version: WorkOrderVersion,
-    readonly pair: MessagePairEntity,
+    readonly pair: VisiblePair,
 }> {
     const head = await workOrderHeadFor(
         db, organization, workOrderId,
@@ -2776,8 +2775,7 @@ export async function postIdentityCredentialDocumentOp(
     _id: Id,
     body: Record<string, unknown>,
     _actor: Id,
-    messagePair: MessagePair | undefined,
-    reader: Reader,
+    messagePair?: MessagePair,
 ): Promise<Omit<IdentityCredentialEntity, 'id'>> {
     const entity = withoutId(body) as unknown as
         Omit<IdentityCredentialEntity, 'id'>;
@@ -2788,8 +2786,6 @@ export async function postIdentityCredentialDocumentOp(
             db,
             attemptFor([messagePair]),
             [messagePair],
-            undefined,
-            reader,
         );
     }
     return entity;
@@ -3181,8 +3177,7 @@ export const WRITE_RESPONSE_SPECS:
             },
         ),
     },
-    // The stored state keeps secret; the answer is projected
-    // (credentialReader).
+    // The state holds no secret (spec decision 6).
     [CREDENTIAL_DETAIL_PATTERN]: {
         conditional: 'optional',
         successBody: (params, body) => ({
@@ -3556,7 +3551,7 @@ function withWorkOrderValueReader(route: Route): Route {
 // fault, never the reader's: it fails the request, as a
 // state head with no state does.
 function storedCredentialIdentityOf(
-    head: MessagePairEntity,
+    head: VisiblePair,
 ): Id {
     const identity = bodyOf(head.response)['identity_id'];
     if (typeof identity !== 'string') {
@@ -3566,17 +3561,6 @@ function storedCredentialIdentityOf(
         );
     }
     return identity;
-}
-
-// A credential's secret reaches no reader (§3).
-export function credentialReader(
-    roles: readonly string[],
-): Reader {
-    return {
-        sees: 'keys',
-        readRoles: CREDENTIAL_KEY_READ_ROLES,
-        roles,
-    };
 }
 
 // Instance create: PATCH with If-None-Match: * (§3). The
@@ -3933,10 +3917,10 @@ export const routes: Route[] = [
     // of whose heads survive is empty. The identity fence
     // is the organization gate. ADMIN-ONLY:
     // /identities is not member-tier, so these fall to the
-    // root admin entries — NO MEMBER_VERBS entry. The secret
-    // reaches no reader (credentialReader).
+    // root admin entries — NO MEMBER_VERBS entry. The state
+    // holds no secret, so it serves whole.
     route(CREDENTIALS_COLLECTION_PATTERN, {
-        select: async (db, p, _actor, _organization, roles) => {
+        select: async (db, p) => {
             const identityId = param(p, 0);
             const heads = (
                 await db.messagePairs.getCollectionHeadPairs(
@@ -3944,19 +3928,15 @@ export const routes: Route[] = [
                 )
             ).filter((head) =>
                 storedCredentialIdentityOf(head) === identityId);
-            return {
-                ...wholeCollectionSelection(heads, 'stateless'),
-                reader: credentialReader(roles),
-            };
+            return wholeCollectionSelection(heads, 'stateless');
         },
     }),
     // The path :id only keys the prefix. No validator
     // ties body.identity_id to it. The identity fence
     // has already refused a foreign path. An absent
-    // credential 404s. The secret reaches no reader
-    // (credentialReader).
+    // credential 404s.
     route(CREDENTIAL_DETAIL_PATTERN, {
-        select: async (db, p, _actor, _organization, roles) => {
+        select: async (db, p) => {
             const identityId = param(p, 0);
             const cid = param(p, 1);
             const head = await db.messagePairs.getHeadPair(
@@ -3967,17 +3947,13 @@ export const routes: Route[] = [
                     'identity_credentials', cid,
                 );
             }
-            return {
-                kind: 'document', head,
-                lifecycle: 'stateless',
-                table: 'identity_credentials', id: cid,
-                reader: credentialReader(roles),
-            };
+            return wholeHeadSelection(
+                head, 'stateless', 'identity_credentials', cid,
+            );
         },
-        put: (db, p, body, actor, messagePair, _organization, roles) =>
+        put: (db, p, body, actor, messagePair) =>
             postIdentityCredentialDocumentOp(
                 db, param(p, 1), body, actor, messagePair,
-                credentialReader(roles),
             ),
     }),
     // The client-registration facet (clients elimination):

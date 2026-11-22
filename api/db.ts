@@ -109,17 +109,31 @@ export type CollectionHeadRead =
         readonly contains: Readonly<Record<string, string>>;
     };
 
-export interface EntityStore<
-    T extends { id: string },
-> {
+// The columns the api role may read (spec decision 2), in
+// spec order. Every read answers these and no more; the
+// seven fenced columns are the owner's.
+export const VISIBLE_PAIR_COLUMNS = [
+    'id', 'operation_id', 'path', 'name', 'supersedes',
+    'requester_identity_id', 'method', 'response_at',
+    'request_hash', 'response', 'response_salt',
+    'response_hash',
+] as const;
+export type VisiblePairColumn =
+    typeof VISIBLE_PAIR_COLUMNS[number];
+// The pair as the api role sees it: what every read
+// returns. MessagePairEntity stays the write row.
+export type VisiblePair =
+    Pick<MessagePairEntity, VisiblePairColumn>;
+
+export interface EntityStore {
     // The keyed sub-collection read: the literal `WHERE
     // path = $1`: every pair of every document in the
     // collection.
-    getCollectionPairs(path: string): Promise<T[]>;
+    getCollectionPairs(path: string): Promise<VisiblePair[]>;
     getDocumentHistory(
         path: string,
         name: string,
-    ): Promise<T[]>;
+    ): Promise<VisiblePair[]>;
     // The latest PUT or DELETE at the document, projected
     // to what the write gate compares; null when none.
     getHead(path: string, name: string): Promise<{
@@ -127,9 +141,12 @@ export interface EntityStore<
         readonly method: string;
     } | null>;
     // The head pair itself, PUT or DELETE; null when none.
-    getHeadPair(path: string, name: string): Promise<T | null>;
+    getHeadPair(
+        path: string,
+        name: string,
+    ): Promise<VisiblePair | null>;
     // The live PUT heads of a collection, (response_at, id).
-    getCollectionHeadPairs(path: string): Promise<T[]>;
+    getCollectionHeadPairs(path: string): Promise<VisiblePair[]>;
     // The heads of the documents at path any of whose
     // pairs' JSON bodies contain every field of contains,
     // live PUT heads only, in (response_at, id) order. Only
@@ -138,19 +155,27 @@ export interface EntityStore<
     getCollectionHeadPairsContaining(
         path: string,
         contains: Readonly<Record<string, string>>,
-    ): Promise<T[]>;
+    ): Promise<VisiblePair[]>;
     // Several head reads answered by one statement, so every
     // entry sees one snapshot: one answer per entry, in entry
     // order, each what its single read would return.
     getCollectionHeadPairsBatch(
         reads: readonly CollectionHeadRead[],
-    ): Promise<T[][]>;
-    getById(id: string): Promise<T>;
+    ): Promise<VisiblePair[][]>;
+    getById(id: string): Promise<VisiblePair>;
+    // A credential's live secrets (spec decision 6): the
+    // response secrets of the head PUT at (path, name),
+    // and only under /identities/<x>/credentials/; null
+    // otherwise.
+    getCredentialSecrets(
+        path: string,
+        name: string,
+    ): Promise<Uint8Array | null>;
     // Writes the row if its id is absent and reports whether
     // it did. A later append of the same id changes nothing.
     append(
         id: string,
-        fields: Omit<T, 'id'>,
+        fields: Omit<MessagePairEntity, 'id'>,
     ): Promise<boolean>;
 }
 
@@ -160,11 +185,9 @@ export interface EntityStore<
 // HTTP route validator. Threaded into stores so the
 // gate sits at the storage edge, not only at the
 // route layer.
-export type EntityValidator<
-    T extends { id: string },
-> = (
+export type EntityValidator = (
     body: Record<string, unknown>,
-) => Omit<T, 'id'>;
+) => Omit<MessagePairEntity, 'id'>;
 
 export type TxMode = 'readonly' | 'readwrite';
 
@@ -175,45 +198,41 @@ export type TxMode = 'readonly' | 'readwrite';
 // `getById` returns null for an absent row — absence is
 // modeled at the call site, never via a sentinel.
 export interface Tx {
-    getById<T extends { id: string }>(
-        id: string,
-    ): Promise<T | null>;
-    getAll<T extends { id: string }>(): Promise<T[]>;
-    getCollectionPairs<T extends { id: string }>(
-        path: string,
-    ): Promise<T[]>;
-    getDocumentHistory<T extends { id: string }>(
+    getById(id: string): Promise<VisiblePair | null>;
+    getAll(): Promise<VisiblePair[]>;
+    getCollectionPairs(path: string): Promise<VisiblePair[]>;
+    getDocumentHistory(
         path: string,
         name: string,
-    ): Promise<T[]>;
-    append<T extends { id: string }>(
-        row: T,
-    ): Promise<boolean>;
+    ): Promise<VisiblePair[]>;
+    append(row: MessagePairEntity): Promise<boolean>;
     getHead(path: string, name: string): Promise<{
         readonly id: string;
         readonly method: string;
     } | null>;
-    getHeadPair<T extends { id: string }>(
+    getHeadPair(
         path: string,
         name: string,
-    ): Promise<T | null>;
-    getCollectionHeadPairs<T extends { id: string }>(
-        path: string,
-    ): Promise<T[]>;
+    ): Promise<VisiblePair | null>;
+    getCollectionHeadPairs(path: string): Promise<VisiblePair[]>;
     // Same contract as EntityStore: live PUT heads whose
     // document has a matching version. Any path but
     // BODY_INDEXED_PATH is refused.
-    getCollectionHeadPairsContaining<
-        T extends { id: string },
-    >(
+    getCollectionHeadPairsContaining(
         path: string,
         contains: Readonly<Record<string, string>>,
-    ): Promise<T[]>;
+    ): Promise<VisiblePair[]>;
     // Same contract as EntityStore: one statement, so one
     // snapshot, however many entries.
-    getCollectionHeadPairsBatch<T extends { id: string }>(
+    getCollectionHeadPairsBatch(
         reads: readonly CollectionHeadRead[],
-    ): Promise<T[][]>;
+    ): Promise<VisiblePair[][]>;
+    // Same contract as EntityStore: the head PUT's response
+    // secrets under a credentials path, else null.
+    getCredentialSecrets(
+        path: string,
+        name: string,
+    ): Promise<Uint8Array | null>;
     // Hold the organization still for this transaction, on
     // its genesis row (organization-hold.ts): a flow write
     // takes it first, so a roster write of that organization
@@ -295,7 +314,7 @@ export const ambientRunner = (tx: Tx): TxRunner =>
 // to an open client. The surviving store rides
 // HistoryEntityStore (message plane only).
 export interface DbStores {
-    messagePairs: EntityStore<MessagePairEntity>;
+    messagePairs: EntityStore;
 }
 
 // Schema lifecycle — the non-row surface every adapter

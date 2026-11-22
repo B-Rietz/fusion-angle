@@ -25,10 +25,19 @@ import { connectPostgres } from
     '../api/postgres-client.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
+import {
+    API_URL,
+    createOwnerSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
+import { BackedDbAdapter } from '../api/db-backed.ts';
+import { PostgresBackend } from '../api/backend-postgres.ts';
+import { seedPostgres } from '../server/seed.ts';
+import { testHashPassword } from './mock-seed.ts';
 // Unit pins stay Postgres-free. Live SHOW runs only
-// when FA_POSTGRES_URL is set (./test-postgres).
-
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
+// when FA_POSTGRES_OWNER_URL is set (./test-postgres), and
+// the live boot only when FA_POSTGRES_API_URL is set, too.
 
 function fakeClient(
     rows: Record<string, unknown>[],
@@ -297,20 +306,116 @@ Deno.test('bootErrorMessage maps seed leftovers to boot failed',
     );
 });
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'live SHOW skipped without FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        'live SHOW skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
+    // A local const keeps its narrowing inside closures;
+    // an import does not.
+    const ownerUrl = OWNER_URL;
     Deno.test('live SHOW server_encoding is UTF8',
     async () => {
-        const sql = connectPostgres(FA_POSTGRES_URL);
+        const sql = connectPostgres(ownerUrl);
         try {
             await assertUtf8(sql);
         } finally {
             await sql.end();
         }
     });
+    if (API_URL === undefined || API_URL === '') {
+        Deno.test(
+            'live boot as api skipped without FA_POSTGRES_API_URL',
+            { ignore: true }, // FA_POSTGRES_API_URL is unset
+            () => {},
+        );
+    } else {
+        const apiUrl = API_URL;
+
+        function urlWithSearchPath(
+            url: string,
+            schema: string,
+        ): string {
+            const parsed = new URL(url);
+            parsed.searchParams.set('search_path', schema);
+            return parsed.href;
+        }
+
+        // A port the kernel just handed out and took back.
+        function vacantPort(): number {
+            const listener = Deno.listen({
+                hostname: '127.0.0.1',
+                port: 0,
+            });
+            const port = listener.addr.port;
+            listener.close();
+            return port;
+        }
+
+        // Boot's SHOW, to_regclass, and schema_marker reads,
+        // and /status's probe, as the api login on a schema a
+        // seed filled and fenced.
+        Deno.test('live boot as api listens and answers /status',
+        async () => {
+            const schema = (
+                Deno.env.get('FA_SCHEMA_NAME')
+                ?? 'fa_test_' + String(Date.now()) + '_'
+                    + String(Deno.pid)
+            ) + '_boot';
+            const owner = connectPostgres(
+                urlWithSearchPath(ownerUrl, schema),
+            );
+            try {
+                await createOwnerSchema(owner, schema);
+                await seedPostgres(
+                    owner,
+                    new BackedDbAdapter(
+                        new PostgresBackend(owner),
+                        async () => {},
+                        () => {},
+                    ),
+                    'bootstrap',
+                    {
+                        hashPassword: testHashPassword,
+                        write: () => {},
+                    },
+                );
+                const env: Record<string, string> = {
+                    FA_POSTGRES_URL: urlWithSearchPath(
+                        apiUrl, schema,
+                    ),
+                    FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
+                    FA_PORT: String(vacantPort()),
+                };
+                const running = await boot(
+                    (name) => env[name],
+                    [],
+                    '/unused',
+                    { sha: '0'.repeat(40) },
+                );
+                try {
+                    const answer = await fetch(
+                        'http://127.0.0.1:' + String(running.port)
+                        + '/status',
+                        { headers: { accept: 'application/json' } },
+                    );
+                    const body = await answer.json() as {
+                        readonly up: boolean;
+                    };
+                    assertStrictEquals(answer.status, 200);
+                    assertStrictEquals(body.up, true);
+                } finally {
+                    await running.close();
+                }
+            } finally {
+                try {
+                    await dropOwnerSchema(owner, schema);
+                } finally {
+                    await owner.end();
+                }
+            }
+        });
+    }
 }

@@ -4,52 +4,53 @@ import {
     type EntityStore as EntityStoreInterface,
     type EntityValidator,
     type TxRunner,
+    type VisiblePair,
 } from './db.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
 
 // History tables hold immutable point-in-time facts. Their
 // only valid removal is hard splice (eviction for cap
 // enforcement, schema reset, etc.) — never a tombstone.
 // A history store never consults a lifecycle log. `#table`
 // names the entity for EntityNotFoundError only.
-export class HistoryEntityStore<
-    T extends { id: string },
-> implements EntityStoreInterface<T>
+export class HistoryEntityStore
+    implements EntityStoreInterface
 {
     readonly #table: string;
     readonly #run: TxRunner;
-    readonly #validate: EntityValidator<T>;
+    readonly #validate: EntityValidator;
 
     constructor(
         table: string,
         run: TxRunner,
-        validate: EntityValidator<T>,
+        validate: EntityValidator,
     ) {
         this.#table = table;
         this.#run = run;
         this.#validate = validate;
     }
 
-    async getAll(): Promise<T[]> {
+    async getAll(): Promise<VisiblePair[]> {
         return this.#run(
             'readonly',
-            tx => tx.getAll<T>(),
+            tx => tx.getAll(),
         );
     }
 
-    async getCollectionPairs(path: string): Promise<T[]> {
+    async getCollectionPairs(path: string): Promise<VisiblePair[]> {
         return this.#run(
             'readonly',
-            tx => tx.getCollectionPairs<T>(path),
+            tx => tx.getCollectionPairs(path),
         );
     }
 
     async getDocumentHistory(
         path: string,
         name: string,
-    ): Promise<T[]> {
+    ): Promise<VisiblePair[]> {
         return this.#run(
             'readonly',
-            tx => tx.getDocumentHistory<T>(path, name),
+            tx => tx.getDocumentHistory(path, name),
         );
     }
 
@@ -69,27 +70,27 @@ export class HistoryEntityStore<
     async getHeadPair(
         path: string,
         name: string,
-    ): Promise<T | null> {
+    ): Promise<VisiblePair | null> {
         return this.#run(
             'readonly',
-            (tx) => tx.getHeadPair<T>(path, name),
+            (tx) => tx.getHeadPair(path, name),
         );
     }
 
-    async getCollectionHeadPairs(path: string): Promise<T[]> {
+    async getCollectionHeadPairs(path: string): Promise<VisiblePair[]> {
         return this.#run(
             'readonly',
-            (tx) => tx.getCollectionHeadPairs<T>(path),
+            (tx) => tx.getCollectionHeadPairs(path),
         );
     }
 
     async getCollectionHeadPairsContaining(
         path: string,
         contains: Readonly<Record<string, string>>,
-    ): Promise<T[]> {
+    ): Promise<VisiblePair[]> {
         return this.#run(
             'readonly',
-            (tx) => tx.getCollectionHeadPairsContaining<T>(
+            (tx) => tx.getCollectionHeadPairsContaining(
                 path, contains,
             ),
         );
@@ -97,18 +98,18 @@ export class HistoryEntityStore<
 
     async getCollectionHeadPairsBatch(
         reads: readonly CollectionHeadRead[],
-    ): Promise<T[][]> {
+    ): Promise<VisiblePair[][]> {
         return this.#run(
             'readonly',
-            (tx) => tx.getCollectionHeadPairsBatch<T>(reads),
+            (tx) => tx.getCollectionHeadPairsBatch(reads),
         );
     }
 
-    async getById(id: string): Promise<T> {
+    async getById(id: string): Promise<VisiblePair> {
         return this.#run(
             'readonly',
             async (tx) => {
-                const row = await tx.getById<T>(id);
+                const row = await tx.getById(id);
                 if (!row) {
                     throw new EntityNotFoundError(
                         this.#table, id,
@@ -119,16 +120,26 @@ export class HistoryEntityStore<
         );
     }
 
+    async getCredentialSecrets(
+        path: string,
+        name: string,
+    ): Promise<Uint8Array | null> {
+        return this.#run(
+            'readonly',
+            (tx) => tx.getCredentialSecrets(path, name),
+        );
+    }
+
     async append(
         id: string,
-        fields: Omit<T, 'id'>,
+        fields: Omit<MessagePairEntity, 'id'>,
     ): Promise<boolean> {
         const { id: _id, ...body } =
             fields as unknown as Record<string, unknown>;
-        const written = {
+        const written: MessagePairEntity = {
             ...this.#validate(body),
             id,
-        } as T;
+        };
         return this.#run(
             'readwrite',
             (tx) => tx.append(written),

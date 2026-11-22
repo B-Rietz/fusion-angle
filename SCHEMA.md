@@ -164,12 +164,11 @@ fields `username`, `password`, `code`,
 `client_assertion`, and `refresh_token`.
 
 Reads of an identity credential expose existence and
-lifecycle, never the hash. The credential's opaque
-`secret` is a key declared with no read roles
-(`CREDENTIAL_KEY_READ_ROLES`, `api/family-registry.ts`),
-which `projectedBody` (`api/served-response.ts`) drops
-from every read and every write's answer, admins
-included.
+lifecycle, never the hash. The credential's state holds
+no secret: the server mints every verifier and stores it
+as an `authentication-info: secret="<PHC>"` line in the
+pair's response secrets, and the wire PUT refuses a
+`secret` key at the gate.
 
 `password` is the only credential kind. A service holds
 no stored secret: it signs in by `client_credentials`
@@ -177,12 +176,61 @@ with `private_key_jwt`, verified against the `jwks` of
 its registration. A `client_secret` credential body is
 refused at the gate.
 
-## PII erasure is a tombstone
+## The fence
+
+Two roles read and write the table; ARCHITECTURE.md
+`## Ledger roles` says who holds them. `fa_owner` owns
+everything below and is exempt from the policies.
+Beside CONNECT on the database and USAGE on schema
+`public`, which seed grants it, and what PUBLIC keeps,
+`fa_api` holds on the ledger's objects only INSERT, and
+SELECT on twelve readable columns: `id`, `operation_id`, `path`, `name`,
+`supersedes`, `requester_identity_id`, `method`,
+`response_at`, `request_hash`, `response`,
+`response_salt`, and `response_hash`. The seven fenced
+columns — `request`, `request_salt`, `request_secrets`,
+`request_secrets_hash`, `response_secrets`,
+`response_secrets_hash`, and `pair_hash` — it never
+reads, so every read names its columns
+(`VISIBLE_PAIR_COLUMNS`, `api/db.ts`) and none uses
+`*`. The fence never alters a column or a row.
+
+The fence is fixed SQL beside the DDL
+(`POSTGRES_FENCE`, `api/schema-postgres.ts`), rebuilt
+whole by every seed:
+
+- Two policies on `fa_message_pairs`, both bound to
+  `fa_api`. `fa_api_select` hides every
+  `identities/:id/pii` pair that precedes a DELETE at
+  its document; the DELETE head stays visible.
+  `fa_api_insert` admits every insert.
+- The view `fa_pii_deletes` (`path`, `response_at` of
+  each PII DELETE). The select policy reads it, not its
+  own table, which Postgres refuses as recursion; the
+  view runs with its owner's rights.
+- Three `SECURITY DEFINER` functions the owner runs for
+  `fa_api`: `fa_organization_row_for_share` and
+  `fa_organization_row_for_update` take the
+  organization's genesis row lock, which needs UPDATE
+  `fa_api` does not hold; `fa_credential_secrets`
+  answers a live credential's response secrets, its
+  verifier line, for sign-in.
+- Every right on the table, the view, `schema_marker`,
+  and each `fa_` function revoked from PUBLIC, then
+  granted back to `fa_api` as above.
+
+The memory backend projects every read to the same
+twelve fields and hides the same PII pairs in
+TypeScript, so a fenced read fails in the memory suite
+before it reaches Postgres.
+
+## PII removal is a tombstone
 
 Document DELETE is a marked tombstone pair. No physical
-delete exists. Erasure of `identities/:id/pii` appends a
+delete exists. Removing `identities/:id/pii` appends a
 bodyless DELETE head; superseded PUT pairs remain in the
-ledger. Credentials and registration stay append-only /
+owner-only ledger, and the fence hides them from
+`fa_api`. Credentials and registration stay append-only /
 tombstone.
 
 ## State alphabets
@@ -192,13 +240,18 @@ tombstone.
 ## Operator tools
 
 `./bin/postgres-seed` (`--bootstrap`, `--mock-data`) runs
-in-process on a database with no `fa_message_pairs`. It
-rehearses the seed on scratch memory, then lands the DDL,
-the root, every pair, and `schema_marker` in one transaction,
-and a failed seed leaves no table. Seed refuses a database
-whose `fa_message_pairs` exists. `./bin/postgres-wipe` is
-the public-schema reset (`POSTGRES_DROP_SCHEMA`) and does not
-seed. The schema is `CREATE TABLE IF NOT EXISTS` and never
+in-process on a database with no `fa_message_pairs`, as a
+member of `fa_owner`. It rehearses the seed on scratch
+memory, then, in one owner transaction, creates the absent
+`fa_` roles, takes CONNECT, TEMPORARY, and the schema from
+PUBLIC (refusing if PUBLIC still holds one), and lands the
+DDL, the fence, the root, every pair, and `schema_marker`;
+a failed seed leaves no role, no revoke, and no table. Seed
+refuses a database whose `fa_message_pairs` exists.
+`./bin/postgres-wipe` is the public-schema reset
+(`POSTGRES_DROP_SCHEMA`), as `fa_owner`; the roles and the
+database revokes survive it, and it does not seed. The
+schema is `CREATE TABLE IF NOT EXISTS` and never
 alters a column, so the deploy that carries the one
 `timestamptz` stamp lands only on a database that was wiped
 (`./bin/postgres-wipe`) and reseeded after it; an unwiped

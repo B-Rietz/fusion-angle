@@ -11,8 +11,6 @@ import {
     servedResponse,
     type Reader,
 } from '../api/served-response.ts';
-import { CREDENTIAL_KEY_READ_ROLES } from
-    '../api/family-registry.ts';
 import {
     buildResponseModel,
     storedWire,
@@ -268,45 +266,6 @@ Deno.test('a read serves no credential line', async () => {
     );
 });
 
-Deno.test('a credential\'s secret reaches no reader,'
-    + ' admin included', () => {
-    const response = stored({
-        at: '2026-09-30T00:00:00.000000Z',
-        id: 'c', identity_id: 'i', kind: 'password',
-        secret: '$scrypt$ln=17,r=8,p=1$x$y',
-        status: 'active',
-    });
-    const served = servedResponse(
-        response, TRANSMISSION, ENVELOPE, {
-            sees: 'keys',
-            readRoles: CREDENTIAL_KEY_READ_ROLES,
-            roles: ['admin'],
-        },
-    );
-    const body = bodyOf(served);
-    assertStrictEquals(body.includes('secret'), false);
-    assertStrictEquals(
-        body,
-        '{"at":"2026-09-30T00:00:00.000000Z","id":"c",'
-            + '"identity_id":"i","kind":"password",'
-            + '"status":"active"}',
-    );
-    assertStrictEquals(
-        lines(served).get('content-length'),
-        String(body.length),
-    );
-});
-
-Deno.test('a key projection that drops nothing returns the'
-    + ' same octets', () => {
-    const body = bodyOf(stored({ id: 'c' }));
-    assertStrictEquals(projectedBody(body, {
-        sees: 'keys',
-        readRoles: CREDENTIAL_KEY_READ_ROLES,
-        roles: [],
-    }), body);
-});
-
 function attribute(
     id: string,
     readRoles: readonly string[],
@@ -366,27 +325,47 @@ Deno.test('an admin reads every attribute the schema holds',
     );
 });
 
-const KEYS: Reader = {
-    sees: 'keys',
-    readRoles: CREDENTIAL_KEY_READ_ROLES,
-    roles: [],
-};
+// A read the reader projects serves the content-length of
+// the body it serves, not the stored one.
+Deno.test('a projected read serves its own content-length',
+() => {
+    const served = servedResponse(
+        stored({
+            id: 'x',
+            values: [
+                { attribute_id: 'open', value: '1' },
+                { attribute_id: 'closed', value: '2' },
+            ],
+        }),
+        TRANSMISSION, ENVELOPE,
+        { sees: 'values', attributesById: ATTRIBUTES, roles: ['member'] },
+    );
+    const body = bodyOf(served);
+    assertStrictEquals(
+        body, '{"id":"x","values":[{"attribute_id":"open","value":"1"}]}',
+    );
+    assertStrictEquals(
+        lines(served).get('content-length'),
+        String(body.length),
+    );
+});
+
+Deno.test('a values projection that drops nothing returns the'
+    + ' same octets', () => {
+    const body = bodyOf(stored({
+        id: 'x', values: [{ attribute_id: 'open', value: '1' }],
+    }));
+    assertStrictEquals(projectedBody(body, {
+        sees: 'values', attributesById: ATTRIBUTES, roles: ['member'],
+    }), body);
+});
+
 const VALUES: Reader = {
     sees: 'values', attributesById: ATTRIBUTES, roles: ['admin'],
 };
 const NOT_AN_OBJECT: unknown[] = [
     null, 7, 'text', [{ secret: 's' }],
 ];
-
-Deno.test('a keys reader refuses a body that is not an object',
-() => {
-    for (const shape of NOT_AN_OBJECT) {
-        assertThrows(
-            () => projectedBody(bodyOf(stored(shape)), KEYS),
-            Error, 'not a JSON object', JSON.stringify(shape),
-        );
-    }
-});
 
 Deno.test('a values reader refuses a body that is not an'
     + ' object', () => {
@@ -418,21 +397,4 @@ async () => {
         '"HeadHeadHeadHeadHeadHQ"',
     );
     assertEquals(await response.json(), { name: 'Zoë' });
-});
-
-// A read role naming a prototype property hides nothing:
-// only an own key of the stored body is a credential line,
-// and a body with nothing hidden is served as its octets.
-Deno.test('a keys reader hides own keys only', () => {
-    const body = '{"b":1,"a":2}';
-    assertStrictEquals(
-        projectedBody(body, {
-            sees: 'keys',
-            readRoles: new Map<string, readonly string[]>([
-                ['constructor', []],
-            ]),
-            roles: [],
-        }),
-        body,
-    );
 });

@@ -32,10 +32,7 @@ import type {
     ApiDocSample,
     ApiDocTier,
 } from '../api-documentation/shapes.ts';
-import {
-    BODY_SECRET_FIELDS,
-    PLACEHOLDERS,
-} from './api-documentation-credentials.ts';
+import { PLACEHOLDERS } from './api-documentation-credentials.ts';
 import {
     AUTHORIZE_TARGET,
     CLIENT_CREDENTIALS,
@@ -148,10 +145,17 @@ const BASIC_PAIRS: ReadonlyMap<string, BasicPair> = new Map([
     }],
 ]);
 
-// The body fields whose value is replaced: the secrets,
-// and the sign-in's PKCE challenge (plan D10).
+// The body fields whose value is replaced: the sign-in's
+// PKCE challenge (plan D10). No body a credential, token,
+// registration, or authentication route accepts holds a
+// secret. A credential's state holds no verifier (spec
+// decision 6). Token documents carry jti and chain ids, a
+// registration the client's public JWKS, and a provider
+// link the provider's subject. The authentication routes
+// refuse every credential field in the body: each rides
+// the Authorization or Cookie line, which the credential
+// header names cover.
 const BODY_PLACEHOLDERS: ReadonlyMap<string, string> = new Map([
-    ...Object.entries(BODY_SECRET_FIELDS),
     ['code_challenge', placeholderOf('challenge')],
 ]);
 
@@ -186,10 +190,8 @@ const QUOTED_SINGLE_QUOTE = "'\\''";
 // A name is matched whole, so `$TOKEN` never matches the
 // start of a longer name.
 const BODY_PLACEHOLDER = new RegExp(
-    '\\$(?:' + [
-        ...Object.values(PLACEHOLDERS),
-        ...Object.values(BODY_SECRET_FIELDS),
-    ].map((placeholder) => placeholder.slice(1)).join('|')
+    '\\$(?:' + Object.values(PLACEHOLDERS)
+        .map((placeholder) => placeholder.slice(1)).join('|')
         + ')(?![A-Za-z0-9_])',
     'gu',
 );

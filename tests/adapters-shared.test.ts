@@ -25,6 +25,7 @@ import {
 import {
     seedAdminSchema,
 } from './test-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import {
     generateIdentifier,
     isIdentifier,
@@ -155,7 +156,7 @@ Deno.test(
         await ctx.DELETE(pii);
         const line = '\noperation-id: '
             + ctx.operationId;
-        const rows = (await db.messagePairs.getAll())
+        const rows = (await ownerPairsOf(db))
             .filter((row) => row.request.includes(pii));
         assertStrictEquals(rows.length, 2);
         for (const row of rows) {

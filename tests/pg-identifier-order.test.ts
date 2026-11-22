@@ -17,12 +17,16 @@ import {
     encodeIdentifier,
 } from '../shared/identifier.ts';
 import { ledgerFields } from './ledger-row.ts';
+import {
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live pin: uuid ORDER BY matches compareIdentifiers,
-// not ASCII. Skip when FA_POSTGRES_URL is unset so
+// not ASCII. Skip when FA_POSTGRES_OWNER_URL is unset so
 // ./validate stays Postgres-free.
 
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
@@ -38,10 +42,6 @@ function schemaName(): string {
         throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -99,34 +99,28 @@ async function idsAtDocument(
     return rows.map((row) => row.id);
 }
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
         'postgres identifier order skipped without'
-        + ' FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        + ' FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(FA_POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
     );
     const backend = new PostgresBackend(sql);
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createFencedSchema(sql, schema);
         await backend.ensureTable();
     });
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }

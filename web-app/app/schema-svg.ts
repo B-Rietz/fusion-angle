@@ -138,6 +138,18 @@ function parseTableNames(src: string): string[] {
     return names;
 }
 
+// A store with no type argument draws the row its append
+// writes: the `Omit<Row, 'id'>` its interface names.
+function writtenRowOf(src: string, store: string): string {
+    const written = sliceBlock(
+        src, 'export interface ' + store + ' {',
+    ).match(/Omit<\s*(\w+)\s*,\s*'id'\s*>/);
+    if (written === null) {
+        throw new Error('no written row in ' + store);
+    }
+    return written[1]!;
+}
+
 function parseStores(
     src: string,
 ): { table: string; entity: string }[] {
@@ -146,8 +158,8 @@ function parseStores(
     ).replace(/\s+/g, ' ');
     const out: { table: string; entity: string }[] = [];
     const reStore = new RegExp(
-        '(\\w+)\\s*:\\s*'
-        + '(?:EntityStore|SingletonStore)\\s*<\\s*(\\w+)\\s*>',
+        '(\\w+)\\s*:\\s*(EntityStore|SingletonStore)\\b'
+        + '(?:\\s*<\\s*(\\w+)\\s*>)?',
         'g',
     );
     let m: RegExpExecArray | null;
@@ -157,7 +169,7 @@ function parseStores(
             table: property === 'messagePairs'
                 ? 'fa_message_pairs'
                 : camelToSnake(property),
-            entity: m[2]!,
+            entity: m[3] ?? writtenRowOf(src, m[2]!),
         });
     }
     const reState = /(\w+)\s*:\s*StateStore\b/g;

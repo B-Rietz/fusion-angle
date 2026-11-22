@@ -1,4 +1,5 @@
 import { sortFields } from './canonical.ts';
+import { TCHAR } from './grammar.ts';
 
 // Six names, and no name on both sides (RFC 9110 §11,
 // RFC 6265). The list does not grow with routes. The
@@ -134,4 +135,108 @@ export function mergeSecret(
     return message.slice(0, at)
         + latin1Text(secrets)
         + message.slice(at);
+}
+
+// One auth-param as `name="value"` (RFC 9110 §11.2), the
+// form of every authentication-info line the server mints.
+// A value holding a quote or backslash is refused, never
+// escaped.
+export function quotedAuthParam(
+    name: string,
+    value: string,
+): string {
+    if (value.includes('"') || value.includes('\\')) {
+        throw new Error(
+            name + ' contains a quote or backslash',
+        );
+    }
+    return name + '="' + value + '"';
+}
+
+// A password verifier rides a credential's response secrets
+// as `authentication-info: secret="<PHC>"` (spec decision 6),
+// beside the code and access-token lines minted the same way.
+const VERIFIER_FIELD = 'authentication-info';
+const VERIFIER_PARAM = 'secret';
+
+export function verifierLine(phc: string): {
+    name: 'authentication-info';
+    value: string;
+} {
+    if (phc === '') throw new Error('verifier is empty');
+    return {
+        name: VERIFIER_FIELD,
+        value: quotedAuthParam(VERIFIER_PARAM, phc),
+    };
+}
+
+// One `name=value` of an auth-param list (RFC 9110 §11.2),
+// the value a token or a quoted-string, then its comma.
+const TCHARS = TCHAR + '+';
+const AUTH_PARAM = new RegExp(
+    '^(' + TCHARS + ')[ \\t]*=[ \\t]*'
+        + '(?:"((?:[^"\\\\]|\\\\.)*)"|(' + TCHARS + '))'
+        + '[ \\t]*(?:,[ \\t]*|$)',
+);
+
+// The named auth-param's value, unquoted; null when the
+// list lacks it. A PHC holds commas, so the list is read
+// param by param, never split.
+function authParamOf(list: string, wanted: string): string | null {
+    let rest = list;
+    while (rest !== '') {
+        const match = AUTH_PARAM.exec(rest);
+        if (match === null) {
+            throw new Error(
+                VERIFIER_FIELD + ' is not an auth-param list',
+            );
+        }
+        if (match[1]!.toLowerCase() === wanted) {
+            return match[2] === undefined
+                ? match[3]!
+                : match[2].replace(/\\(.)/g, '$1');
+        }
+        rest = rest.slice(match[0].length);
+    }
+    return null;
+}
+
+// The stored secrets as lines, each without its CRLF.
+function secretsLines(secrets: Uint8Array): string[] {
+    const text = latin1Text(secrets);
+    if (!isSecretsText(text)) {
+        throw new Error('secrets are not credential lines');
+    }
+    if (text === '') return [];
+    return text.slice(0, -CRLF.length).split(CRLF);
+}
+
+// The line's `secret`, when it is an authentication-info
+// line that carries one; null otherwise.
+function lineVerifier(line: string): string | null {
+    const colon = line.indexOf(': ');
+    if (line.slice(0, colon) !== VERIFIER_FIELD) return null;
+    return authParamOf(line.slice(colon + 2), VERIFIER_PARAM);
+}
+
+// The secrets without any verifier line: what an answer may
+// carry back to the wire (spec decision 6).
+export function withoutVerifier(secrets: Uint8Array): Uint8Array {
+    let kept = '';
+    for (const line of secretsLines(secrets)) {
+        if (lineVerifier(line) === null) kept += line + CRLF;
+    }
+    return latin1Bytes(kept);
+}
+
+// The `secret` of the first authentication-info line; null
+// when there is no such line or it holds no secret.
+export function verifierOf(secrets: Uint8Array): string | null {
+    for (const line of secretsLines(secrets)) {
+        const colon = line.indexOf(': ');
+        if (line.slice(0, colon) === VERIFIER_FIELD) {
+            return authParamOf(line.slice(colon + 2), VERIFIER_PARAM);
+        }
+    }
+    return null;
 }

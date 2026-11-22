@@ -1,6 +1,8 @@
 import {
+    assert,
     assertEquals,
     assertMatch,
+    assertNotMatch,
     assertStrictEquals,
 } from '@std/assert';
 import { join } from '@std/path';
@@ -33,12 +35,17 @@ async function runMeasureWrapper(
         Deno.writeTextFileSync(
             join(dir, 'deno'),
             '#!/bin/bash\n'
-            + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
-            + '    "${FA_POSTGRES_URL-}" "${FA_POSTGRES_PASSWORD-}" \\\n'
+            + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\'\\\n'
+            + '    "${FA_POSTGRES_URL-}" \\\n'
+            + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
             + '    "${FA_JWT_HMAC_SIGNING_KEY-}" "${FA_PORT-}" \\\n'
             + '    "${COMPOSE_PROJECT_NAME-}" \\\n'
+            + '    "${FA_POSTGRES_API_URL-}" "$*" \\\n'
             + `    >> "${log}"\n`
-            + `exit ${denoExit}\n`,
+            + 'case "$*" in\n'
+            + `    *measure.ts*) exit ${denoExit} ;;\n`
+            + 'esac\n'
+            + 'exit 0\n',
             { mode: 0o755 },
         );
         Deno.writeTextFileSync(
@@ -55,7 +62,8 @@ async function runMeasureWrapper(
             env: {
                 PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
                 FA_POSTGRES_URL: AMBIENT,
-                FA_POSTGRES_PASSWORD: AMBIENT,
+                FA_POSTGRES_API_URL: AMBIENT,
+                FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
                 FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
                 FA_PORT: AMBIENT,
                 COMPOSE_PROJECT_NAME: AMBIENT,
@@ -80,19 +88,26 @@ Deno.test('a local sweep mints its own compose stack',
 async () => {
     const run = await runMeasureWrapper(['--runs', '1'], 0);
     assertStrictEquals(run.code, 0);
-    assertStrictEquals(run.calls.length, 2);
-    const [deno, docker] = run.calls;
-    const [, url, password, key, port, project] = deno!;
-    assertMatch(password!, /^[0-9a-f]{32}$/);
-    assertStrictEquals(
-        url,
-        `postgres://fa_root:${password}@127.0.0.1:5432/fa_ledger`,
+    assertStrictEquals(run.calls.length, 3);
+    const [up, sweep, down] = run.calls;
+    const [, project, upArgs] = up!;
+    assertMatch(project!, /^fa-measure-[0-9]+$/);
+    assertStrictEquals(upArgs, 'compose up -d --wait postgres');
+    const [, url, , key, port, , apiUrl, sweepArgs] = sweep!;
+    assertMatch(sweepArgs!, /measure\.ts --runs 1$/);
+    assertMatch(
+        sweepArgs!,
+        /--allow-env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_API_URL/,
+    );
+    assertStrictEquals(url, AMBIENT);
+    assertMatch(
+        apiUrl!,
+        /^postgres:\/\/fa_api_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,
     );
     assertMatch(key!, /^[0-9a-f]{64}$/);
     assertStrictEquals(port, '8080');
-    assertMatch(project!, /^fa-measure-[0-9]+$/);
     assertEquals(
-        docker,
+        down,
         ['docker', project!, 'compose down --remove-orphans'],
     );
 });
@@ -101,10 +116,10 @@ Deno.test('a failed sweep still takes its stack down',
 async () => {
     const run = await runMeasureWrapper(['--runs', '1'], 3);
     assertStrictEquals(run.code, 3);
-    assertStrictEquals(run.calls.length, 2);
-    assertStrictEquals(run.calls[1]![0], 'docker');
+    assertStrictEquals(run.calls.length, 3);
+    assertStrictEquals(run.calls[2]![0], 'docker');
     assertStrictEquals(
-        run.calls[1]![2],
+        run.calls[2]![2],
         'compose down --remove-orphans',
     );
 });
@@ -118,11 +133,25 @@ async () => {
     ]) {
         const run = await runMeasureWrapper(args, 0);
         assertStrictEquals(run.code, 0);
+        assertStrictEquals(run.calls.length, 1, args.join(' '));
         assertEquals(
-            run.calls,
-            [['deno', AMBIENT, AMBIENT, AMBIENT, AMBIENT,
-                AMBIENT]],
+            run.calls[0]!.slice(0, 7),
+            ['deno', AMBIENT, AMBIENT, AMBIENT, AMBIENT,
+                AMBIENT, AMBIENT],
             args.join(' '),
         );
     }
+});
+
+// measure.ts seeds, then logs the api in, itself; the
+// wrapper only brings the database up.
+Deno.test('the wrapper leaves seed and api login to measure.ts',
+() => {
+    const src = Deno.readTextFileSync('bin/measure');
+    assert(
+        src.indexOf('up -d --wait postgres')
+            < src.indexOf('web-app/app/measure.ts'),
+    );
+    assertNotMatch(src, /postgres-migrate\.ts/);
+    assertNotMatch(src, /compose_api_login/);
 });

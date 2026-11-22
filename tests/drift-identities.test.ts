@@ -137,10 +137,9 @@ async function seededDb(): Promise<MemoryDbAdapter> {
     return seededMockDb();
 }
 
-// A served credential is its stored body less its secret
-// (credentialReader): every other stored key, by value. The
-// stored body holds a secret, so the projection is not vacuous.
-async function assertServedWithoutSecret(
+// A served credential is its stored body whole: the state
+// holds no secret to withhold (spec decision 6).
+async function assertServedWhole(
     db: DbAdapter,
     message: HttpMessage,
 ): Promise<void> {
@@ -148,12 +147,8 @@ async function assertServedWithoutSecret(
         message.query('header.etag').toText().slice(1, -1),
     );
     const stored = bodyOf(head.response);
-    assert('secret' in stored, 'the stored body holds a secret');
-    assertEquals(
-        message.body().toValue(),
-        Object.fromEntries(Object.entries(stored)
-            .filter(([key]) => key !== 'secret')),
-    );
+    assert(!('secret' in stored), 'the stored body holds a secret');
+    assertEquals(message.body().toValue(), stored);
 }
 
 // -- test-side wiring mirrors (routes.ts's private rows, by ----
@@ -514,10 +509,10 @@ async () => {
 });
 
 // -- 3. credentials parity per identity + per cid + the ---------
-// -- served collection lacks only the secret + 404 bytes ---------
+// -- served collection is the stored state + 404 bytes -----------
 
 Deno.test('credentials per identity + per cid (12 seeded) + the'
-+ ' served collection lacks only the secret + 404 bytes',
++ ' served collection is the stored state + 404 bytes',
 async () => {
     const db = await seededDb();
     // Phase Final Stage B: identity spine tables retired.
@@ -576,7 +571,7 @@ async () => {
             derived.map((row) => row.id).sort(),
         );
         for (const part of parts) {
-            await assertServedWithoutSecret(db, part);
+            await assertServedWhole(db, part);
         }
     }
     assertStrictEquals(allDerived.length, 12);
@@ -631,7 +626,7 @@ async () => {
     const cid = generateIdentifier();
     await seedIdentityCredential(db, identityA, cid, {
         identity_id: identityB, kind: 'password',
-        status: 'set', secret: 'mismatch-secret', at: nowUtc(),
+        status: 'set', at: nowUtc(),
     });
 
     const leafPath = '/identities/' + identityA
@@ -654,7 +649,7 @@ async () => {
         if (organization === STARK_ORGANIZATION) {
             assertStrictEquals(leaf.status, 200);
             const served = await messageOfResponse(leaf);
-            await assertServedWithoutSecret(db, served);
+            await assertServedWhole(db, served);
             const value = served.body().toValue() as {
                 identity_id: string;
             };

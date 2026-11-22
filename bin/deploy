@@ -179,6 +179,7 @@ if [ -n "$LOCAL_PORT" ]; then
     docker compose build
     ./bin/postgres-wipe --postgres local
     ./bin/postgres-seed --postgres local "$MODE"
+    compose_api_login
     docker compose up -d --wait server
 
     # Park until interrupt; the trap downs compose.

@@ -1,8 +1,10 @@
 // Operator wipe verb. A drop that does not seed,
 // so genesis cannot ride the plane's removal.
 
-import { POSTGRES_DROP_SCHEMA } from
-    '../api/backend-postgres.ts';
+import {
+    ownerTransaction,
+    POSTGRES_DROP_SCHEMA,
+} from '../api/backend-postgres.ts';
 import {
     connectPostgres,
     type SqlClient,
@@ -22,10 +24,14 @@ const USAGE =
 const PRINT_START = '--print-start-command';
 const WIPE_FAILED = 'wipe failed';
 
+// As fa_owner, so fa_owner owns the schema made anew and
+// the next seed can take back what PUBLIC holds on it.
 export async function wipePostgres(
     sql: SqlClient,
 ): Promise<void> {
-    await sql.unsafe(POSTGRES_DROP_SCHEMA);
+    await ownerTransaction(
+        sql, (tx) => tx.unsafe(POSTGRES_DROP_SCHEMA),
+    );
 }
 
 export function renderWipeStartCommand(): string {

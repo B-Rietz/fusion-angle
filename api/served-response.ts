@@ -1,3 +1,4 @@
+import type { VisiblePair } from './db.ts';
 import type { AttributeSchemaRow } from
     '../shared/record-constraints.ts';
 import type { FieldLine } from
@@ -17,7 +18,6 @@ import { compareAscii, sortJsonKeys } from
     '../shared/http-message/canonical.ts';
 import { imfFixdate } from '../shared/pair-root.ts';
 import { HTTP_OK } from '../shared/http-errors.ts';
-import type { MessagePairEntity } from '../shared/types.ts';
 import { rolesCanRead } from './attribute-acl.ts';
 import { RESPONSE_HEADERS } from './response-header-names.ts';
 
@@ -41,7 +41,7 @@ export type Envelope = {
 };
 
 export function envelopeOf(
-    pair: MessagePairEntity,
+    pair: VisiblePair,
 ): Envelope {
     return {
         responseAt: pair.response_at,
@@ -49,17 +49,11 @@ export function envelopeOf(
     };
 }
 
-// A top-level key a reader sees only while holding one of
-// its roles. Empty roles admit no reader; no bypass.
-export type KeyReadRoles = ReadonlyMap<
-    string, readonly string[]
->;
-
-// What a reader sees of a body: all of it, the keys its
-// roles admit, an instance's values its roles may read
-// by attribute (admin bypass included, as rolesCanRead),
-// a work order's event values under that same rule, or
-// all of it joined with keys the selector derived.
+// What a reader sees of a body: all of it, an instance's
+// values its roles may read by attribute (admin bypass
+// included, as rolesCanRead), a work order's event values
+// under that same rule, or all of it joined with keys the
+// selector derived.
 export type Reader =
     | { readonly sees: 'whole' }
     | {
@@ -69,11 +63,6 @@ export type Reader =
         readonly joined: ReadonlyMap<
             string, Readonly<Record<string, unknown>>
         >,
-    }
-    | {
-        readonly sees: 'keys',
-        readonly readRoles: KeyReadRoles,
-        readonly roles: readonly string[],
     }
     | {
         readonly sees: 'values',
@@ -203,7 +192,7 @@ export function placedLines(
 // derived, and nothing else; when it changes nothing it
 // returns the octets it was given. A body whose shape the
 // projection does not declare is refused, never served
-// whole: the guard on `secret` must not fail open.
+// whole: a guard on hidden values must not fail open.
 export function projectedBody(
     body: string,
     reader: Reader,
@@ -224,15 +213,11 @@ export function projectedBody(
         throw new Error('projected body is not a JSON object');
     }
     const record = value as Record<string, unknown>;
-    const kept = reader.sees === 'keys'
-        ? keptKeys(record, reader.readRoles, reader.roles)
-        : reader.sees === 'values'
-            ? keptValues(
-                record, reader.attributesById, reader.roles,
-            )
-            : reader.sees === 'event-values'
-                ? keptEventValues(record, reader)
-                : joinedKeys(record, reader.joined);
+    const kept = reader.sees === 'values'
+        ? keptValues(record, reader.attributesById, reader.roles)
+        : reader.sees === 'event-values'
+            ? keptEventValues(record, reader)
+            : joinedKeys(record, reader.joined);
     if (kept === undefined) return body;
     return Octets.fromBytes(new TextEncoder().encode(
         JSON.stringify(sortJsonKeys(kept)),
@@ -244,7 +229,7 @@ export function projectedBody(
 // hides. A served head is a stored JSON object; one that
 // is not is the store's bug, never matched bare.
 export function servedBodyOf(
-    head: MessagePairEntity,
+    head: VisiblePair,
     reader: Reader,
 ): Record<string, unknown> {
     const stored = parseWire(head.response).body;
@@ -270,21 +255,6 @@ export function servedBodyOf(
         );
     }
     return value as Record<string, unknown>;
-}
-
-// undefined: nothing was dropped.
-function keptKeys(
-    record: Record<string, unknown>,
-    readRoles: KeyReadRoles,
-    roles: readonly string[],
-): Record<string, unknown> | undefined {
-    const hidden = [...readRoles].filter(
-        ([key, admitted]) => Object.hasOwn(record, key)
-            && !admitted.some((role) => roles.includes(role)),
-    ).map(([key]) => key);
-    if (hidden.length === 0) return undefined;
-    return Object.fromEntries(Object.entries(record)
-        .filter(([key]) => !hidden.includes(key)));
 }
 
 // An instance keeps the values its reader may read.

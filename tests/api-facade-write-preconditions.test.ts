@@ -14,6 +14,7 @@ import { jitteredBackoff } from
     '../client/request-context.ts';
 import { organizationToken } from './token-fixtures.ts';
 import { seedAdminSchema } from './test-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import {
     generateIdentifier,
     isIdentifier,
@@ -65,7 +66,7 @@ async () => {
         ideaPutBody(ideaId, 'Headers'), token,
         operationIdHeader([['x-probe', 'probe-value-123']]),
     );
-    const stored = (await db.messagePairs.getAll())
+    const stored = (await ownerPairsOf(db))
         .find(r => r.name === ideaId);
     assert(stored, 'a request row was stored');
     assert(

@@ -2,26 +2,28 @@ import { assert, assertEquals } from '@std/assert';
 import { connectPostgres } from
     '../api/postgres-client.ts';
 import { probePostgres } from '../api/postgres-probe.ts';
+import { OWNER_URL } from './fixtures/postgres-logins.ts';
 
-// Live probes run only when FA_POSTGRES_URL is set
+// Live probes run only when FA_POSTGRES_OWNER_URL is set
 // (./bin/test postgres).
-
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 
 // The wait /status gives the API: a cold probe opens its
 // connection inside it.
 const COLD_PROBE_BUDGET_MS = 500;
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'live probe skipped without FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        'live probe skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
+    // A local const keeps its narrowing inside closures;
+    // an import does not.
+    const ownerUrl = OWNER_URL;
     Deno.test('a live probe is up, cold and warm',
     async () => {
-        const sql = connectPostgres(FA_POSTGRES_URL);
+        const sql = connectPostgres(ownerUrl);
         try {
             const coldAt = performance.now();
             assertEquals(await probePostgres(sql), 'up');

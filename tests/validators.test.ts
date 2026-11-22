@@ -15,6 +15,7 @@ import {
     validateFlowDocumentBody,
     validateMessagePairEntity,
     validateObjectiveCreateBody,
+    validateIdentityCredentialEntity,
     asConstraint,
     assertFlowGraphWriteLaw,
 } from '../api/validators.ts';
@@ -294,6 +295,36 @@ Deno.test(
         );
     },
 );
+
+// --- IdentityCredentialEntity ---
+
+// A credential's state holds no secret (spec decision 6):
+// the server mints every verifier, so the gate refuses one.
+const validCredential = {
+    identity_id: 'XXZruirZyAOoRpNxaDnpSA',
+    kind: 'password',
+    status: 'revoked',
+    at: '2026-09-30T00:00:00.000000Z',
+};
+
+Deno.test('validateIdentityCredentialEntity keeps the state',
+() => {
+    assertEquals(
+        validateIdentityCredentialEntity(validCredential),
+        validCredential,
+    );
+});
+
+Deno.test('validateIdentityCredentialEntity refuses a secret',
+() => {
+    assertThrows(
+        () => validateIdentityCredentialEntity({
+            ...validCredential,
+            secret: 'x',
+        }),
+        Error, 'unexpected key "secret"',
+    );
+});
 
 // --- IdeaEntity ---
 

@@ -24,7 +24,6 @@ import {
     partsOf,
 } from './http-fixtures.ts';
 import {
-    credentialReader,
     instanceReader,
     loadAttributeSchemaById,
 } from '../api/routes.ts';
@@ -146,7 +145,7 @@ async function identityCollectionsDb(token: string) {
 }
 
 const IDENTITY_COLLECTIONS: readonly [string, Reader][] = [
-    ['credentials', credentialReader(['admin'])],
+    ['credentials', { sees: 'whole' }],
     ['tokens', { sees: 'whole' }],
     ['providers', { sees: 'whole' }],
 ];
@@ -177,7 +176,8 @@ for (const [family, reader] of IDENTITY_COLLECTIONS) {
     });
 }
 
-// A credential's secret reaches no reader, admins included.
+// A credential's state holds no secret (spec decision 6), so
+// no part serves one, to admins included.
 Deno.test('no credential part holds its secret', async () => {
     const db = await seededMockDb();
     const got = await handleRequest(db, apiRequest({
@@ -922,7 +922,7 @@ async () => {
     await runWrite(db, attemptFor([messagePair]), [messagePair]);
     const cid = generateIdentifier();
     const orphan = {
-        kind: 'password', status: 'set', secret: 'x', at: nowUtc(),
+        kind: 'password', status: 'set', at: nowUtc(),
     };
     const credentialPair = await formWriteMessagePair({
         method: 'PUT',
@@ -1081,28 +1081,26 @@ async () => {
 Deno.test('a matching collection matches what its reader serves',
 async () => {
     const heads = await searchHeads();
+    const [near, , exact] = heads;
+    // The reader serves each title as 'zebra', which no stored
+    // title holds.
     const reader: Reader = {
-        sees: 'keys',
-        readRoles: new Map([['title', ['admin']]]),
-        roles: ['member'],
+        sees: 'joined',
+        joined: new Map(heads.map((head) =>
+            [head.id, { title: 'zebra' }])),
     };
     const matched = matchingCollection(
         { kind: 'collection', heads, lifecycle: 'state', reader },
-        'approval',
-        // The reader hides title, so nothing is left to match.
-        titleOrNothingOf,
+        'zebra',
+        titleOf,
     );
     assert(matched.kind === 'collection');
     assertStrictEquals(matched.reader, reader);
-    assertEquals(matched.heads, []);
+    assertEquals(
+        matched.heads.map((head) => head.id).sort(),
+        [exact!.id, near!.id].sort(),
+    );
 });
-
-function titleOrNothingOf(
-    body: Record<string, unknown>,
-): string[] {
-    const title = body['title'];
-    return typeof title === 'string' ? [title] : [];
-}
 
 Deno.test('a matching collection refuses a document', async () => {
     const [head] = await searchHeads();
@@ -1117,15 +1115,17 @@ Deno.test('a matching collection refuses a document', async () => {
     );
 });
 
-Deno.test('servedBodyOf drops a key the reader hides',
+Deno.test('servedBodyOf serves the body its reader serves',
 async () => {
     const [head] = await searchHeads();
     const body = servedBodyOf(head!, {
-        sees: 'keys',
-        readRoles: new Map([['title', ['admin']]]),
-        roles: ['member'],
+        sees: 'joined',
+        joined: new Map([[head!.id, { joined_key: 'joined' }]]),
     });
-    assertEquals(body, { id: head!.id, state: 'active' });
+    assertEquals(body, {
+        id: head!.id, title: 'Approvel queue', state: 'active',
+        joined_key: 'joined',
+    });
 });
 
 // Each part of a mixed selection carries its own reader

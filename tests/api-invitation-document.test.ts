@@ -12,6 +12,7 @@ import { organizationToken } from './token-fixtures.ts';
 import { documentMessagePairsAt } from '../api/derive-documents.ts';
 import { withoutId } from '../api/document-family.ts';
 import { requestHashOfStored } from './ledger-row.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { deriveInvitations } from '../api/derive-invitations.ts';
 import { seedPersonIdentity } from './identity-fixtures.ts';
 import {
@@ -511,7 +512,7 @@ Deno.test('every stored invitation-family message verifies against'
     // document and its pii document each), and the
     // organizations/:id document = 21.
     assertStrictEquals(messagePairs.length, 21);
-    for (const row of messagePairs) {
+    for (const row of await ownerPairsOf(db)) {
         assertStrictEquals(
             await requestHashOfStored(row),
             row.request_hash,

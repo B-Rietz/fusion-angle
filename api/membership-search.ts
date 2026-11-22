@@ -1,9 +1,8 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import type {
     AIAgentEntity,
     Id,
     IdentityProfileFields,
-    MessagePairEntity,
     ServiceEntity,
 } from '../shared/types.ts';
 import type { Route } from './routes.ts';
@@ -171,7 +170,7 @@ async function seatedProfilesOf(
         const seats = await organizationMembershipHeads(
             view, organization, { kind: 'state', state: 'accepted' },
         );
-        const read: [Id, MessagePairEntity | null][] = [];
+        const read: [Id, VisiblePair | null][] = [];
         for (const seat of seats) {
             const identityId = membershipOfHead(seat).identity_id;
             read.push([

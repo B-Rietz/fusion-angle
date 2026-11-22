@@ -134,7 +134,9 @@ throttled and reads no proxy line.
 A landed answer restores the hoisted credential lines
 onto the stored response (`mergeSecret`, in
 `shared/http-message/credentials.ts`, then
-`responseFromLatin1`, in `api/message-pair.ts`).
+`responseFromLatin1`, in `api/message-pair.ts`), except
+a verifier line — an `authentication-info` line
+carrying `secret` — which no answer carries.
 The statement splices the date into a landed row, and
 the status line in those bytes is the status on the
 wire. A landed PUT stores 201 when no live PUT head
@@ -186,10 +188,15 @@ zulu with six fraction digits), and
 stored, and `content-length` counts the body served.
 A hoisted credential line is never spliced back. The
 body is the stored octets but for one projection, the
-only body change (`projectedBody`): a credential's
-`secret` reaches no reader, admins included, and an
-instance keeps the values whose attributes the reader
-may read. A collection GET is `multipart/mixed` of
+only body change (`projectedBody`): an instance keeps
+the values whose attributes the reader may read. A
+credential's body is `{identity_id, kind, status, at}`
+and serves whole: the wire PUT refuses a `secret` key
+at the gate, and the server mints every verifier into
+the pair's response secrets as an
+`authentication-info: secret="<PHC>"` line, which only
+`fa_credential_secrets` reads, for sign-in. A
+collection GET is `multipart/mixed` of
 `application/http; msgtype=response` parts, ordered
 `response_at, id`, each the response a document GET of
 that head serves, three lines included. The envelope

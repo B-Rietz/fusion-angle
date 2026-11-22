@@ -61,6 +61,7 @@ import { organizationToken } from './token-fixtures.ts';
 import { parseWire } from '../shared/http-message/wire-codec.ts';
 import { HttpMessage } from '../shared/http-message/http-message.ts';
 import { seededMockDb } from './mock-seed.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import {
     apiRequest,
     assertPartsAreHeads,
@@ -1069,7 +1070,10 @@ async () => {
     // The received create keeps its request; the document's
     // state rides its response and leads with the id, the
     // routing key both bodies name.
-    const postRow = atRecord.find((r) => r.method === 'POST')!;
+    const postId = atRecord.find((r) => r.method === 'POST')!.id;
+    const postRow = (await ownerPairsOf(db)).find(
+        (r) => r.id === postId,
+    )!;
     const createBodyKeys = new Set(
         Object.keys(decodeRequestMessage(postRow.request).body),
     );

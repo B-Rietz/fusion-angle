@@ -268,8 +268,7 @@ async () => {
 });
 
 // The path identity is the caller. The selector returns the
-// stored document and strips the secret. It does not walk
-// the body's identity_id.
+// stored document. It does not walk the body's identity_id.
 Deno.test('a credential naming an identity seated elsewhere'
     + ' reads as the stored document', async () => {
     const db = await seededMockDb();
@@ -280,7 +279,7 @@ Deno.test('a credential naming an identity seated elsewhere'
         method: 'PUT', path, token: DEV_TOKEN,
         body: {
             identity_id: elsewhere, kind: 'password', status: 'set',
-            secret: '$scrypt$ln=17,r=8,p=1$c2FsdA$aGFzaA', at: AT,
+            at: AT,
         },
     }));
     assertStrictEquals(put.status, 201);

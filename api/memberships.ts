@@ -1,5 +1,9 @@
 import { bodyOf } from './derive-documents.ts';
-import type { CollectionHeadRead, DbAdapter } from './db.ts';
+import type {
+    CollectionHeadRead,
+    DbAdapter,
+    VisiblePair,
+} from './db.ts';
 import type { ViewQuery } from './membership-gate.ts';
 import { BODY_INDEXED_PATH } from './schema-postgres.ts';
 import {
@@ -12,7 +16,6 @@ import {
     type InvitationState,
     type MembershipEntity,
     type MembershipType,
-    type MessagePairEntity,
     ValidationError,
 } from '../shared/types.ts';
 import {
@@ -92,7 +95,7 @@ export function validateMembershipBody(
 }
 
 export function membershipOfHead(
-    head: MessagePairEntity,
+    head: VisiblePair,
 ): MembershipEntity {
     return validateMembershipBody(bodyOf(head.response));
 }
@@ -305,10 +308,10 @@ export async function membershipsOfIdentity(
 }
 
 export function headsAdmitting(
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
     query: ViewQuery,
-): MessagePairEntity[] {
-    const admitted: MessagePairEntity[] = [];
+): VisiblePair[] {
+    const admitted: VisiblePair[] = [];
     for (const head of heads) {
         const state = membershipOfHead(head).state;
         if (query.kind === 'every' || query.state === state) {
@@ -331,7 +334,7 @@ export async function organizationMembershipHeads(
     db: DbAdapter,
     organizationId: Id,
     query: ViewQuery,
-): Promise<MessagePairEntity[]> {
+): Promise<VisiblePair[]> {
     const { path, contains } = organizationMembershipsRead(
         organizationId,
     );
@@ -344,7 +347,7 @@ export async function identityMembershipHeads(
     db: DbAdapter,
     identityId: Id,
     query: ViewQuery,
-): Promise<MessagePairEntity[]> {
+): Promise<VisiblePair[]> {
     const heads = await db.messagePairs
         .getCollectionHeadPairsContaining(
             MEMBERSHIPS_PATH,

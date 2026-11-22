@@ -12,6 +12,8 @@ import {
 } from '../api/mock-data.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
+import { PublicStillHoldsError } from
+    '../api/backend-postgres.ts';
 import { hashPassword } from
     '../shared/password-hash.ts';
 import {
@@ -38,6 +40,9 @@ const SAFE_SEED_MESSAGES: ReadonlySet<string> = new Set([
 export function seedErrorMessage(
     error: unknown,
 ): string {
+    if (error instanceof PublicStillHoldsError) {
+        return error.message;
+    }
     return safeErrorMessage(
         error,
         SAFE_SEED_MESSAGES,

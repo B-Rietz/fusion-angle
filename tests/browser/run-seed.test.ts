@@ -1,5 +1,9 @@
 import { assertEquals } from '@std/assert';
-import { RUN_SEED_ENV, startOrigin } from './fixtures.ts';
+import {
+    RUN_SEED_ENV,
+    startOrigin,
+    storedRowsOf,
+} from './fixtures.ts';
 
 // ./test-browser names the run's one seed; a file run
 // alone with deno test has none and seeds its own.
@@ -21,7 +25,7 @@ Deno.test({
         const origin = await startOrigin();
         try {
             assertEquals(
-                await origin.db.messagePairs.getAll(),
+                await storedRowsOf(origin.db.backend),
                 landed.rows,
             );
             assertEquals(origin.credentials, landed.credentials);

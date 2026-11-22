@@ -548,3 +548,79 @@ Deno.test('build replays only its ZIP', () => {
         + " -- timed './bin/build' build\n",
     );
 });
+
+Deno.test('test-postgres alone hands tests the root URL',
+() => {
+    const src = Deno.readTextFileSync('bin/test-postgres');
+    assertMatch(
+        src,
+        /\n    FA_POSTGRES_ROOT_URL="\$\(compose_postgres_url/,
+    );
+    assertMatch(src, /\n    export FA_POSTGRES_ROOT_URL\n/);
+    assertMatch(src, /fa_root "\$FA_POSTGRES_ROOT_PASSWORD"/);
+});
+
+Deno.test('test-postgres seeds and logs the api in first',
+() => {
+    const src = Deno.readTextFileSync('bin/test-postgres');
+    let at = 0;
+    for (
+        const step of [
+            'docker compose up -d --wait postgres',
+            'server/postgres-seed.ts --bootstrap',
+            'compose_api_login',
+            'tests/pg-fence.test.ts',
+        ]
+    ) {
+        const found = src.indexOf(step, at);
+        assert(found >= at, `${step} missing or out of order`);
+        at = found + step.length;
+    }
+    assertNotMatch(
+        src,
+        /FA_POSTGRES_API_PASSWORD=|echo .*PASSWORD/,
+    );
+});
+
+// An operator's shell may export a login URL; the memory
+// run hands its suite none, so no pg file turns itself on
+// there. A deno first on PATH records the login URL names
+// each pass hands it. The script refuses a dirty tree, so
+// it runs in a repository of the test's own
+// (tests/fixtures/script-replica.ts).
+Deno.test('test memory hands its suite no login URL',
+async () => {
+    await withRepository(async (repository) => {
+        const stubs = join(repository.dir, 'stubs');
+        const record = join(repository.dir, 'record');
+        await Deno.mkdir(stubs);
+        Deno.writeTextFileSync(
+            join(stubs, 'deno'),
+            '#!/bin/sh\n'
+            + `echo ran >> "${record}"\n`
+            + 'env | grep -E "^FA_POSTGRES_(ROOT|OWNER|API)_URL="'
+            + ` | cut -d= -f1 >> "${record}"\n`
+            + 'exit 0\n',
+            { mode: 0o755 },
+        );
+        copyFromCheckout(
+            repository.repo, [TEST, ...GATE_LIBRARIES],
+        );
+        await commitAll(repository.repo, 'The test script');
+        const loopback = 'postgres://u:p@127.0.0.1:5432/fa_ledger';
+        const run = await runInReplica(
+            repository, `./${TEST}`, ['memory'],
+            {
+                PATH: `${stubs}:${searchPath()}`,
+                FA_POSTGRES_ROOT_URL: loopback,
+                FA_POSTGRES_OWNER_URL: loopback,
+                FA_POSTGRES_API_URL: loopback,
+            },
+        );
+        assertStrictEquals(run.status, 0, run.stderr);
+        assertStrictEquals(
+            Deno.readTextFileSync(record),
+            'ran\nran\n',
+        );
+    });
+});

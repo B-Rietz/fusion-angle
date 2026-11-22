@@ -3,6 +3,7 @@ import {
     assertEquals,
     assertStrictEquals,
 } from '@std/assert';
+import { bytesOfHex } from './ledger-row.ts';
 import { handleRequest } from '../api/api.ts';
 import { PostgresBackend } from
     '../api/backend-postgres.ts';
@@ -37,12 +38,16 @@ import { testHashPassword } from './mock-seed.ts';
 import { organizationToken } from
     './token-fixtures.ts';
 import { seedAdminSchema } from './test-fixtures.ts';
+import {
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
-// Status overlay pins. Skip when FA_POSTGRES_URL is
+// Status overlay pins. Skip when FA_POSTGRES_OWNER_URL is
 // unset so ./bin/test validate stays Postgres-free.
 // One scratch schema; do not share it.
 
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
@@ -60,10 +65,6 @@ function schemaName(): string {
     return name;
 }
 
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
-}
-
 function urlWithSearchPath(
     url: string,
     schema: string,
@@ -73,18 +74,8 @@ function urlWithSearchPath(
     return parsed.href;
 }
 
-function bytesFromHex(hex: string): Uint8Array {
-    const out = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < out.length; i++) {
-        out[i] = Number.parseInt(
-            hex.slice(i * 2, i * 2 + 2), 16,
-        );
-    }
-    return out;
-}
-
 function latin1(hex: string): string {
-    return Octets.fromBytes(bytesFromHex(hex))
+    return Octets.fromBytes(bytesOfHex(hex))
         .toLatin1();
 }
 
@@ -152,17 +143,17 @@ async function plantDelete(
     );
 }
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
         'postgres message plane skipped without'
-            + ' FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+            + ' FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(FA_POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const db = new BackedDbAdapter(
@@ -172,9 +163,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     );
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createFencedSchema(sql, schema);
         await backend.ensureTable();
         await seedAdminSchema(db);
         await openPoolToFullWidth(sql);
@@ -182,11 +171,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }
@@ -255,8 +240,8 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
                 assertEquals(
                     row.response_hash,
                     await leafHashHex(
-                        bytesFromHex(row.response_salt),
-                        bytesFromHex(row.response_hex),
+                        bytesOfHex(row.response_salt),
+                        bytesOfHex(row.response_hex),
                     ),
                 );
             }
@@ -294,16 +279,15 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
                 phone: '555-0100',
                 bio: 'demo user',
             });
+            const phc = await testHashPassword('hunter2-s3cret');
             await seedIdentityCredential(
                 db, identity, 'WeXjAaAxGSpLpamfEuvcww', {
                     identity_id: identity,
                     kind: 'password',
                     status: 'set',
-                    secret: await testHashPassword(
-                        'hunter2-s3cret',
-                    ),
                     at: '2026-06-03T00:00:00.000000Z',
                 },
+                phc,
             );
             const verifier = 'pkce-verifier-race';
             const challenge = bytesToBase64Url(

@@ -1,4 +1,4 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import { EntityNotFoundError } from './db.ts';
 import {
     ApiError,
@@ -15,7 +15,6 @@ import {
     type IdentityPiiEntity,
     type InvitationState,
     type MembershipEntity,
-    type MessagePairEntity,
 } from '../shared/types.ts';
 import {
     assertOnlyKeys,
@@ -263,7 +262,7 @@ function matchTags(
 // skips the table: the statement refuses it.
 function latchAgrees(
     received: ReceivedRequest,
-    head: MessagePairEntity | null,
+    head: VisiblePair | null,
 ): boolean {
     if (starCreate(received)) return head === null;
     const tags = matchTags(received);
@@ -275,7 +274,7 @@ function latchAgrees(
 
 function staleCondition(
     received: ReceivedRequest,
-    head: MessagePairEntity | null,
+    head: VisiblePair | null,
 ): SiblingCondition {
     if (starCreate(received)) {
         return { kind: 'never-written', declarer: 'client' };
@@ -292,7 +291,7 @@ function staleCondition(
 }
 
 function servedHead(
-    head: MessagePairEntity,
+    head: VisiblePair,
     requestId: string,
 ): Response {
     return responseOfWire(servedResponse(
@@ -428,7 +427,7 @@ async function organizationExists(
 async function readHead(
     db: DbAdapter,
     name: string,
-): Promise<MessagePairEntity | null> {
+): Promise<VisiblePair | null> {
     return db.messagePairs.getHeadPair(
         MEMBERSHIPS_PATH, name,
     );
@@ -443,7 +442,7 @@ async function visibleHead(
     name: string,
     roles: readonly string[],
     nest: 'organization' | 'identity',
-): Promise<MessagePairEntity> {
+): Promise<VisiblePair> {
     const head = await readHead(db, name);
     if (head === null) miss(name);
     if (nest === 'organization') {
@@ -498,7 +497,7 @@ export async function getInvitationOnIdentityNest(
 // (memberGeneses and postBootstrapIn write both), so a
 // seat without one is the store's bug, never served bare.
 function identityKindJoin(
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
     kinds: ReadonlyMap<Id, IdentityKind>,
     pii: ReadonlyMap<Id, IdentityPiiEntity>,
 ): Reader {
@@ -538,7 +537,7 @@ function identityKindJoin(
 // the two reads is never read as a person.
 function seatedIdentityKinds(
     view: DbAdapter,
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
 ): Promise<ReadonlyMap<Id, IdentityKind>> {
     return deriveIdentityKindsOf(view, new Set(
         heads.map((head) => membershipOfHead(head).identity_id),
@@ -550,7 +549,7 @@ function seatedIdentityKinds(
 // transaction returns.
 function seatedIdentityPiiHistories(
     view: DbAdapter,
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
 ) {
     return identityPiiHistories(view, new Set(
         heads.map((head) => membershipOfHead(head).identity_id),

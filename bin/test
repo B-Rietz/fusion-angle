@@ -36,8 +36,10 @@ cd "$ROOT"
 #
 # --no-check: deno check covers tests/ in ./bin/test check;
 # checking again at run time buys nothing.
-# Permissions, named: env (signing key, TZ, FA_POSTGRES_URL
-# skips), read (fixtures, scripts, source walkers),
+# The three login URLs are unset, so an operator's shell
+# cannot turn the pg files on here; ./bin/test postgres mints
+# its own. Permissions, named: env (signing key, TZ, the
+# pg files' skips), read (fixtures, scripts, source walkers),
 # write (temp dirs for the HTTP tests), net (127.0.0.1
 # listeners), run (the metafile test now spawns deno;
 # serve, develop, deploy, test, measure, and
@@ -68,6 +70,8 @@ cd "$ROOT"
 MEMORY_SUITE_WORKERS=4
 
 run_memory() {
+    unset FA_POSTGRES_ROOT_URL FA_POSTGRES_OWNER_URL \
+        FA_POSTGRES_API_URL
     local workers="${DENO_JOBS:-$MEMORY_SUITE_WORKERS}"
     if ! [[ "$workers" =~ ^[1-9][0-9]*$ ]]; then
         echo "Error: DENO_JOBS is no worker count:" \
@@ -292,9 +296,10 @@ run_api_docs() {
 # suites ask at their own doors, in the scripts this one
 # execs.
 #
-# With FA_POSTGRES_URL set the memory suite also runs its
-# Postgres files against that database, and no SHA names
-# a database.
+# With FA_POSTGRES_URL set the memory step is not asked:
+# the name says a database is at hand, and no SHA names a
+# database. The suite's own Postgres files read the three
+# login URLs, which the memory step unsets.
 #
 # Every step is timed where it really runs
 # (bin/duration-lib). The timer goes inside the ask,

@@ -20,6 +20,7 @@ import {
     seededMockDb,
     sharedMockDb,
 } from './mock-seed.ts';
+import { credentialVerifierOf } from './identity-fixtures.ts';
 import { deriveCredentialsFor } from
     '../api/derive-identity-spine.ts';
 
@@ -50,10 +51,11 @@ async () => {
         r => r.kind === 'password',
     );
     assert(passwordCred, 'password credential present');
-    assertMatch(
-        passwordCred.secret,
-        /^\$pbkdf2-sha256\$i=1\$/,
+    const verifier = await credentialVerifierOf(
+        db, 'XXZruirZyAOoRpNxaDnpSA', passwordCred.id,
     );
+    assert(verifier !== null, 'password credential verifier');
+    assertMatch(verifier, /^\$pbkdf2-sha256\$i=1\$/);
 });
 
 Deno.test('sharedMockDb returns the same adapter instance',

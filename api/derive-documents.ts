@@ -1,6 +1,6 @@
+import type { VisiblePair } from './db.ts';
 import type {
     Id,
-    MessagePairEntity,
     StateEntity,
 } from '../shared/types.ts';
 import { pickString } from './validators.ts';
@@ -79,7 +79,7 @@ export interface DocumentMessagePair {
 // filter. Method comes from the pair's `method` column.
 // DocumentMessagePair.at is the response stamp.
 export function documentMessagePairsAt(
-    messagePairs: readonly MessagePairEntity[],
+    messagePairs: readonly VisiblePair[],
     path: string,
 ): readonly DocumentMessagePair[] {
     const out: DocumentMessagePair[] = [];
@@ -121,7 +121,7 @@ export interface DerivedDocument {
 // Supersedes is NEVER walked (provenance-only — a DAG
 // under races; only the reduction decides currency).
 export function deriveDocumentsAt(
-    messagePairs: readonly MessagePairEntity[],
+    messagePairs: readonly VisiblePair[],
     path: string,
 ): Map<string, DerivedDocument> {
     const documentMessagePairs = documentMessagePairsAt(
@@ -150,7 +150,7 @@ export const DELETED_STATE = 'deleted';
 
 // The head pair as the document a family mapper reads.
 export function headDocumentOf(
-    head: MessagePairEntity,
+    head: VisiblePair,
 ): DerivedDocument {
     return {
         name: head.name,

@@ -1,10 +1,14 @@
 import {
     assert,
+    assertEquals,
     assertRejects,
     assertStrictEquals,
 } from '@std/assert';
 import { memoryDbAdapter } from '../api/db-memory.ts';
-import { inPageContext } from './in-page-facade.ts';
+import {
+    inPageContext,
+    recordedContext,
+} from './in-page-facade.ts';
 import { devToken } from './token-fixtures.ts';
 import { seedAdminSchema } from './test-fixtures.ts';
 import { seedIdentityCredential } from './identity-fixtures.ts';
@@ -18,6 +22,7 @@ import { deriveCredentialsFor } from
 import { RequestError } from '../shared/http-errors.ts';
 
 const ORPHAN = 'pnXmXrxOWayANgDLdCjuBw';
+const SELF = 'XXZruirZyAOoRpNxaDnpSA';
 
 function outside(method: string, path: string): string {
     return 'forbidden: ' + method + ' ' + path
@@ -31,6 +36,26 @@ async function setup() {
     return { db, ctx: inPageContext(db, await devToken()) };
 }
 
+// A revocation marks the credential revoked; the server
+// mints every verifier, so the client sends none (spec
+// decision 6).
+Deno.test('a revocation sends no secret', async () => {
+    const db = memoryDbAdapter();
+    await seedAdminSchema(db);
+    const { ctx, sent } = recordedContext(db, await devToken());
+    await postIdentityCredentialRevocation(ctx, SELF, 'password');
+    const writes = sent.filter((request) =>
+        request.method === 'PUT');
+    assertStrictEquals(writes.length, 1);
+    const body = JSON.parse(writes[0]!.body!) as
+        Record<string, unknown>;
+    assertEquals(
+        Object.keys(body).sort(),
+        ['at', 'identity_id', 'kind', 'status'],
+    );
+    assertStrictEquals(body['status'], 'revoked');
+});
+
 // Phase Final Task 2: identity_credentials ROW half stripped —
 // event count and active state live on the message plane.
 
@@ -43,14 +68,12 @@ async () => {
         identity_id: 'pnXmXrxOWayANgDLdCjuBw',
         kind: 'password',
         status: 'set',
-        secret: 'phc-v1',
         at: '2026-01-01T00:00:00.000000Z',
     });
     await seedIdentityCredential(db, 'pnXmXrxOWayANgDLdCjuBw', 'c2', {
         identity_id: 'pnXmXrxOWayANgDLdCjuBw',
         kind: 'password',
         status: 'rotated',
-        secret: 'phc-v2',
         at: '2026-01-02T00:00:00.000000Z',
     });
     const before = (await db.messagePairs.getAll()).length;
@@ -84,7 +107,6 @@ async () => {
         identity_id: 'pnXmXrxOWayANgDLdCjuBw',
         kind: 'password',
         status: 'set',
-        secret: 'super-secret',
         at: '2026-01-01T00:00:00.000000Z',
     });
     const before = (await db.messagePairs.getAll()).length;
@@ -117,14 +139,12 @@ async () => {
         identity_id: 'pnXmXrxOWayANgDLdCjuBw',
         kind: 'password',
         status: 'set',
-        secret: '',
         at: '2026-02-01T00:00:00.000000Z',
     });
     await seedIdentityCredential(db, 'pnXmXrxOWayANgDLdCjuBw', 'c2', {
         identity_id: 'pnXmXrxOWayANgDLdCjuBw',
         kind: 'password',
         status: 'revoked',
-        secret: '',
         at: '2026-01-01T00:00:00.000000Z',
     });
     const err = await assertRejects(

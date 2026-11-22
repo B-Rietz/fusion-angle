@@ -1,5 +1,5 @@
-import type { DbAdapter } from './db.ts';
-import type { Id, MessagePairEntity } from '../shared/types.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
+import type { Id } from '../shared/types.ts';
 import type {
     MatchingSelectHandler,
     SelectHandler,
@@ -110,7 +110,7 @@ export function organizationSearch(
 
 // A document family's head path is its document's GET
 // path.
-function documentPathOf(head: MessagePairEntity): string {
+function documentPathOf(head: VisiblePair): string {
     return head.path + head.name;
 }
 
@@ -126,7 +126,7 @@ function collectionOf(selection: HeadSelection): Collection {
 
 function partsOf(
     selection: HeadSelection,
-    locationOf: (head: MessagePairEntity) => string,
+    locationOf: (head: VisiblePair) => string,
 ): MixedPart[] {
     const collection = collectionOf(selection);
     return collection.heads.map((head) => ({
@@ -172,7 +172,7 @@ async function nestedBodiesOf(
 // nested collection was read.
 function nestedAt(
     nested: ReadonlyMap<Id, readonly Record<string, unknown>[]>,
-    head: MessagePairEntity,
+    head: VisiblePair,
 ): readonly Record<string, unknown>[] {
     const bodies = nested.get(head.name);
     if (bodies === undefined) {

@@ -443,12 +443,13 @@ Deno.test('SECURITY NAMED COVENANT: a revoked chain\'s ACCESS'
         name: 'Security Pin', email: 'security-pin@example.com',
         phone: '', bio: '',
     });
+    const phc = await testHashPassword(PASSWORD);
     await seedIdentityCredential(
         db, 'XXZruirZyAOoRpNxaDnpSA', 'cred-security-pin', {
             identity_id: 'XXZruirZyAOoRpNxaDnpSA', kind: 'password',
-            status: 'set', secret: await testHashPassword(PASSWORD),
-            at: AT,
+            status: 'set', at: AT,
         },
+        phc,
     );
 
     const pkce = await s256Fields();

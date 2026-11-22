@@ -14,6 +14,7 @@ import {
     partsOf,
     storedPutBodyText,
 } from './http-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { HttpMessage } from
     '../shared/http-message/http-message.ts';
 import { generateIdentifier } from
@@ -214,7 +215,7 @@ Deno.test('the pair request body carries domain state;'
     assertStrictEquals(wire.title, 'Wired');
     assertStrictEquals(wire.state, 'under_review');
     assertStrictEquals('state_at' in wire, false);
-    const requests = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
     // nil root + seedRootAdmin 3 + project PUT 1
     assertStrictEquals(requests.length, 5);
     const project = requests.find(

@@ -194,7 +194,7 @@ async function runDevelop(
             '#!/bin/bash\n'
                 + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
                 + '    "${FA_POSTGRES_URL-}" \\\n'
-                + '    "${FA_POSTGRES_PASSWORD-}" \\\n'
+                + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
                 + '    "${FA_JWT_HMAC_SIGNING_KEY-}" \\\n'
                 + '    "${FA_PORT-}" "$*" \\\n'
                 + `    >> "${log}"\n`
@@ -245,7 +245,7 @@ async function runDevelop(
         const env = {
             PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
             FA_POSTGRES_URL: AMBIENT,
-            FA_POSTGRES_PASSWORD: AMBIENT,
+            FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
             FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
             FA_PORT: AMBIENT,
             COMPOSE_PROJECT_NAME: AMBIENT,
@@ -499,12 +499,33 @@ Deno.test(
             [
                 'compose down --remove-orphans',
                 'compose up -d --wait postgres',
+                'compose exec -T -e FA_POSTGRES_API_PASSWORD '
+                    + 'postgres psql -v ON_ERROR_STOP=1 '
+                    + '-U fa_owner_compose -d fa_ledger',
                 'compose down --remove-orphans',
             ],
         );
         for (const call of dockerCalls(run)) {
             assertStrictEquals(call[1], 'fa-develop');
         }
+        assert(!run.calls.some((call) =>
+            (call[5] ?? '').includes('postgres-migrate.ts')));
+        const seedAt = run.calls.findIndex((call) =>
+            (call[5] ?? '').includes('postgres-seed.ts'));
+        const execAt = run.calls.findIndex((call) =>
+            (call[2] ?? '').startsWith('compose exec'));
+        const serveAt = run.calls.findIndex((call) =>
+            (call[5] ?? '').includes('develop-main.ts'));
+        assert(seedAt >= 0);
+        assert(seedAt < execAt);
+        assert(execAt < serveAt);
+        const served = run.calls.find((call) =>
+            (call[5] ?? '').includes('develop-main.ts'));
+        assert(served !== undefined);
+        assertMatch(
+            served[1] ?? '',
+            /^postgres:\/\/fa_api_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,
+        );
         const seed = run.calls.find((call) =>
             (call[5] ?? '').includes('postgres-seed.ts'));
         assert(seed !== undefined);
@@ -512,7 +533,8 @@ Deno.test(
         assertMatch(seed[2] ?? '', /^[0-9a-f]{32}$/);
         assertStrictEquals(
             seed[1],
-            `postgres://fa_root:${seed[2]}@127.0.0.1:5432/fa_ledger`,
+            `postgres://fa_owner_compose:${seed[2]}`
+                + '@127.0.0.1:5432/fa_ledger',
         );
         assertNotStrictEquals(seed[2], AMBIENT);
         assertMatch(seed[3] ?? '', /^[0-9a-f]{64}$/);
@@ -563,6 +585,10 @@ Deno.test(
     },
 );
 
+const API_LOGIN_CALL = 'compose exec -T -e '
+    + 'FA_POSTGRES_API_PASSWORD postgres psql -v ON_ERROR_STOP=1 '
+    + '-U fa_owner_compose -d fa_ledger';
+
 Deno.test('a failed seed takes the new database down',
 async () => {
     const run = await runDevelop(
@@ -570,6 +596,8 @@ async () => {
         { failOn: 'postgres-seed.ts' },
     );
     assertStrictEquals(run.code, 1);
+    // The api login follows the seed, so a failed seed
+    // never reaches it.
     assertEquals(
         dockerCalls(run).map((call) => call[2]),
         [
@@ -597,6 +625,7 @@ async () => {
         [
             'compose down --remove-orphans',
             'compose up -d --wait postgres',
+            API_LOGIN_CALL,
             'compose down --remove-orphans',
         ],
     );
@@ -697,6 +726,7 @@ Deno.test('return redeploys the server', async () => {
         [
             'compose down --remove-orphans',
             'compose up -d --wait postgres',
+            API_LOGIN_CALL,
             'compose down --remove-orphans',
         ],
     );

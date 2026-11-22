@@ -1,5 +1,4 @@
-import type { DbAdapter } from './db.ts';
-import type { MessagePairEntity } from '../shared/types.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import { HttpMessage } from
     '../shared/http-message/http-message.ts';
 import { parseWire } from
@@ -16,11 +15,11 @@ export interface MessageStore {
     getDocumentHead(
         path: string,
         name: string,
-    ): Promise<MessagePairEntity | null>;
+    ): Promise<VisiblePair | null>;
     getDocumentHistory(
         path: string,
         name: string,
-    ): Promise<readonly MessagePairEntity[]>;
+    ): Promise<readonly VisiblePair[]>;
     getCollection(path: string): Promise<unknown[]>;
 }
 
@@ -57,7 +56,7 @@ function jsonBodyOf(message: string): unknown | undefined {
 }
 
 export function entitiesOf(
-    messagePairs: readonly MessagePairEntity[],
+    messagePairs: readonly VisiblePair[],
 ): unknown[] {
     const entities: unknown[] = [];
     for (const messagePair of messagePairs) {

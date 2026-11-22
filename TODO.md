@@ -14,14 +14,16 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Fourteen items, in this order — each its own brainstorm
+Thirteen items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
 The 0-items finish the release: the ledger's one
 deploy — `fa_` names (shipped;
 docs/superpowers/specs/fa-prefix-design.md), the
-fence (0f), `FA_GIT_SHA` (0g), migrations (0h), and
-the wipe and reseed that ships them (0i). Then what
+fence (shipped;
+docs/superpowers/specs/ledger-fence-design.md),
+`FA_GIT_SHA` (0g), migrations (0h), and the wipe and
+reseed that ships them (0i). Then what
 a pilot tenant needs (5–7), the process engine and
 its AI worker on that (9–12; 11a is the assigned
 workbox pool), two processes (13), and the member
@@ -30,260 +32,6 @@ item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0f.** The ledger fenced — roles, grants, and row policies, on
-  the ledger store's table
-  (`docs/superpowers/specs/2026-09-23-ledger-store-design.md`).
-  Designed to stock
-  Postgres and measured on 18.6, which compose runs; a
-  host is measured against the design afterwards, and a
-  shortfall is that host's recorded seam or a reason to
-  leave it, never a change to the application. Every
-  worker gets its own role, holding only its verbs on
-  the columns it needs — grants and policies bind the
-  role that queries, so the table itself is the place
-  for them, and a view is only ever a device (measured:
-  the whole fence below holds on the table with two
-  roles). Product roles cannot log in and hold every
-  grant; a deployment supplies logins under its own names
-  and joins each to one role — a grant only the role's
-  creator or a superuser may make (measured), so it runs
-  as `fa_owner` — so the DDL is identical on every host
-  and only memberships and secrets are the deployment's.
-  Every role and login of ours carries the `fa_` prefix
-  (`docs/superpowers/specs/fa-prefix-design.md`).
-  Roles belong to the cluster: they outlive the wipe's
-  schema drop, every database in the cluster sees them,
-  and creating one twice fails (measured), so what
-  creates them checks first. `fa_owner` owns the
-  database, the schema, the DDL, the root row,
-  `schema_marker`, seed, and wipe, and holds the right to
-  create roles, so it creates the other `fa_` roles too
-  and no separate admin role exists; a member does not
-  inherit that right, so every owner session first
-  becomes `fa_owner`, which also makes `fa_owner`, not
-  the login, the owner of what it creates (measured).
-  `fa_api` — today's `fa_root` split in two with
-  `fa_owner` — holds INSERT on the table and SELECT on
-  its unfenced columns, and no other right on it:
-  Postgres wants SELECT on every column a statement
-  reads back, `RETURNING` included (measured), and a
-  column grant is exactly that, so the ledger
-  statement's head read and final select, which read
-  only unfenced columns
-  (`api/ledger-statement-sql.ts:78-79`, `:234-268`),
-  hand its minted `date` back with no view between.
-  The column fence is that
-  grant: `fa_api` never reads back
-  `request`, the two secrets columns, or the request
-  salt (only `request_salt` and `response_salt` exist);
-  it reads the response and the response salt, so it
-  verifies the response leaf. Which digests it reads is
-  this item's first question. The two secrets leaves
-  are bare `sha256` of guessable credential lines, so
-  a role that reads them holds a guessing oracle for
-  the lines, as the ledger-store spec's decision 1 says
-  (`docs/superpowers/specs/2026-09-23-ledger-store-design.md:52-65`,
-  `:660-661`). Salt them — a change of hash form — and
-  `fa_api` reads all five digests, verifies `pair_hash`,
-  and a reader of envelopes alone verifies the root
-  alone; fence them, and the root is the owner's to
-  verify (item 0h's full check). A column grant cannot
-  reach a secret a document's state holds, so the
-  credential and code bodies are this item's too
-  (`docs/superpowers/specs/`
-  `2026-09-25-state-by-put-design.md:709-716`, `:1267`).
-  A credential's state keeps its PHC hash in the
-  response body, and its PUT stores the `secret` it is
-  given, checked as a string and never as a PHC hash
-  (`validateIdentityCredentialEntity`,
-  `api/validators.ts:587`;
-  `postIdentityCredentialDocumentOp`,
-  `api/routes.ts:2610`). The key's empty read roles,
-  the one declaration of its kind
-  (`api/family-registry.ts:137-138`), leave when the
-  hash leaves the body.
-  `requester_identity_id` — the verified token's `sub` —
-  stays readable. No read may
-  use `SELECT *` (two do, `api/backend-postgres.ts:611`
-  and `:651`'s `head.*`), and every read stops
-  selecting `request`, `request_salt`, and the two
-  secrets columns, which every read selects today
-  (`api/backend-postgres.ts:446-665`, mapped by
-  `entityOf` at `:340-368`), though nothing derives
-  from `request`. Removing PII
-  stays a tombstone, and the fence
-  hides every `identities/:id/pii` pair that precedes a
-  DELETE at its document; the DELETE head stays visible,
-  and every other family keeps its deleted history. A
-  hidden pair is never a head, so a blind PUT always
-  finds the head, and an in-order PUT that names a hidden
-  pair selects no head in the ledger statement and
-  answers 412:
-  nothing needs a hidden pair back. The hiding rule is a
-  row policy on the table bound to `fa_api`, and a
-  helper view of the PII DELETE pairs, `fa_pii_deletes`,
-  owned by `fa_owner`, keeps the policy
-  from reading its own table, which Postgres refuses as
-  recursion (measured): the view runs with its owner's
-  rights, the owner is exempt, and the planner still
-  inlines it. Row security refuses `fa_api`'s
-  inserts until a second policy admits them (measured),
-  and item 0h narrows that policy to keep `/migrations/`
-  the owner's. A table's owner is exempt from
-  its policies, so views `fa_owner` owns still see
-  the hidden pairs the eraser needs. Measured on 262,000
-  rows against the owner reading the bare table: at
-  50,000 versions a head read through the policy costs
-  0.062 ms against 0.049 ms (+0.013 ms, +27%), flat from
-  10 versions up; the same rule in a security-barrier
-  view costs 15.375 ms (+15.326 ms) and grows 0.3 µs a
-  version, because a barrier view cannot merge into the
-  outer query and its ORDER BY and LIMIT never reach the
-  index; a plain view is as fast as the policy and does
-  not hold the rule against a session that writes its own
-  SQL (measured). The mock data cannot judge this: 437 of
-  its 579 documents have one version, and the deepest
-  has 13. `EXPLAIN` and
-  `./bin/measure` prove the head read stays on
-  `fa_message_pairs_document`. The memory backend hides
-  the
-  same pairs in TypeScript. Item 7's profile can be
-  removed on its own only as its own document: keys on
-  the membership body would hide that membership's
-  whole history. The membership read omits
-  `organization_name`, `invited_by_name`, and
-  `invitee_email`. Restoring the three names is a
-  read scoped to the relationship. That read does
-  not exist. A membership's organization rides its
-  name, `<organization-id>:<identity-id>`, as well as
-  its path, and any rule this item writes by
-  organization reads both (`docs/superpowers/specs/`
-  `2026-10-01-membership-and-versions-design.md:785-788`).
-  The
-  reduction takes back what Postgres grants every role.
-  `fa_owner` revokes CONNECT and TEMPORARY on the
-  database and every right on the schema from PUBLIC and
-  grants CONNECT and USAGE to `fa_` roles alone, so a
-  foreign login — one that belongs to none of our roles —
-  cannot connect, and `POSTGRES_DROP_SCHEMA`'s
-  `GRANT ALL … TO public` retires
-  (`api/backend-postgres.ts:42-46`;
-  `tests/backend-postgres.test.ts:202-211`, the
-  re-grant). Four
-  revokes from PUBLIC need a superuser and only warn for
-  the owner (measured): `plpgsql`; large-object creation;
-  the 21 advisory-lock functions, which the product
-  does not call (only `tests/pg-races.test.ts` takes
-  one); and catalog reads,
-  returned to `fa_owner`. With catalog reads gone the
-  driver's type lookup at connect is refused and its
-  unhandled rejection ends the process, and with
-  `fetch_types: false` the api's statements work
-  (measured, postgres.js 3.4.9), so
-  `api/postgres-client.ts` sets it; product SQL passes no
-  arrays today. After the reduction a member of `fa_api`
-  connects, uses the schema, inserts into the table,
-  reads its unfenced columns, and may LISTEN and NOTIFY,
-  which are commands and not grants — nothing else. Two
-  row locks outgrow those grants: a flow write holds its
-  organization's genesis row `FOR SHARE` and a roster
-  write takes it `FOR UPDATE`
-  (`ORGANIZATION_ROW_FOR_SHARE_SQL` and
-  `ORGANIZATION_ROW_FOR_UPDATE_SQL`,
-  `api/backend-postgres.ts:66-69`; `holdOrganization`,
-  `:382`, and `takeOrganizations`, `:405`), and Postgres
-  locks a row only for a role holding UPDATE on a column
-  of its table (the `SELECT` reference's Description,
-  https://www.postgresql.org/docs/18/sql-select.html;
-  not yet measured here). Both move behind a function
-  `fa_owner` owns and runs with its own rights, `fa_api`
-  holding only EXECUTE on it, or an equivalent that
-  leaves `fa_api` no UPDATE: a row lock lasts to its
-  transaction's end, so the lock outlives the call. The
-  move keeps both modes, and with them an accepted
-  residual: a `FOR SHARE` locker does not queue behind a
-  waiting `FOR UPDATE`, so flow saves that overlap in
-  one organization can keep its row shared without a gap
-  and starve a roster write until `statement_timeout`
-  (`STATEMENT_TIMEOUT_MS`, 30 s,
-  `server/postgres-gate.ts:10`) ends it as 504 (`57014`,
-  `api/errors-postgres.ts:25`); and every flow save marks
-  the genesis row, a MultiXact when two overlap. One
-  owner verb, `migrate`, makes a cluster and its database
-  match this
-  build's fence, as `fa_owner`: fixed SQL beside the DDL,
-  no input, safe to run again. It creates the `fa_` roles
-  that are absent — roles belong to the cluster — and
-  revokes CONNECT and TEMPORARY from PUBLIC on the
-  database, which outlives a wipe; where our table
-  exists it applies, in name order, each migration its
-  binary carries and the database lacks — every one an
-  owner transaction of its change, item 0h's full check,
-  and its document's genesis — and lands nothing where
-  the two sets already match; where it does not,
-  it says seed is next; and, as `check` does, it
-  verifies the four superuser revokes below and names
-  which PUBLIC still holds — information, never drift,
-  since the owner cannot make them. The schema's
-  objects die with the
-  schema, so seed builds the fence inside its one
-  transaction — one fence function, two callers — and
-  wipe drops it and leaves the roles. Two steps stay with
-  the host's first login:
-  creating `fa_owner`, its login, and the database it
-  owns, and the four superuser revokes; the container
-  image's `POSTGRES_USER` is always a superuser
-  (measured), so compose has such a login, `fa_root`,
-  and `fa_api`
-  must never be it; a host that offers no superuser
-  keeps the four as its recorded seam, since none of
-  them touches what the fence guarantees, and serves.
-  Each verb reads `FA_POSTGRES_URL`
-  from its own environment and only the value differs:
-  `serve` gets a member of `fa_api`; `seed`, `wipe`,
-  `migrate`, and `check` get a member of `fa_owner`. The
-  product never
-  creates a login and never handles a database password.
-  This item creates the roles whose workers exist —
-  `fa_owner` and `fa_api` — and names
-  the next users of the principle, each created by the
-  item that builds its worker: `fa_archiver` (item 6),
-  `fa_eraser` (the physical-erasure bullet), and
-  `fa_reporter` (its bullet in `## Later work`). Until
-  the eraser ships, the page says the personal
-  information is removed from the application, never
-  erased or deleted: today the button
-  (`web-app/app/presenters/identity-detail.ts:286-293`)
-  and the dialog and its sentence
-  (`web-app/identities/detail.html:3-28`) say "Erase",
-  and the code's
-  own word `erased` becomes `deleted`, HTTP's verb for
-  the DELETE head that made the state, in a change of
-  its own. Every
-  byte stays recorded; roles fence live readers only, so
-  a dump or backup carries the table whole, and item 6
-  does not order this item. This item changes no row and
-  no column, and a test says so. Oracle: a Postgres test
-  logs in as a member of `fa_api` and is refused every
-  verb but its two, and `tests/pg-races.test.ts`'s
-  paused-flow pins pass as that member. KNOWN seams
-  "A raw dump still has verbatim auth messages" and
-  "Erased PII persists as superseded pairs" are
-  reworded, not closed: the bytes
-  persist in the owner-only ledger, and `fa_api` reads
-  none of them. Today: one role,
-  `fa_root`, owns and reads everything, and compose,
-  `./bin/deploy --local`, `bin/test-postgres`,
-  `./bin/measure`, and the tests all assume that one
-  login (`compose.yaml:4,10-11,24,26`; `mint_compose_env`,
-  `bin/compose-lib:19-20`); and the credential lines
-  every request presents sit in plaintext in
-  `request_secrets` and `response_secrets`, where that
-  login reads them
-  (`tests/shadow-ledger-invariants.test.ts` 'stored
-  secrets carry the live bearer JWT';
-  `tests/api-shadow-ledger-auth.test.ts` 'live secrets
-  land in the auth-flow ledger rows').
 - **0g.** `FA_GIT_SHA` — the commit that built the running
   binary, supplied by the environment as every `FA_`
   value is and never defaulted, read once at boot and
@@ -595,7 +343,13 @@ code comments cite; specs and plans written before the
   since keys on the membership body would hide that
   membership's whole history), its validator, derive,
   seed, the roster and detail reads, and the Members
-  page's edit. One profile still rides the identity
+  page's edit. The membership read omits
+  `organization_name` and `invited_by_name`; restoring
+  them is a read scoped to the relationship, and that
+  read does not exist. Organization-nest invitation
+  reads already join `invitee_name` and
+  `invitee_email` from live PII
+  (`api/invitations-domain.ts:500-531`). One profile still rides the identity
   (`HumanProfile`, `shared/types.ts:710`; `profileOf`,
   `client/members.ts:88-101`), and the roster reports a
   seat with none as `{ present: false }`
@@ -3397,7 +3151,7 @@ Off the critical path; each with its oracle.
   lock (`api/postgres-client.ts:66-79`). The
   comment that says it does is the absent-code
   bullet's. `## Sequencing` still hands this
-  report's findings to 0f, 6, 9, 11, and 13. Mark
+  report's findings to 6, 9, 11, and 13. Mark
   the report historical, or revise the names and
   drop the locks that left; a finding the code
   still matches, the head read's method filter
@@ -3983,13 +3737,12 @@ Off the critical path; each with its oracle.
 
 - The examination report
   (`docs/superpowers/specs/2026-09-15-one-table-examined-report.md`)
-  → 0f, 6, 9, 11, 13 (its findings are their oracles).
-- 0f → 5 (its link token is a secret at rest: item 0f
-  fences it)
+  → 6, 9, 11, 13 (its findings are their oracles).
 - 0d is shipped: an organization's admin stops at its
   own identities. 0i remains the wipe
-- 0f → 0g → 0h → 0i, one deploy, on the `fa_` names
-  (docs/superpowers/specs/fa-prefix-design.md):
+- 0g → 0h → 0i, one deploy, on the `fa_` names
+  (docs/superpowers/specs/fa-prefix-design.md) and
+  the fence (docs/superpowers/specs/ledger-fence-design.md):
   names first, so
   operators rename once and item 0f's verbs read
   `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`, which
@@ -4007,9 +3760,9 @@ Off the critical path; each with its oracle.
   the worker)
 - Items 6, 9, and 13, and the later-work XSS and
   physical-erasure bullets, close KNOWN seams (the
-  erasure bullet "Erased PII persists as superseded
-  pairs") — the closer removes the
-  ARCHITECTURE.md bullet and this file's line in one
+  erasure bullet "Removed PII persists as superseded
+  pairs in the owner-only ledger") — the closer removes
+  the ARCHITECTURE.md bullet and this file's line in one
   commit; item 0f rewords two and closes none
 - The claim-expiry event, succeeding
   `isClaimUnlapsedAt`'s request-stamp judgment, lands

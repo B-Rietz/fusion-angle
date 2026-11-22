@@ -24,34 +24,6 @@ export const PLACEHOLDERS: Readonly<Record<string, string>> = {
     jwkY: '$JWK_Y',
 };
 
-// The body fields that hold a secret, each with its
-// placeholder. Enumerated from the gate validators a body
-// passes on a credential, token, registration, or
-// authentication route:
-//
-// - `secret`: validateIdentityCredentialEntity
-//   (api/validators.ts), the PUT body of
-//   identities/:id/credentials/:cid; the one key
-//   CREDENTIAL_KEY_READ_ROLES (api/family-registry.ts)
-//   withholds from every reader.
-//
-// None of the others holds one. Token documents
-// (validateIdentityTokenEntity) carry jti and chain ids,
-// not tokens. A registration (validateClientRegistration-
-// Entity) carries the client's public JWKS. A provider
-// link (validateIdentityProviderEntity) carries the
-// provider's subject. The two authentication routes
-// refuse every credential field in the body
-// (AUTHORIZATION_BODY_FIELDS and refresh_token,
-// api/authentication.ts): each rides the Authorization or
-// Cookie line, which the credential header names cover.
-// Their bodies keep grant_type, client_id, method,
-// organization, and the PKCE challenge, whose placeholder
-// is the `challenge` role above.
-export const BODY_SECRET_FIELDS: Readonly<Record<string, string>> = {
-    secret: '$SECRET',
-};
-
 export type CredentialKind = 'jwt' | 'phc' | 'known';
 
 export interface CredentialFinding {

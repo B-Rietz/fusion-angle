@@ -12,6 +12,7 @@ import {
 import { handleRequest } from '../api/api.ts';
 import { sha256Hex } from '../shared/digest.ts';
 import { requestHashOfStored } from './ledger-row.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { DEV_TOKEN, devToken } from './token-fixtures.ts';
 import { seedAdminSchema } from './test-fixtures.ts';
 import { seedRootAdmin } from './root-admin-fixture.ts';
@@ -401,7 +402,7 @@ async () => {
         'POST', tokenOpPath('revocation'),
         DEV_TOKEN, {},
     ));
-    for (const row of await db.messagePairs.getAll()) {
+    for (const row of await ownerPairsOf(db)) {
         assertStrictEquals(
             await requestHashOfStored(row),
             row.request_hash,

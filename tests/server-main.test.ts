@@ -10,6 +10,7 @@ Deno.test('usage names the three verbs', () => {
     assertMatch(USAGE, /serve/);
     assertMatch(USAGE, /seed/);
     assertMatch(USAGE, /wipe/);
+    assertNotMatch(USAGE, /migrate/);
 });
 
 Deno.test('no verb is exit 2', async () => {
@@ -17,7 +18,27 @@ Deno.test('no verb is exit 2', async () => {
 });
 
 Deno.test('an unknown verb is exit 2', async () => {
+    assertStrictEquals(await dispatch(SITE, ['frobnicate']), 2);
+});
+
+// Seed owns the roles and the reduction; migrate is no verb.
+Deno.test('migrate is an unknown verb, exit 2', async () => {
     assertStrictEquals(await dispatch(SITE, ['migrate']), 2);
+});
+
+Deno.test('no script or compose file names migrate', () => {
+    const files = [
+        'compose.yaml',
+        ...Array.from(
+            Deno.readDirSync('bin'),
+            (entry) => 'bin/' + entry.name,
+        ),
+    ];
+    for (const file of files) {
+        const text = Deno.readTextFileSync(file);
+        assertNotMatch(text, /\bmigrate\b/, file);
+        assertNotMatch(text, /postgres-migrate/, file);
+    }
 });
 
 // A boot fault is recorded and exits 1; it no longer

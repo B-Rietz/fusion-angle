@@ -26,6 +26,7 @@ import { documentHeadAt } from '../api/message-pair.ts';
 import {
     seedAdminSchema,
 } from './test-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
 import { seedIdentityCredential } from
@@ -82,7 +83,7 @@ async function pairsAtPii(
     db: MemoryDbAdapter,
     id: string,
 ) {
-    const messagePairs = await db.messagePairs.getAll();
+    const messagePairs = await ownerPairsOf(db);
     return messagePairs.filter(
         r => r.path === piiPath(id) && r.name === 'pii',
     );
@@ -319,15 +320,14 @@ async () => {
         },
     ));
     assertStrictEquals(intake.status, 201);
+    const phc = await testHashPassword('s3cret-password-ok');
     await seedIdentityCredential(
         db, id, generateIdentifier(), {
             identity_id: id, kind: 'password',
             status: 'set',
-            secret: await testHashPassword(
-                's3cret-password-ok',
-            ),
             at: AT,
         },
+        phc,
     );
     const edit = await handleRequest(db, req(
         'PUT', '/identities/' + id + '/pii', DEV_TOKEN,

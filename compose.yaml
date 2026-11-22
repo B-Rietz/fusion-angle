@@ -1,7 +1,12 @@
 name: fa
 
-x-postgres-url: &postgres-url
-    postgres://fa_root:${FA_POSTGRES_PASSWORD:?required}@postgres/fa_ledger
+x-owner-url: &owner-url
+    "postgres://fa_owner_compose:\
+    ${FA_POSTGRES_OWNER_PASSWORD:?required}@postgres/fa_ledger"
+
+x-api-url: &api-url
+    "postgres://fa_api_compose:\
+    ${FA_POSTGRES_API_PASSWORD:?required}@postgres/fa_ledger"
 
 services:
     postgres:
@@ -9,9 +14,19 @@ services:
         environment:
             POSTGRES_USER: fa_root
             POSTGRES_DB: fa_ledger
-            POSTGRES_PASSWORD: ${FA_POSTGRES_PASSWORD:?required}
+            POSTGRES_PASSWORD: ${FA_POSTGRES_ROOT_PASSWORD:?required}
+            FA_POSTGRES_OWNER_PASSWORD:
         tmpfs:
             - /var/lib/postgresql
+        volumes:
+            - type: bind
+              source: ./compose-host-init.sql
+              target: /docker-entrypoint-initdb.d/10-fa-host-init.sql
+              read_only: true
+            - type: bind
+              source: ./compose-superuser-init.sql
+              target: /docker-entrypoint-initdb.d/20-fa-superuser-init.sql
+              read_only: true
         ports:
             - 127.0.0.1:5432:5432
         healthcheck:
@@ -44,7 +59,7 @@ services:
                 condition: service_healthy
         environment:
             FA_PORT: ${FA_PORT:?required}
-            FA_POSTGRES_URL: *postgres-url
+            FA_POSTGRES_URL: *api-url
             FA_JWT_HMAC_SIGNING_KEY: ${FA_JWT_HMAC_SIGNING_KEY:?required}
         ports:
             - 127.0.0.1:${FA_PORT:?required}:${FA_PORT:?required}
@@ -77,7 +92,7 @@ services:
             postgres:
                 condition: service_healthy
         environment:
-            FA_POSTGRES_URL: *postgres-url
+            FA_POSTGRES_URL: *owner-url
         entrypoint:
             - ./render-out/fusion-angle
             - seed
@@ -94,7 +109,7 @@ services:
             postgres:
                 condition: service_healthy
         environment:
-            FA_POSTGRES_URL: *postgres-url
+            FA_POSTGRES_URL: *owner-url
         entrypoint:
             - ./render-out/fusion-angle
             - wipe

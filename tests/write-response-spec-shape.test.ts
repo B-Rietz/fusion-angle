@@ -126,7 +126,7 @@ const DUMMY_BODIES: Readonly<
     },
     'identities/:id/credentials/:cid': {
         identity_id: ID, kind: 'password',
-        status: 'set', secret: 's', at: AT,
+        status: 'set', at: AT,
     },
     'identities/:id/registration': {
         grant_types: 'client_credentials',

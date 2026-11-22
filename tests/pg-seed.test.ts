@@ -26,13 +26,20 @@ import { connectPostgres } from
     '../api/postgres-client.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
-import { PostgresBackend } from
-    '../api/backend-postgres.ts';
+import {
+    PostgresBackend,
+    PublicStillHoldsError,
+} from '../api/backend-postgres.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import { MemoryStorageBackend } from
     '../api/backend-memory.ts';
 import { testHashPassword } from './mock-seed.ts';
+import {
+    createOwnerSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 function fakeClient(
     rows: Record<string, unknown>[],
@@ -59,7 +66,6 @@ function fakeClient(
     return { sql, texts };
 }
 
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
@@ -75,10 +81,6 @@ function schemaName(): string {
         throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -151,6 +153,16 @@ Deno.test('seedErrorMessage never echoes a URL', () => {
             new Error(SEED_EXCLUSIVE_FLAGS),
         ),
         SEED_EXCLUSIVE_FLAGS,
+    );
+});
+
+Deno.test('seedErrorMessage names what PUBLIC still holds', () => {
+    assertStrictEquals(
+        seedErrorMessage(new PublicStillHoldsError([
+            'database CONNECT', 'schema public CREATE',
+        ])),
+        'PUBLIC still holds database CONNECT,'
+        + ' schema public CREATE; refuse to seed',
     );
 });
 
@@ -335,16 +347,16 @@ async () => {
     assertStrictEquals(await db.hasSchema(), true);
 });
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'live seed skipped without FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        'live seed skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(FA_POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const adapter = new BackedDbAdapter(
@@ -354,18 +366,12 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     );
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createOwnerSchema(sql, schema);
     });
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }

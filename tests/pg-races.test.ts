@@ -18,6 +18,7 @@ import type {
     DbAdapter,
     StorageBackend,
     Tx,
+    VisiblePair,
 } from '../api/db.ts';
 import { handleRequest } from '../api/api.ts';
 import { MEMBERSHIPS_PATH } from '../api/memberships.ts';
@@ -40,15 +41,25 @@ import {
 } from './fixtures/create-archive-graph.ts';
 import { advisoryKey } from '../api/advisory-lock.ts';
 import { openPoolToFullWidth } from './fixtures/open-pool.ts';
+import {
+    API_URL,
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+    ROOT_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live Postgres races: first-writer, If-Match, a second
 // genesis, a seat removal under a flow PUT, a flow PUT
 // under a seat removal, a program member created under a
 // flow write, and two flow writes that do not wait on each
-// other. Skip when FA_POSTGRES_URL is unset so
+// other. The product's clients connect as the api login;
+// the owner sets the schema up and holds the If-Match
+// race's row, root probes the waits and holds the advisory
+// lock. Skip when FA_POSTGRES_OWNER_URL,
+// FA_POSTGRES_ROOT_URL, or FA_POSTGRES_API_URL is unset so
 // ./validate stays Postgres-free.
 
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const AT = '2026-01-01T00:00:00.000000Z';
 const REMOVED_AT = '2026-01-01T00:00:01.000000Z';
@@ -87,10 +98,6 @@ function schemaName(): string {
         throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -329,13 +336,11 @@ function pausedAfterRosterRead(
     const paused = (tx: Tx): Tx => {
         const view: Tx = {
             ...tx,
-            getCollectionHeadPairsBatch: async <
-                T extends { id: string },
-            >(
+            getCollectionHeadPairsBatch: async (
                 reads: readonly CollectionHeadRead[],
-            ): Promise<T[][]> => {
+            ): Promise<VisiblePair[][]> => {
                 const answers = await tx
-                    .getCollectionHeadPairsBatch<T>(reads);
+                    .getCollectionHeadPairsBatch(reads);
                 if (armed && rosterRead(reads)) {
                     armed = false;
                     readDone();
@@ -429,7 +434,8 @@ function pausedAfterTake(inner: SqlClient): {
 
 // The application names of the backends in this database
 // waiting on a lock a backend named `holder` holds.
-// pg_stat_activity decides, never elapsed time.
+// pg_stat_activity decides, never elapsed time. The probe
+// connects as root, which sees every role's waits.
 async function lockWaitersBlockedBy(
     probe: SqlClient,
     holder: string,
@@ -490,16 +496,24 @@ function delay(ms: number): Promise<void> {
     });
 }
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === ''
+    || ROOT_URL === undefined || ROOT_URL === ''
+    || API_URL === undefined || API_URL === '') {
     Deno.test(
-        'postgres races skipped without FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        'postgres races skipped without the owner, root, and'
+            + ' api URLs',
+        { ignore: true }, // a login's URL is unset
         () => {},
     );
 } else {
+    // A local const keeps its narrowing inside closures;
+    // an import does not.
+    const ownerUrl = OWNER_URL;
+    const rootUrl = ROOT_URL;
+    const apiUrl = API_URL;
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(FA_POSTGRES_URL, schema),
+        urlWithSearchPath(apiUrl, schema),
     );
     const backend = new PostgresBackend(sql);
     const db = new BackedDbAdapter(
@@ -511,7 +525,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     // A client of this schema whose backends carry
     // `application`, for the probe to name.
     const clientNamed = (application: string): SqlClient => {
-        const url = new URL(urlWithSearchPath(FA_POSTGRES_URL, schema));
+        const url = new URL(urlWithSearchPath(apiUrl, schema));
         url.searchParams.set('application_name', application);
         return connectPostgres(url.href);
     };
@@ -527,7 +541,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     ): Promise<RacedUnderPausedFlow> => {
         const flowSql = clientNamed(PAUSED_FLOW);
         const probe = connectPostgres(
-            urlWithSearchPath(FA_POSTGRES_URL, schema),
+            urlWithSearchPath(rootUrl, schema),
         );
         const seam = pausedAfterRosterRead(
             new PostgresBackend(flowSql), ORGANIZATION,
@@ -592,22 +606,30 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     };
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
+        const owner = connectPostgres(
+            urlWithSearchPath(ownerUrl, schema),
         );
-        await backend.ensureTable();
-        await seedAdminSchema(db);
+        try {
+            await createFencedSchema(owner, schema);
+            const ownerBackend = new PostgresBackend(owner);
+            await ownerBackend.ensureTable();
+            await seedAdminSchema(new BackedDbAdapter(
+                ownerBackend,
+                async () => {},
+                () => {},
+            ));
+        } finally {
+            await owner.end();
+        }
         await openPoolToFullWidth(sql);
     });
 
     Deno.test.afterAll(async () => {
+        const owner = connectPostgres(ownerUrl);
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(owner, schema);
         } finally {
+            await owner.end();
             await sql.end();
         }
     });
@@ -616,8 +638,10 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     async () => {
         const token = await organizationToken();
         const id = generateIdentifier();
+        // Root holds the lock: PUBLIC no longer executes
+        // the advisory-lock functions.
         const holder = connectPostgres(
-            urlWithSearchPath(FA_POSTGRES_URL, schema),
+            urlWithSearchPath(rootUrl, schema),
         );
         const documentLockKey = Number(await advisoryKey(
             'fusion.document.' + FLOW_PREFIX + id,
@@ -698,8 +722,10 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
                         : b.id.localeCompare(a.id),
             )[0];
         assert(liveHead !== undefined);
+        // The owner holds the row: the api login holds no
+        // UPDATE, so it locks no row of the ledger itself.
         const holder = connectPostgres(
-            urlWithSearchPath(FA_POSTGRES_URL, schema),
+            urlWithSearchPath(ownerUrl, schema),
         );
         let raced: Promise<[Response, Response]>
             | undefined;
@@ -894,7 +920,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
             () => {},
         );
         const probe = connectPostgres(
-            urlWithSearchPath(FA_POSTGRES_URL, schema),
+            urlWithSearchPath(rootUrl, schema),
         );
         const flowId = generateIdentifier();
         try {

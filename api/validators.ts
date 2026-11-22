@@ -553,10 +553,7 @@ export function validateIdentityPiiEntity(
 }
 
 const IDENTITY_CREDENTIAL_BODY_KEYS:
-    readonly string[] = [
-    'identity_id', 'kind', 'status',
-    'secret', 'at',
-];
+    readonly string[] = ['identity_id', 'kind', 'status', 'at'];
 
 export function validateIdentityCredentialEntity(
     body: Record<string, unknown>,
@@ -578,7 +575,6 @@ export function validateIdentityCredentialEntity(
         identity_id: pickIdentifier(body, 'identity_id'),
         kind,
         status,
-        secret: pickString(body, 'secret'),
         at: validateTimestampField(
             body, 'at', 'IdentityCredentialEntity',
         ),

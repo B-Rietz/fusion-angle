@@ -6,6 +6,7 @@ import {
     assertThrows,
 } from '@std/assert';
 import { EntityNotFoundError } from '../api/db.ts';
+import type { VisiblePair } from '../api/db.ts';
 import { handleRequest } from '../api/api.ts';
 import { GET, PUT } from './in-page-facade.ts';
 import {
@@ -24,7 +25,6 @@ import {
 } from '../shared/types.ts';
 import type {
     WorkOrderFlowGraph,
-    MessagePairEntity,
 } from '../shared/types.ts';
 import { ValidationError } from '../shared/types.ts';
 import {
@@ -363,11 +363,11 @@ function workOrderCreateBody(
 // arrival-order dependency, the H7 hazard class): filter by
 // document AND method instead.
 function documentRowAt(
-    messagePairs: readonly MessagePairEntity[],
+    messagePairs: readonly VisiblePair[],
     prefix: string,
     name: string,
     excludeId?: string,
-): MessagePairEntity | undefined {
+): VisiblePair | undefined {
     return messagePairs.find(
         r => r.path === prefix
             && r.name === name

@@ -31,6 +31,7 @@ import type {
     CollectionHeadRead,
     StorageBackend,
     Tx,
+    VisiblePair,
 } from '../api/db.ts';
 import { MEMBERSHIPS_PATH } from '../api/memberships.ts';
 import { canonicalPath } from '../api/message-pair.ts';
@@ -574,14 +575,12 @@ function lawTransactionWatched(organization: string): {
         && contains['organization_id'] === organization;
     const hooked = (tx: Tx): Tx => ({
         ...tx,
-        getCollectionHeadPairsContaining: async <
-            T extends { id: string },
-        >(
+        getCollectionHeadPairsContaining: async (
             path: string,
             contains: Readonly<Record<string, string>>,
-        ): Promise<T[]> => {
+        ): Promise<VisiblePair[]> => {
             const heads = await tx
-                .getCollectionHeadPairsContaining<T>(
+                .getCollectionHeadPairsContaining(
                     path, contains,
                 );
             const hook = organizationRead(path, contains)
@@ -590,11 +589,11 @@ function lawTransactionWatched(organization: string): {
             if (hook !== undefined) await hook();
             return heads;
         },
-        getCollectionHeadPairsBatch: async <
-            T extends { id: string },
-        >(reads: readonly CollectionHeadRead[]): Promise<T[][]> => {
+        getCollectionHeadPairsBatch: async (
+            reads: readonly CollectionHeadRead[],
+        ): Promise<VisiblePair[][]> => {
             const answers = await tx
-                .getCollectionHeadPairsBatch<T>(reads);
+                .getCollectionHeadPairsBatch(reads);
             const hook = reads.some((read) => 'contains' in read
                 && organizationRead(read.path, read.contains))
                 ? take()
@@ -606,14 +605,12 @@ function lawTransactionWatched(organization: string): {
     const counted = (tx: Tx): Tx => {
         const view: Tx = {
             ...tx,
-            getCollectionHeadPairsBatch: <
-                T extends { id: string },
-            >(
+            getCollectionHeadPairsBatch: (
                 reads: readonly CollectionHeadRead[],
-            ): Promise<T[][]> => {
+            ): Promise<VisiblePair[][]> => {
                 batches += 1;
                 lawTx = view;
-                return tx.getCollectionHeadPairsBatch<T>(reads);
+                return tx.getCollectionHeadPairsBatch(reads);
             },
         };
         return view;

@@ -1,10 +1,10 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import {
     EntityNotFoundError,
     ForeignOrganizationError,
 } from './db.ts';
 import type {
-    Id, MessagePairEntity, StateEntity,
+    Id, StateEntity,
 } from '../shared/types.ts';
 import {
     pickString,
@@ -459,7 +459,7 @@ export async function workOrderHeadFor(
     workOrderId: Id,
 ): Promise<{
     readonly version: WorkOrderVersion,
-    readonly pair: MessagePairEntity,
+    readonly pair: VisiblePair,
 } | null> {
     const pair = await db.messagePairs.getHeadPair(
         canonicalPath(organization, '/work-orders/'),
@@ -471,7 +471,7 @@ export async function workOrderHeadFor(
     return { version: versionOf(pair), pair };
 }
 
-function versionOf(pair: MessagePairEntity): WorkOrderVersion {
+function versionOf(pair: VisiblePair): WorkOrderVersion {
     const body = responseRecordOf(pair.response);
     if (body === undefined) {
         throw new Error(

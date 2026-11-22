@@ -76,13 +76,13 @@ async function passwordUserCtx() {
         name: 'Demo', email: 'demo@example.com',
         phone: '555-0100', bio: 'demo user',
     });
+    const phc = await testHashPassword('s3cret');
     await seedIdentityCredential(db, 'XXZruirZyAOoRpNxaDnpSA'
         , 'WeXjAaAxGSpLpamfEuvcww', {
         identity_id: 'XXZruirZyAOoRpNxaDnpSA', kind: 'password',
         status: 'set',
-        secret: await testHashPassword('s3cret'),
         at: '2026-06-03T00:00:00.000000Z',
-    });
+    }, phc);
     const ctx = inPageContext(
         db, await devToken('anonymous'));
     return { db, ctx };

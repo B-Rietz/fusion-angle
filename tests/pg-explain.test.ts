@@ -8,30 +8,31 @@ import { connectPostgres } from
 import {
     COLLECTION_HEAD_PAIRS_CONTAINING_SQL,
     COLLECTION_HEAD_PAIRS_SQL,
-    ORGANIZATION_ROW_FOR_SHARE_SQL,
-    ORGANIZATION_ROW_FOR_UPDATE_SQL,
     PostgresBackend,
     collectionHeadBatchStatement,
 } from '../api/backend-postgres.ts';
-import { ORGANIZATIONS_PATH } from
-    '../api/organization-hold.ts';
-import { BODY_INDEXED_PATH } from
-    '../api/schema-postgres.ts';
+import {
+    BODY_INDEXED_PATH,
+    ORGANIZATION_ROW_FOR_SHARE_BODY,
+    ORGANIZATION_ROW_FOR_UPDATE_BODY,
+} from '../api/schema-postgres.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
 import { serializeWire } from
     '../shared/http-message/wire-codec.ts';
 import { Octets } from
     '../shared/http-message/octets.ts';
-import {
-    decodeIdentifier,
-    NIL_IDENTIFIER,
-} from '../shared/identifier.ts';
+import { decodeIdentifier } from '../shared/identifier.ts';
 import { ledgerFields } from './ledger-row.ts';
+import {
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live EXPLAIN pins for schema indexes. ./validate stays
-// Postgres-free: skip when FA_POSTGRES_URL is unset. Private
+// Postgres-free: skip when FA_POSTGRES_OWNER_URL is unset. Private
 // schema per file; do not share schemas across files.
 
-const FA_POSTGRES_URL = Deno.env.get('FA_POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const IDEA_COLLECTION = '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/';
@@ -71,10 +72,6 @@ function schemaName(): string {
         throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -145,7 +142,7 @@ async function storedRow(
     request: string,
     response: string,
     method: string,
-): Promise<{ id: string } & Record<string, string>> {
+): Promise<MessagePairEntity> {
     const id = id22(n);
     return {
         id,
@@ -359,24 +356,22 @@ function assertDocumentWalkPlan(text: string): void {
     assertNotMatch(text, /Seq Scan/);
 }
 
-if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'postgres explain skipped without FA_POSTGRES_URL',
-        { ignore: true }, // FA_POSTGRES_URL is unset
+        'postgres explain skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(FA_POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const ideaId = id22(IDEA_N);
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createFencedSchema(sql, schema);
         await backend.ensureTable();
         await seedRows(backend);
         await sql.query`ANALYZE fa_message_pairs`;
@@ -384,11 +379,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }
@@ -644,12 +635,14 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
     // the planner takes fa_message_pairs_collection and
     // filters name, supersedes, and method (measured), so
     // the pin holds the index probe on path, not the
-    // planner's choice among them. The texts run unprepared,
-    // so the custom plan with the product's own binds is the
-    // plan.
+    // planner's choice among them. The product locks through
+    // the owner's functions, whose plans EXPLAIN cannot see,
+    // so the pin explains each function's own body as the
+    // owner it runs as. The texts run unprepared, so the
+    // custom plan with the product's own bind is the plan.
     for (const [mode, text] of [
-        ['share', ORGANIZATION_ROW_FOR_SHARE_SQL],
-        ['update', ORGANIZATION_ROW_FOR_UPDATE_SQL],
+        ['share', ORGANIZATION_ROW_FOR_SHARE_BODY],
+        ['update', ORGANIZATION_ROW_FOR_UPDATE_BODY],
     ] as const) {
         Deno.test(
             'the organization row ' + mode
@@ -657,11 +650,7 @@ if (FA_POSTGRES_URL === undefined || FA_POSTGRES_URL === '') {
             async () => {
                 const plans = await sql.unsafe<
                     Record<string, unknown>
-                >('EXPLAIN\n' + text, [
-                    ORGANIZATIONS_PATH,
-                    organizationIdFor(0),
-                    uuidTextOfIdentifier(NIL_IDENTIFIER),
-                ]);
+                >('EXPLAIN\n' + text, [organizationIdFor(0)]);
                 const plan = explainText(plans);
                 assertMatch(plan, /LockRows/);
                 assertMatch(

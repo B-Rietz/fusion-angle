@@ -1,6 +1,9 @@
 // Operator seed verb. Serve has no DDL; genesis
 // lives outside HTTP so credentials print once
-// on an empty database only.
+// on an empty database only. Once the seed has
+// committed, it names, as information, the
+// rights only a superuser can take back that
+// PUBLIC still holds.
 
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { PostgresBackend } from
@@ -31,11 +34,20 @@ import {
     scryptDerive,
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
+import {
+    type PublicHolding,
+    publicHoldings,
+} from './postgres-holdings.ts';
 
 const enc = new TextEncoder();
 
 const USAGE =
     'Usage: postgres-seed --bootstrap|--mock-data\n';
+
+// The seed has committed; only the information after it
+// failed.
+export const SEED_HOLDINGS_FAILED =
+    'seeded; the public holdings report failed';
 
 function faultCode(
     error: unknown,
@@ -102,6 +114,37 @@ export async function seedMain(
                     mode: parsed.mode,
                 }) + '\n',
             ));
+            let holdings: readonly PublicHolding[];
+            try {
+                holdings = await publicHoldings(sql);
+            } catch (error: unknown) {
+                const rec: {
+                    at: string;
+                    level: string;
+                    message: string;
+                    code?: string;
+                } = {
+                    at: logStampUtc(),
+                    level: 'warn',
+                    message: SEED_HOLDINGS_FAILED,
+                };
+                const code = faultCode(error);
+                if (code !== undefined) rec.code = code;
+                Deno.stderr.writeSync(enc.encode(
+                    JSON.stringify(rec) + '\n',
+                ));
+                return 0;
+            }
+            for (const holding of holdings) {
+                Deno.stderr.writeSync(enc.encode(
+                    JSON.stringify({
+                        at: logStampUtc(),
+                        level: 'info',
+                        message: 'public holds',
+                        holding,
+                    }) + '\n',
+                ));
+            }
         } finally {
             await sql.end();
         }
