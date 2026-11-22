@@ -513,8 +513,9 @@ Off the critical path; each with its oracle.
   TEST-PLAN case claims the feedback survives. Oracle: a
   Layer 1 test asserting the typed feedback reaches the
   transition
-- Class the ideas-list drop indicator. Walk `62291ec`
-  D37 BLOCKED: `buildIndicator`
+- Class the ideas-list drop indicator. The walk of
+  the build "Bind a genesis instance before WB11
+  submit" (31 Oct) scored D37 BLOCKED: `buildIndicator`
   (`web-app/app/drag-reorder.ts`) returns an unclassed
   inline `div`; compositor 4px `pointermove`s could
   not query a hysteresis flip. Oracle: the
