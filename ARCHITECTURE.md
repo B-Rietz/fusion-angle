@@ -70,6 +70,199 @@ compose. The Dockerfile `CMD` is
 && exec ./fusion-angle serve`: it maps the host's
 commit variable to `FA_GIT_SHA` and copies no other env.
 
+On Render, every path finds its services the same way:
+`discover_render_ids` (`bin/postgres-lib`) lists what
+TOKEN sees and refuses, listing what it found, unless
+there is exactly one Postgres, one Docker web service
+(WEB), and one Docker cron job service (OWNER, the
+owner service). The repository names none of them.
+Each path needs the `render` CLI signed in
+(`~/.render/cli.yaml`, unexpired) and `deno`.
+
+OWNER is the only service that holds the owner
+login's credential. The operator creates it once in
+the dashboard, from WEB's repository and branch, in
+the Postgres instance's region, so its jobs reach the
+database on the private network: Docker runtime,
+Docker Command `true`, schedule `0 0 1 1 *`, the
+smallest cron plan, Auto-Deploy Off in the creation
+form (the one command turns it on with WEB after the
+probes pass, step 10). Its environment
+holds one database credential, `FA_POSTGRES_URL`, the
+internal URL of an `fa_owner` member's login, and no
+signing key and no port; for the host step's one job
+it also holds, then loses, two more (Ledger roles).
+WEB's database credential is an `fa_api` login's
+`FA_POSTGRES_URL`; the old `POSTGRES_URL`, which holds
+the host login `fusion_angle`'s password, stays on WEB
+only until SHA is live, and the operator then deletes
+it. No job ever runs on WEB: the wipe, the seed, and
+the host step are each a one-off job on OWNER
+(`run_owner_job`, `bin/postgres-lib`, and
+`bin/render-host-step`). The Docker Command is never
+empty, since the image's `CMD` serves, and never an
+owner verb, since none is safe unwatched — `wipe`
+destroys and `seed` refuses a seeded database — so the
+yearly run does nothing. A job runs on its base
+service's latest successful build, so both of
+`./bin/deploy`'s `--commit` paths deploy OWNER at SHA
+before WEB, and `./bin/render-host-step` deploys
+OWNER at SHA before its job. The standalone guns
+(`--postgres render`) run their job on OWNER's latest
+build, and the seed gun then restarts WEB. Every
+caller that creates an owner job — the `--postgres`
+deploy, both guns, and `./bin/render-host-step` —
+first refuses while an owner job has not ended, through
+the one `refuse_unended_owner_job` (step 3 below).
+
+`./bin/deploy --render TOKEN --commit SHA --postgres
+mock-data|bootstrap` is the ledger's one deploy;
+`--postgres` on `--render` requires `--commit`. Each
+step waits, and nothing runs after a failure:
+
+1. SHA must equal `origin/master`.
+2. Discovery.
+3. OWNER's jobs are listed; while one has not ended
+   (`succeeded`, `failed`, and `canceled` have; any
+   other status, or none, has not), the command
+   refuses, naming it. A seed left running by an
+   earlier run's timed-out wait could otherwise commit
+   after this run's wipe.
+4. Auto-deploy off, on WEB then OWNER.
+5. OWNER deployed at SHA (`render deploys create`),
+   then the deploy wait (`wait_for_deploy`,
+   `bin/postgres-lib`): `render deploys list` every
+   5 s until that deploy ends, under
+   `DEPLOY_TIMEOUT_SEC` (1800 s), since the CLI's own
+   `--wait` has no bound. It must end `live`; a
+   `*_failed`, `canceled`, or `deactivated` deploy exits
+   1 naming it, and the bound exits 1 naming it as maybe
+   still running. That a cron service's deploy ends
+   `live`, and the list's shape, are not yet measured;
+   the 0i runbook
+   (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
+   `## Runbook`) reads the status from the owner
+   service's creation deploy before anything changes.
+6. The wipe job on OWNER.
+7. The seed job on OWNER. Its log must carry a line
+   holding `"root":"/migrations/0000-root"` (the
+   seed's `seeded` line, which also carries the root's
+   `pairHash`) that names SHA as its `gitSha` and the
+   run's mode as its `mode`, and the sign-ins; the
+   command prints that line, then the sign-ins. The
+   log window opens at the job's `createdAt` in its
+   `jobs create` answer, to the second, so Render's
+   clock sets it. Render may serve a finished job's
+   last lines late, so the log is read up to 12 times,
+   5 s apart (`JOB_LOG_READS`, `JOB_LOG_POLL_SEC` in
+   `bin/postgres-lib`), until the mark arrives.
+8. WEB deployed at SHA, through the same deploy wait.
+9. The probes: the pages 200 and `/api/organizations`
+   401 on both apexes, then `/status` 200 on both
+   naming SHA as its `git-sha`, then both `www.` hosts
+   301 to their apex.
+10. Auto-deploy on, on WEB then OWNER.
+11. The line naming where to revoke the API key.
+
+There is no `render restart`. Each failure exits 1
+naming what failed and, where there is one, the job,
+deploy, service, or host it acted on. An answer from
+Render in a shape the command cannot read names less:
+a `jobs create` answer that is not JSON stops at
+deno's own parse error, which names no step or job,
+and the exit trap then prints its rerun and
+auto-deploy lines, since the command creates both
+its jobs after the wipe is issued;
+one with no id says `<label> job id missing`; a
+`deploys create` answer with no id says `<label> deploy
+create on <service id> answered no id`, the label
+`owner` or `web`; a deploys list that is not a JSON
+array, has a row with no id, or gives the deploy no
+status says so, naming the deploy and the service; and
+an owner jobs list read before
+the wipe that is not readable says `owner jobs list is
+not readable`, naming no service id. A job or deploy
+wait that reaches its bound says the job or deploy may
+still be running and names it. A seed job that
+succeeded but whose log cannot be read, or lacks the root line after the last
+read, exits 1 naming the job and saying the seed may
+have committed and that its lines, sign-ins included,
+are in that job's log in the dashboard. A failure
+before the wipe leaves
+production's data and service untouched, the old build
+serving the old database: fix the cause and rerun. A
+failure at step 4 or 5 also leaves auto-deploy off (at
+step 4, either service may be off), and the last line
+names `./bin/deploy --render TOKEN --auto-deploy on`, the
+way to restore it instead of rerunning.
+
+From just before the wipe job is created until the
+probes pass, a failure also prints `Error: the
+database may be wiped; rerun ./bin/deploy --render TOKEN
+--commit <SHA> --postgres <MODE>`, with the run's own
+SHA and mode, and the site may error. The fix is to rerun
+that same command: it wipes and seeds again and prints
+new sign-ins, and those printed before are void. The
+rerun refuses while an earlier job still runs, so wait
+for a named job to end first. Turning auto-deploy on
+does not restore the database. When the line before
+says the seed may have committed, open that job's log
+in the dashboard first: if it holds the `seeded` line
+and the sign-ins, the seed committed, and the
+code-only deploy below finishes the cutover; otherwise
+rerun. If a line before that says the seed's root line
+does not name this run's `gitSha` and mode, a seed
+committed but not this run's: do not run the code-only
+deploy, which would serve a database another build or
+mode seeded, behind sign-ins this run never printed;
+rerun the `--postgres` command. If the rerun prints
+the same line, leave auto-deploy off and raise it: the
+owner service's jobs do not run the build its deploy
+names, and a rerun cannot fix that.
+
+`--commit SHA` without `--postgres` is the code-only
+deploy: the SHA guard, discovery, OWNER then WEB at
+SHA, and the probes. It changes no database and never
+touches auto-deploy. Once the root line and the
+sign-ins have printed, the seed has committed: when the
+WEB deploy or a probe then fails, and fails again on
+the rerun, the code-only deploy brings WEB to SHA
+against the reseeded database without another wipe;
+then `./bin/deploy --render TOKEN --auto-deploy on`.
+
+Auto-deploy is the command's to set, so that the push
+landing a ledger commit cannot deploy WEB onto the old
+database. `./bin/deploy --render TOKEN --auto-deploy
+off|on`, which takes no other option, runs discovery
+and sets WEB, then OWNER, through `render services
+update --auto-deploy=false|true -o json`, reading the
+setting from that update's own response, not from a
+second read: `autoDeployTrigger` must read `off` after
+off and `commit` (On Commit) after on. Where Render returns
+only the deprecated `autoDeploy`, it must read `no` or
+`yes`, and on prints `Warning: <service id> auto-deploy
+trigger unverified; confirm On Commit in the
+dashboard`: the operator opens that service's settings
+and confirms Auto-Deploy reads On Commit. The first
+refusal or mismatch exits 1 naming the service, before
+the next update. The `--postgres` path turns both off
+at step 4 and on only after the probes pass; a failure
+from step 4 on leaves them off (or, mid-update, either
+may be off), and the last line names `./bin/deploy
+--render TOKEN --auto-deploy on`.
+
+TOKEN is an argument of `./bin/deploy`, the guns, and
+`./bin/render-host-step`, so it is visible in `ps` for
+the whole run and saved in shell history. Inside each
+script it reaches only the `render` CLI, as
+`RENDER_API_KEY` on each `render` call, through the one
+`render()` in `bin/postgres-lib`; no other child —
+`git`, `curl`, `deno` — inherits it, nor a
+`RENDER_API_KEY` or `RENDER_TOKEN` the operator's shell
+already exports, and no command line the script builds
+carries it. Each Render path that exits 0 prints the
+dashboard link to revoke the key.
+
 postgres.js 4.1.1 is embedded behind
 `api/postgres-client.ts` only (named exception).
 localStorage holds UI preferences only — sidebar, log
@@ -113,9 +306,20 @@ The runtime `CMD` maps `RENDER_GIT_COMMIT` to
 commit log the binary embeds: a value that is not the
 build refuses with `FA_GIT_SHA is not the build`, naming
 both shas. The owner verbs, `seed` and `wipe`, run on
-Render as one-off jobs on the owner service, where
-`RENDER_GIT_COMMIT` is present; TODO.md item 0i has each
-job's start command map it as the `CMD` does.
+Render as one-off jobs on the owner service, and each
+job's start command maps `RENDER_GIT_COMMIT` as the
+`CMD` does: `env FA_GIT_SHA=$RENDER_GIT_COMMIT
+./render-out/fusion-angle <verb>` (`OWNER_START`,
+`bin/postgres-lib`), single-quoted so the operator's
+shell never expands it, and Render expands it inside
+the job. Render sets `RENDER_GIT_COMMIT` in a web
+service's one-off job (measured); in a cron service's
+it is not yet measured, and the first step of the 0i
+runbook (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
+`## Runbook`) measures it with a `printenv RENDER_GIT_COMMIT` job
+before anything changes. Without it the verb refuses
+the empty or unexpanded `FA_GIT_SHA` before it
+connects.
 
 ## Ledger roles
 
@@ -145,13 +349,78 @@ creates a login or handles a database password.
 The host's first login runs two fixed steps once
 (`compose-host-init.sql`, then
 `compose-superuser-init.sql`): it creates `fa_owner` and
-the owner login, and makes `fa_owner` the owner of the
-database and of schema `public`; then, where it is a
+the owner login, and makes `fa_owner` the owner of
+schema `public`, then of the database; then, where it is a
 superuser, it revokes four rights from PUBLIC —
 `plpgsql`, large-object creation, the advisory-lock
 functions, and catalog reads — and grants `plpgsql` and
 the catalog back to `fa_owner`. A host without a
 superuser keeps those four as its recorded seam.
+
+On Render the host's first login, `fusion_angle`, is no
+superuser, and the outside door is shut, so its step is
+a one-off job on the owner service: operator tooling,
+not product. `./bin/render-host-step TOKEN --commit SHA`
+checks that SHA is `origin/master`, runs discovery,
+refuses while an owner job has not ended, deploys
+OWNER at SHA, runs `bin/render-host-step.ts`
+as one job on OWNER, and waits for it. On success it
+reads the job's log as the deploy reads the seed's,
+until the `"step":"commit"` line, and prints its
+lines; a failed or canceled job exits 1 naming the job
+and its status (`Error: host-step job <id> failed`),
+and the step's own error line is only in that job's
+log in the dashboard. Two more exits are not a failed
+step. A wait that reaches its 180 s bound names the
+job as maybe still running: it may yet commit, so wait
+for it to end in the dashboard and read its log there.
+A job that succeeded but whose log cannot be read
+exits 1 saying it may have committed: it did, and its
+lines are in that job's log in the dashboard. Before
+the first seed a rerun of either is safe. The
+image copies that program, `deno.json`, and
+`deno.lock` to `./host/` and caches its dependencies
+at build; the start command runs with `--cached-only`,
+so the job never asks a registry, and holds no `$` and
+no secret.
+The job reads three variables of OWNER:
+`FA_HOST_POSTGRES_URL`, Render's internal URL for
+`fusion_angle`; `FA_POSTGRES_URL`, the owner login's;
+and `FA_API_POSTGRES_URL`, WEB's `FA_POSTGRES_URL`
+value. The first and last are on OWNER for this job
+alone, and the operator deletes them after it. The
+owner and api logins' names and passwords come from
+their URLs; a name must match `^fa_[a-z0-9_]+$` in at
+most 63 bytes and a password must be printable ASCII.
+The job computes a SCRAM-SHA-256 verifier for each
+password and sends only the verifier, so no password
+reaches the wire, the statement log, or `pg_authid`.
+After the commit it prints one JSON line per step,
+naming roles and the database, never a URL, password,
+or verifier; a failure prints one error line naming
+its step, and any error that is not Postgres's own
+nor the program's refusal prints only `host step
+failed`, since its text can carry the host URL with
+`fusion_angle`'s password. In one transaction, as
+`fusion_angle`, it creates `fa_owner` and the owner
+login; grants `fa_owner` to itself WITH SET TRUE,
+INHERIT FALSE; makes `fa_owner` the owner of schema
+`public`, then of the database — in that order, since
+once `fa_owner` owns the database `fusion_angle` no
+longer holds the CREATE on it that the schema's change
+of owner needs; as `fa_owner`, creates
+`fa_api` and the api login; grants CONNECT on the
+database to Render's `datadog`, `primaryuser`, and
+`render_conn`; and gives up its SET, keeping ADMIN.
+Each role is created only when absent and each login's
+password is set on every run, so a rerun before the
+first seed rotates the two passwords and changes
+nothing else. After the first seed `fusion_angle`
+cannot connect to the database — it owns it no longer,
+its `fa_owner` membership inherits nothing, and the
+seed revokes CONNECT from PUBLIC — so a rerun is
+refused at connect and changes nothing, and the step
+cannot rotate a password again.
 
 `seed` runs as a member of `fa_owner`, in one owner
 transaction: it creates each absent `fa_` role, revokes
@@ -611,6 +880,32 @@ through notification channels. Named non-void exceptions:
   owner-only ledger; `fa_api` reads none of them —
   `tests/pg-fence.test.ts`,
   `tests/api-pii-tombstone.test.ts`
+- On Render the host login, `fusion_angle`, keeps
+  ADMIN on `fa_owner` (it created it), with no SET and
+  no INHERIT: it holds none of the owner's rights, but
+  can grant them back to itself from any database it
+  can reach, and Render's own URLs carry its password —
+  `tests/pg-render-host-step.test.ts` ('the host step
+  lands whole as a non-superuser host')
+- On Render PUBLIC keeps the four superuser rights —
+  `plpgsql`, large-object creation, the advisory-lock
+  functions, and catalog reads — since no superuser is
+  offered; the seed reports them as `publicHoldings` —
+  `tests/pg-fence.test.ts` ('seed: seed reports what
+  PUBLIC still holds')
+- No route rotates a Render login's password after the
+  first seed: the host step rotates both only before
+  it, and afterwards `fusion_angle` cannot connect to
+  the database (it owns it no longer, its membership
+  inherits nothing, and PUBLIC has lost CONNECT) —
+  `tests/pg-fence.test.ts` ('seed: a foreign login
+  cannot connect', a login that inherits no CONNECT)
+- A failed `ALTER ROLE … PASSWORD '<verifier>'` in the
+  host step can be written whole to Render's server
+  log: `log_min_error_statement` is a superuser's to
+  lower. It is a salted SCRAM verifier, never a
+  password — `tests/render-host-step.test.ts` ('host
+  statements carry verifiers, never passwords')
 - Chrome replaces the client's user-agent: the client
   sends `user-agent: fusion-angle/<sha>`, and Chrome's
   `fetch` silently sends its own `User-Agent` instead

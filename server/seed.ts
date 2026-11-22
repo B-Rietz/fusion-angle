@@ -6,6 +6,7 @@
 import type { BackedDbAdapter } from
     '../api/db-backed.ts';
 import {
+    type LandedSeed,
     postBootstrap,
     postMockDataLoad,
     type SeededCredentials,
@@ -186,7 +187,7 @@ export async function seedEmptyDatabase(
     adapter: BackedDbAdapter,
     mode: SeedMode,
     options?: { readonly hashPassword?: SeedPasswordHasher },
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const hash = options?.hashPassword
         ?? serialPasswordHasher();
     if (mode === 'bootstrap') {
@@ -199,15 +200,18 @@ export async function seedEmptyDatabase(
     });
 }
 
+// Reveals the sign-ins, then resolves to the root pair's
+// hash in hex, for the seed's `seeded` line.
 export async function seedPostgres(
     sql: SqlClient,
     adapter: BackedDbAdapter,
     mode: SeedMode,
     options: SeedRunOptions,
-): Promise<void> {
+): Promise<string> {
     await assertEmptyDatabase(sql);
-    const creds = await seedEmptyDatabase(
+    const seed = await seedEmptyDatabase(
         adapter, mode, options,
     );
-    writeSeededCredentials(creds, options.write);
+    writeSeededCredentials(seed, options.write);
+    return seed.rootPairHashHex;
 }

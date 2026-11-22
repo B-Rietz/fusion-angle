@@ -799,8 +799,9 @@ export async function signIn(
     );
 }
 
-// A dead CDP socket strands every in-flight send —
-// CdpClient never rejects its pending map on close.
+// A CDP send has no deadline of its own: a socket that
+// closes rejects it, but a live one that never replies
+// strands it.
 // ./test-browser gates ./crank, where a hang is
 // strictly worse than a failure: a failure names the
 // test, a hang names nothing and takes the whole

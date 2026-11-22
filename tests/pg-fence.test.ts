@@ -25,7 +25,7 @@ import {
     LARGE_OBJECT_CREATORS,
     publicHoldings,
 } from '../server/postgres-holdings.ts';
-import { seedPostgres } from '../server/seed.ts';
+import { SEED_NONEMPTY, seedPostgres } from '../server/seed.ts';
 import { SEED_HOLDINGS_FAILED } from '../server/postgres-seed.ts';
 import { wipePostgres } from '../server/postgres-wipe.ts';
 import { testHashPassword } from './mock-seed.ts';
@@ -681,19 +681,130 @@ if (OWNER_URL === undefined || OWNER_URL === ''
         });
     });
 
+    // The seed's one `seeded` line names the root it landed:
+    // its path and name, and its stored pair hash in hex.
+    Deno.test('seed: the seeded line names the root it landed',
+    async () => {
+        await withSeedDatabase(async (_root, ownerOnSeed) => {
+            const run = await verbRun(
+                'server/postgres-seed.ts',
+                ['--bootstrap'],
+                ownerOnSeed,
+            );
+            assertStrictEquals(run.code, 0);
+            assertNamesBuild(run.records);
+            const seeded = run.records.filter(
+                (record) => record.message === 'seeded',
+            );
+            assertStrictEquals(seeded.length, 1);
+            const line = seeded[0]!;
+            assertEquals(Object.keys(line).sort(), [
+                'at', 'gitSha', 'level', 'message', 'mode',
+                'pairHash', 'root',
+            ]);
+            const owner = connectPostgres(ownerOnSeed);
+            let stored: readonly { pair_hash: string }[];
+            try {
+                stored = [...await owner.query<{ pair_hash: string }>`
+                    SELECT encode(pair_hash, 'hex') AS pair_hash
+                    FROM fa_message_pairs
+                    WHERE path = '/migrations/'
+                      AND name = '0000-root'
+                `];
+            } finally {
+                await owner.end();
+            }
+            assertStrictEquals(stored.length, 1);
+            assertEquals(
+                [line.level, line.mode, line.root, line.pairHash],
+                [
+                    'info',
+                    'bootstrap',
+                    '/migrations/0000-root',
+                    stored[0]!.pair_hash,
+                ],
+            );
+        });
+    });
+
+    // The deploy finds the seed's root line by the lib's mark,
+    // then requires the run's build and mode in it: the raw
+    // bytes the seed writes must hold all three as written.
+    Deno.test('seed: the raw seeded line holds the deploy\'s marks',
+    async () => {
+        await withSeedDatabase(async (_root, ownerOnSeed) => {
+            const run = await verbRun(
+                'server/postgres-seed.ts',
+                ['--bootstrap'],
+                ownerOnSeed,
+            );
+            assertStrictEquals(run.code, 0);
+            const marked = run.lines.filter((line) =>
+                line.includes(rootLineMark()));
+            assertStrictEquals(marked.length, 1);
+            for (const field of [
+                `"gitSha":"${TEST_GIT_SHA}"`,
+                '"mode":"bootstrap"',
+            ]) {
+                assert(marked[0]!.includes(field), field);
+            }
+        });
+    });
+
+    // A guard that stays green: a seed refused on a non-empty
+    // database lands no root, so it writes no `seeded` line.
+    Deno.test('seed: a non-empty database writes no seeded line',
+    async () => {
+        await withSeedDatabase(async (_root, ownerOnSeed) => {
+            const owner = connectPostgres(ownerOnSeed);
+            try {
+                await seedBootstrap(owner);
+            } finally {
+                await owner.end();
+            }
+            const run = await verbRun(
+                'server/postgres-seed.ts',
+                ['--bootstrap'],
+                ownerOnSeed,
+            );
+            assertStrictEquals(run.code, 1);
+            assertNamesBuild(run.records);
+            assertEquals(
+                run.records.map((record) => [
+                    record.level, record.message,
+                ]),
+                [['error', SEED_NONEMPTY]],
+            );
+        });
+    });
+
     // Group `owner`. What an owner verb creates, fa_owner
     // owns; run with the api login, it changes nothing.
+    // The mark bin/postgres-lib greps a seed job's log for.
+    function rootLineMark(): string {
+        const found = Deno.readTextFileSync('bin/postgres-lib')
+            .match(/^ROOT_LINE_MARK='([^']+)'$/m);
+        if (found === null) {
+            throw new Error('bin/postgres-lib has no ROOT_LINE_MARK');
+        }
+        return found[1]!;
+    }
+
     async function verbRun(
         script: string,
         args: readonly string[],
         postgresUrl: string,
     ): Promise<{
         readonly code: number;
+        readonly lines: readonly string[];
         readonly records: readonly {
             readonly level: string;
             readonly message: string;
             readonly gitSha?: string;
             readonly code?: string;
+            readonly mode?: string;
+            readonly root?: string;
+            readonly pairHash?: string;
         }[];
     }> {
         const ran = await new Deno.Command(Deno.execPath(), {
@@ -710,16 +821,20 @@ if (OWNER_URL === undefined || OWNER_URL === ''
             stdout: 'null',
             stderr: 'piped',
         }).output();
-        const records = new TextDecoder().decode(ran.stderr)
+        const lines = new TextDecoder().decode(ran.stderr)
             .split('\n')
-            .filter((line) => line.startsWith('{'))
+            .filter((line) => line.startsWith('{'));
+        const records = lines
             .map((line) => JSON.parse(line) as {
                 readonly level: string;
                 readonly message: string;
                 readonly gitSha?: string;
                 readonly code?: string;
+                readonly mode?: string;
+                readonly root?: string;
+                readonly pairHash?: string;
             });
-        return { code: ran.code, records };
+        return { code: ran.code, lines, records };
     }
 
     // Every line an owner verb writes once it has read

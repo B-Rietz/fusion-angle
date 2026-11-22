@@ -49,12 +49,11 @@ function freshLedgerPath(): string {
 // to label a sample. The result cache is handed /dev/null
 // for its root (tests/sha-result-cache-isolation.test.ts).
 async function spawned(
-    command: string,
     args: string[],
     ledger: string,
     env: Record<string, string> = {},
 ): Promise<Spawned> {
-    const output = await new Deno.Command(command, {
+    const output = await new Deno.Command('sh', {
         args,
         signal: AbortSignal.timeout(SPAWN_BOUND_MS),
         env: {
@@ -102,7 +101,7 @@ function runTimed(
     env: Record<string, string> = {},
 ): Promise<Spawned> {
     return spawned(
-        'sh', ['-c', SOURCE_THE_TIMER + script], ledger, env,
+        ['-c', SOURCE_THE_TIMER + script], ledger, env,
     );
 }
 
@@ -269,7 +268,6 @@ Deno.test('timed leaves the caller its own errexit setting',
 async () => {
     const ledger = freshLedgerPath();
     const result = await spawned(
-        'sh',
         [
             '-c',
             '. ./bin/duration-lib;'

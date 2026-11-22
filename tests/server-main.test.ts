@@ -302,7 +302,12 @@ Deno.test('help answers without FA_GIT_SHA', async () => {
         [
             [0, 'Usage: postgres-seed --bootstrap|--mock-data\n', ''],
             [0, 'Usage: postgres-wipe [--print-start-command]\n', ''],
-            [0, './render-out/fusion-angle wipe', ''],
+            [
+                0,
+                'env FA_GIT_SHA=$RENDER_GIT_COMMIT'
+                    + ' ./render-out/fusion-angle wipe',
+                '',
+            ],
         ],
     );
 });

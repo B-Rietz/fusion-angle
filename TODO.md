@@ -43,10 +43,17 @@ code comments cite; specs and plans written before the
   and the seed refuse a master-era database —
   `message_pairs` and its `schema_marker` row — and one
   a pre-0h ledger binary seeded, saying to wipe (item
-  0h). So every
-  live ledger takes `./bin/postgres-wipe` then
-  `./bin/postgres-seed`, or the Render equivalents
-  through `./bin/deploy`, and with it arrive the exact-read
+  0h). So the live ledger is wiped and reseeded by the
+  0i runbook
+  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
+  `## Runbook`): the operator creates the owner service,
+  a Docker cron job service on which every owner verb
+  runs as a one-off job; runs the host step,
+  `./bin/render-host-step TOKEN --commit SHA`; then the
+  one command, `./bin/deploy --render TOKEN --commit SHA
+  --postgres mock-data`, which wipes and seeds on the
+  owner service and deploys the web service at SHA.
+  With it arrive the exact-read
   shapes (Spec Decision 8: invitation `state` on the
   head, PII at `('/identities/<id>/', 'pii')`, token
   `name = jti`, no `/identity-tokens/`), which
@@ -56,9 +63,11 @@ code comments cite; specs and plans written before the
   (`WHERE path = '/invitations/'`). Oracle: every live
   database has been wiped and reseeded after the ledger
   store's landing, and holds `/migrations/0000-root`.
-  Each Render job start command — seed and wipe — maps
-  `FA_GIT_SHA="$RENDER_GIT_COMMIT"` as the web `CMD`
-  does: the owner verbs run as one-off jobs on the
+  Each Render job start command — seed and wipe — is
+  `env FA_GIT_SHA=$RENDER_GIT_COMMIT
+  ./render-out/fusion-angle <verb>` (`OWNER_START`,
+  `bin/postgres-lib`), mapping the variable as the web
+  `CMD` does: the owner verbs run as one-off jobs on the
   Render owner service, where `RENDER_GIT_COMMIT` is
   present, and each refuses without a `FA_GIT_SHA` that
   is the build.
@@ -120,19 +129,22 @@ code comments cite; specs and plans written before the
   settles whether the archiver's view also applies item
   2's hiding rule, so an archive never holds removed PII.
   Cross-environment blocking, so
-  `./bin/deploy --render TOKEN --postgres mock-data` can
-  never wipe the tenant database from a laptop. No
-  connection reaches the database from outside its
-  host's private network — essential before launch. On
-  Render that is an emptied `ipAllowList`, which holds
-  `0.0.0.0/0` today; the brainstorm confirms an empty
-  list refuses every outside address and leaves the
-  private network alone. Nothing of ours needs the
+  `./bin/deploy --render TOKEN --commit SHA --postgres
+  mock-data` can never wipe the tenant database from a
+  laptop. No connection reaches the database from
+  outside its host's private network — essential before
+  launch. On Render that is an empty `ipAllowList`,
+  which the operator has emptied (external access is
+  closed); the brainstorm confirms an empty list
+  refuses every outside address and leaves the private
+  network alone. Nothing of ours needs the
   outside door: on Render, seed and wipe already run as
-  jobs inside it (`bin/postgres-seed:168-171`,
-  `bin/postgres-wipe:127-130`). Item 0f refuses a foreign
-  login — one that belongs to none of our roles — and
-  this keeps the port out of its reach. Error logs as
+  one-off jobs inside it, on the owner service, a cron
+  job service that alone holds an `fa_owner` member's
+  URL (`run_owner_job`, `bin/postgres-lib`). Item 0f
+  refuses a foreign login — one that belongs to none of
+  our roles — and this keeps the port out of its
+  reach. Error logs as
   one JSON object per line, as the request log already
   is (`server/http-server.ts:597-626`):
   `api/api.ts:362-369` ('fence read failed') and

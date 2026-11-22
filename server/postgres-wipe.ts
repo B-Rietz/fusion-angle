@@ -45,8 +45,11 @@ export async function wipePostgres(
     );
 }
 
+// bin/postgres-lib's owner start command for the wipe; the
+// `$` is Render's to expand in the job.
 export function renderWipeStartCommand(): string {
-    return './render-out/fusion-angle wipe';
+    return 'env FA_GIT_SHA=$RENDER_GIT_COMMIT'
+        + ' ./render-out/fusion-angle wipe';
 }
 
 const SAFE_WIPE_MESSAGES: ReadonlySet<string> = new Set([

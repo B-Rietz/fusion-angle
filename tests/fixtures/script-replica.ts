@@ -21,6 +21,9 @@ import { dirname, join } from '@std/path';
 // The shell each script's first line names. A relative
 // program path would be resolved against this checkout,
 // so a replica's script is handed to the shell by name.
+// A spawn spells it where it stands, as its program:
+// tests/fail-closed-spawn.test.ts reads each spawn's
+// command as a literal.
 export const SHELL = '/bin/bash';
 
 // A spawn that outlasts this is hung, not slow. The
@@ -199,7 +202,7 @@ export async function runInReplica(
     args: readonly string[],
     env: Record<string, string>,
 ): Promise<Run> {
-    const output = await new Deno.Command(SHELL, {
+    const output = await new Deno.Command('/bin/bash', {
         args: [script, ...args],
         cwd: repository.repo,
         clearEnv: true,

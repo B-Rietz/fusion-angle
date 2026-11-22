@@ -56,7 +56,8 @@ Deno.test('render wipe command names the operator tool',
 () => {
     assertStrictEquals(
         renderWipeStartCommand(),
-        './render-out/fusion-angle wipe',
+        'env FA_GIT_SHA=$RENDER_GIT_COMMIT'
+            + ' ./render-out/fusion-angle wipe',
     );
 });
 

@@ -25,15 +25,16 @@ Options:
   --mock-data   Seed mock data
   --help       Show this help message
 
-render: TOKEN must see exactly one Postgres and
-one web service. render CLI, not curl.
-local: docker compose run --rm seed MODE.
+render: TOKEN must see exactly one Postgres, one
+web service, and one cron job service, which runs
+the seed. render CLI, not curl.
+local: docker compose run --build --rm seed MODE.
 Development gun.
 USAGE
 }
 
 POSTGRES_TARGET=''
-TOKEN=''
+RENDER_TOKEN=''
 BOOTSTRAP=false
 MOCK_DATA=false
 
@@ -67,13 +68,13 @@ while [ $# -gt 0 ]; do
             exit 1
             ;;
         *)
-            if [ -n "$TOKEN" ]; then
+            if [ -n "$RENDER_TOKEN" ]; then
                 echo "Error: unexpected argument:" \
                     "$1" >&2
                 usage >&2
                 exit 1
             fi
-            TOKEN="$1"
+            RENDER_TOKEN="$1"
             shift
             ;;
     esac
@@ -118,14 +119,14 @@ case "$POSTGRES_TARGET" in
 esac
 
 if [ "$POSTGRES_TARGET" = "render" ] \
-    && [ -z "$TOKEN" ]; then
+    && [ -z "$RENDER_TOKEN" ]; then
     echo "Error: TOKEN is required" >&2
     usage >&2
     exit 1
 fi
 
 if [ "$POSTGRES_TARGET" = "local" ] \
-    && [ -n "$TOKEN" ]; then
+    && [ -n "$RENDER_TOKEN" ]; then
     echo "Error: unexpected argument" >&2
     usage >&2
     exit 1
@@ -143,7 +144,7 @@ if [ "$POSTGRES_TARGET" = "local" ]; then
         exit 1
     fi
     exec docker compose -f "$ROOT/compose.yaml" \
-        run --rm seed "$MODE"
+        run --build --rm seed "$MODE"
 fi
 
 if ! command -v deno >/dev/null; then
@@ -151,8 +152,6 @@ if ! command -v deno >/dev/null; then
     exit 1
 fi
 
-export RENDER_API_KEY="$TOKEN"
-unset TOKEN
 assert_render_cli
 
 cleanup() {
@@ -164,27 +163,23 @@ TMP=$(mktemp -d \
 trap cleanup EXIT
 
 discover_render_ids
+refuse_unended_owner_job
 
-render jobs create "$SERVICE_ID" \
-    --start-command \
-    "./render-out/fusion-angle seed ${MODE}" \
-    --confirm -o json > "$TMP/seed-created.json"
+run_owner_job seed "$REVEAL_TIMEOUT_SEC" seed "$MODE"
 
-JOB_ID=$(job_id_from \
-    "$TMP/seed-created.json" seed)
-SEED_START=$(start_rfc3339)
-wait_for_job "$JOB_ID" "$REVEAL_TIMEOUT_SEC" seed
+read_job_log seed "$OWNER_JOB_ID" "$OWNER_JOB_CREATED" \
+    "$ROOT_LINE_MARK" "$TMP/logs.txt"
+if ! print_reveal_lines "$TMP/logs.txt"; then
+    echo "Error: seed job ${OWNER_JOB_ID} log lacks the" \
+        "sign-ins" >&2
+    job_log_failed seed "$OWNER_JOB_ID"
+fi
 
-render logs --resources "$JOB_ID" \
-    --start "$SEED_START" \
-    --direction forward --limit 100 \
-    -o json > "$TMP/logs.json"
-flatten_render_logs "$TMP/logs.json" \
-    "$TMP/logs.txt"
-print_reveal_lines "$TMP/logs.txt"
-
-render restart "$SERVICE_ID" --confirm \
-    -o json > "$TMP/restart.json"
+if ! render restart "$SERVICE_ID" --confirm \
+    -o json > "$TMP/restart.json"; then
+    echo "Error: restart of ${SERVICE_ID} failed" >&2
+    exit 1
+fi
 
 echo "Revoke the API key at ${DASHBOARD_KEYS}" >&2
 exit 0

@@ -14,7 +14,9 @@ Claude Code reads it through `CLAUDE.md`, a one-line
 ./bin/test check|lint|schema|api-docs
 ./bin/deploy --local PORT --postgres mock-data|bootstrap
 ./bin/deploy --render TOKEN --commit SHA
-./bin/deploy --render TOKEN --postgres mock-data|bootstrap
+./bin/deploy --render TOKEN --commit SHA --postgres mock-data|bootstrap
+./bin/deploy --render TOKEN --auto-deploy off|on
+./bin/render-host-step TOKEN --commit SHA  # before the first seed
 ./bin/build            # executable ZIP to ~/Desktop/
 ./bin/build --no-zip dir/
 ./bin/worktree-add SLUG # .worktrees/SLUG, branch SLUG
@@ -36,11 +38,17 @@ Deno 2.9.8 runs `./bin/test`, `./bin/test validate`,
 `./bin/build`, `./bin/test browser`, `./bin/measure`,
 `./bin/develop`, and both generators, each
 invoking the `deno` CLI directly.
-`postgres-lib`'s eight inline programs pipe
-into `deno run --frozen` on stdin. `./bin/deploy`
-composes the walk origin, and `./bin/serve` execs
-the `deno compile` binary, which embeds the
-runtime — neither calls `deno` itself.
+`postgres-lib`'s eleven inline programs pipe
+into `deno run --frozen` on stdin, and every
+`./bin/deploy --render` runs some of them through the
+lib. `./bin/deploy`'s own one, `status_sha_of`, pipes
+the same way when a `--commit` probe reads the build
+`/status` names. `./bin/deploy --local` runs
+`./bin/test validate`, `./bin/test postgres`, and
+`./bin/test browser`, then composes the walk origin.
+`./bin/serve` execs the `deno compile` binary,
+which embeds the runtime, and never calls `deno`
+itself.
 
 Deno is the only server-side runtime this repository uses;
 the browser is the other, and runs the pages. No script
@@ -57,11 +65,12 @@ no `node` binary on `PATH` at all.
 
 **Commit before building, and before testing.** Every
 form of `./bin/test`, `bin/test-postgres`,
-`bin/test-browser`, `./bin/build`, and `./bin/deploy`
-refuse a working directory that is not clean, before
-any work, with one message from `bin/clean-tree-lib`:
-commit, then run; amend the commit to fix what a run
-finds. `./bin/test`, `./bin/build`, and `./bin/deploy` take
+`bin/test-browser`, `./bin/build`, `./bin/deploy`, and
+`./bin/render-host-step` refuse a working directory that
+is not clean, before any work, with one message from
+`bin/clean-tree-lib`: commit, then run; amend the commit
+to fix what a run finds. `./bin/test`, `./bin/build`,
+`./bin/deploy`, and `./bin/render-host-step` take
 arguments, and answer `--help` and a usage error on any
 tree; the two door scripts take no arguments and read
 none.
@@ -210,7 +219,8 @@ under `api/`, `client/`, `web-app/`, `tests/`, and `shared/`,
 then `generate-schema-svg --check` and
 `generate-api-documentation --check`, both `deno run`.
 Clean tree for every form of `./bin/test`, its two door
-scripts, `./bin/build`, and `./bin/deploy`: each calls
+scripts, `./bin/build`, `./bin/deploy`, and
+`./bin/render-host-step`: each calls
 `require_clean_tree` once its arguments are read, and
 it lists what `git status --porcelain
 --untracked-files=normal` listed, so no git setting
@@ -330,6 +340,11 @@ In this checkout a test reaches `--help` and a usage
 error and nothing else, and hands the script
 `GIT_DIR=/dev/null`, which is no repository: a case that
 got past the arguments would be refused on any tree.
+`./bin/deploy` and `./bin/render-host-step` alone run
+here past their arguments, and only under
+`tests/fixtures/fail-closed-tools.ts`, whose
+`git` is a stub: the clean-tree door is answered by the
+test's own table, never by this checkout's tree.
 `tests/sha-result-cache-isolation.test.ts` pins that as
 well.
 
@@ -578,9 +593,36 @@ when asked.
   listener a running commit), `toolchain-env.ts`
   (`PATH`, `HOME`, and `DENO_DIR`, the whole env a
   `clearEnv` child inherits, so an absence it meets is
-  the test's), and `head-sha.ts` (the sha this
-  checkout's HEAD names, for a pin on what a launcher
-  reads from git);
+  the test's), `fail-closed-tools.ts` (run a script that
+  can reach Render for one body, with no ambient
+  variable but `PATH` and `DENO_DIR`, a temp `HOME`
+  and `TMPDIR`, `/dev/null` for the result cache's
+  root, the timer's ledger, and `GIT_DIR`, and
+  recording `render`, `git`,
+  `curl`, `docker`, and `sleep` stubs first on `PATH`
+  that answer only the longest argv prefix a test's
+  table names, an answer's `then` replies going to its
+  later calls in order, and otherwise exit 97;
+  `withFailClosedTools`
+  hands a body `answer` for that table, `run` for
+  the script and its argv, `runWith` for the same
+  with named `FA_` variables, `calls()` and `argvs()`
+  for each recorded call, and `keyHolders()` for the
+  tools, a `deno` that records and then runs the real
+  one among them, that saw `RENDER_API_KEY` or
+  `RENDER_TOKEN` set, never its value; the only way
+  a test may spawn `./bin/deploy`, a gun,
+  `./bin/render-host-step`, or `render`, itself or
+  through a fixture that spawns, but one:
+  `tests/clean-tree-cli.test.ts` runs a replica's copy
+  of `./bin/deploy` through `script-replica.ts`, beside
+  stand-ins for `render`, `curl`, `docker`, `deno`, and
+  `chrome` that answer non-zero, in an env with no
+  `HOME` and no Render token, which its own test pins
+  and `tests/fail-closed-spawn.test.ts` names), and
+  `head-sha.ts` (the sha this checkout's
+  HEAD names, for a pin on what a launcher reads from
+  git);
   `client-init.ts` (the test composition
   root) and `in-page-facade.ts` (the in-process
   transport)
@@ -693,15 +735,30 @@ After it commits, it reports what PUBLIC still holds of
 the four superuser revokes, as information.
 `./bin/postgres-wipe` is the public-schema reset; it
 does not seed, and the roles survive it. The local
-branch of either is `docker compose run`, so it needs
-the three compose passwords —
-`FA_POSTGRES_ROOT_PASSWORD`,
+branch of either is `docker compose run --build`: it
+builds its image from the current tree, then runs it,
+so a run on its own needs, in its environment, the
+three compose passwords — `FA_POSTGRES_ROOT_PASSWORD`,
 `FA_POSTGRES_OWNER_PASSWORD`, and
-`FA_POSTGRES_API_PASSWORD` — and `FA_GIT_SHA` in its
-environment. Every verb proves `FA_GIT_SHA` against the
-build it runs, so a stale compose image refuses with
-`FA_GIT_SHA is not the build` until `docker compose
-build`.
+`FA_POSTGRES_API_PASSWORD` — `FA_GIT_SHA` naming HEAD,
+and `FA_PORT` and `FA_JWT_HMAC_SIGNING_KEY`. Seed and
+wipe read neither of those two, but compose
+interpolates every service, `server` too, so any value
+satisfies them and their absence fails the run before
+anything builds. From a worktree it needs
+`FA_COMMIT_LOG_BASE64` too, the host's commit log as
+`bin/compose-lib` mints it: the image copies the
+worktree's `.git`, a pointer to a directory the image
+lacks, so without it `./bin/build` refuses with `no
+commit SHA to embed`. Every verb proves `FA_GIT_SHA`
+against the build it runs and refuses one that is not with
+`FA_GIT_SHA is not the build`; an image older than that
+proof carries none, so a gun never runs a prebuilt one.
+`seed` and `wipe` sit behind compose profiles, which a
+bare `docker compose build` skips: it builds `server`
+alone. `./bin/deploy --local` runs `docker compose
+--profile '*' build` before its wipe, so every image it
+runs, a later profiled service's too, is this tree's.
 
 ### Same-tab refresh; other browsers stale
 

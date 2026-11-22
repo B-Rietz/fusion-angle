@@ -6,15 +6,27 @@ import {
     type CdpSocket,
 } from '../web-app/app/cdp-client.ts';
 
+type SocketEnd = 'close' | 'error';
+
 class FakeSocket implements CdpSocket {
     readonly sent: string[] = [];
     private onMessage:
         ((ev: { data: unknown }) => void) | null = null;
+    private readonly onEnd = new Map<SocketEnd, () => void>();
     addEventListener(
         type: 'message',
         fn: (ev: { data: unknown }) => void,
+    ): void;
+    addEventListener(type: SocketEnd, fn: () => void): void;
+    addEventListener(
+        type: 'message' | SocketEnd,
+        fn: (ev: { data: unknown }) => void,
     ): void {
-        if (type === 'message') this.onMessage = fn;
+        if (type === 'message') {
+            this.onMessage = fn;
+            return;
+        }
+        this.onEnd.set(type, () => fn({ data: undefined }));
     }
     send(data: string): void {
         this.sent.push(data);
@@ -25,6 +37,11 @@ class FakeSocket implements CdpSocket {
             data: JSON.stringify(message),
         });
     }
+    // The peer ends the connection: the socket fires its
+    // own event, and the client never called close().
+    end(type: SocketEnd): void {
+        this.onEnd.get(type)?.();
+    }
 }
 
 type Sent = {
@@ -34,7 +51,7 @@ type Sent = {
     sessionId?: string;
 };
 
-// The regression these last two tests guard against IS a
+// The regression the closing tests guard against IS a
 // promise that never settles, and a bare `assert.rejects`
 // on one would hang the suite instead of failing it. Race
 // a deadline so a pending promise fails, and fails loudly.
@@ -154,4 +171,22 @@ async () => {
         Error, 'CDP socket closed',
     );
     assertEquals(ws.sent, []);
+});
+
+Deno.test('a socket that closes under the client rejects'
+    + ' every send awaiting a reply', async () => {
+    for (const end of ['close', 'error'] as const) {
+        const ws = new FakeSocket();
+        const cdp = CdpClient.fromSocket(ws);
+        const pending = cdp.send('Runtime.evaluate', {}, 'S1');
+        ws.end(end);
+        await assertRejects(
+            () => withinDeadline(pending), Error,
+            'CDP socket closed',
+        );
+        await assertRejects(
+            () => withinDeadline(cdp.send('Fetch.disable')),
+            Error, 'CDP socket closed',
+        );
+    }
 });

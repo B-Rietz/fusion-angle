@@ -28,8 +28,8 @@ const HOST_STATEMENTS = [
     'CREATE ROLE fa_owner_compose LOGIN'
         + " PASSWORD :'owner_pw' IN ROLE fa_owner;",
     '\\endif',
-    'ALTER DATABASE fa_ledger OWNER TO fa_owner;',
     'ALTER SCHEMA public OWNER TO fa_owner;',
+    'ALTER DATABASE fa_ledger OWNER TO fa_owner;',
 ];
 
 const SUPERUSER_STATEMENTS = [

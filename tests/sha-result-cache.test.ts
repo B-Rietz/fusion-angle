@@ -80,7 +80,7 @@ async function sh(
         readonly args: readonly string[];
     },
 ): Promise<Run> {
-    const output = await new Deno.Command(SHELL, {
+    const output = await new Deno.Command('/bin/bash', {
         args: ['-c', how.script, LIBRARY, ...how.args],
         cwd: how.cwd,
         clearEnv: true,
@@ -174,7 +174,7 @@ async function interrupted(
     const held = await Deno.makeTempDir({
         dir: scene.dir, prefix: 'held-',
     });
-    const output = await new Deno.Command(SHELL, {
+    const output = await new Deno.Command('/bin/bash', {
         args: ['-c', INTERRUPT, SHELL, ...how.job],
         cwd: how.cwd,
         clearEnv: true,

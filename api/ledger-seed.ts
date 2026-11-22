@@ -23,7 +23,7 @@ import type {
     Attempt,
     StatementAnswer,
 } from '../shared/ledger-statement.ts';
-import { rootBind } from './ledger-root.ts';
+import { ROOT_ID, rootBind } from './ledger-root.ts';
 
 // The bind limit Postgres allows one statement.
 export const POSTGRES_BIND_LIMIT = 65535;
@@ -326,11 +326,12 @@ export interface SeedRehearsal {
 // One transaction beneath the adapter: the schema, then
 // the root and every batch by depth. Every row must land
 // on its rehearsed predecessor, or nothing exists
-// afterwards, not even the table.
+// afterwards, not even the table. It resolves to the
+// root pair's hash in hex, as the root's answer gives it.
 export async function postSeedLanding(
     backend: StorageBackend,
     rehearsal: SeedRehearsal,
-): Promise<void> {
+): Promise<string> {
     const statements: RehearsedStatement[] = [
         {
             rows: [rootBind(rehearsal.seedRunId)],
@@ -348,15 +349,21 @@ export async function postSeedLanding(
         depthsOf(statements),
         SEED_ROWS_PER_STATEMENT,
     );
-    await backend.seedTransaction(async (tx) => {
+    return backend.seedTransaction(async (tx) => {
+        let rootPairHashHex: string | undefined;
         for (const batch of batches) {
-            assertLanded(
-                await backend.executeLedger(
-                    'composed', batch.rows, undefined, tx,
-                ),
-                batch.supersedes,
+            const answers = await backend.executeLedger(
+                'composed', batch.rows, undefined, tx,
             );
+            assertLanded(answers, batch.supersedes);
+            rootPairHashHex ??= answers.find(
+                (answer) => answer.id === ROOT_ID,
+            )?.pairHashHex;
         }
+        if (rootPairHashHex === undefined) {
+            throw new Error('the seed landed no root');
+        }
+        return rootPairHashHex;
     });
 }
 

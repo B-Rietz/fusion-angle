@@ -43,6 +43,7 @@ import {
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
 import { errorCodeOf } from '../api/errors-postgres.ts';
+import { ROOT_NAME, ROOT_PATH } from '../api/ledger-root.ts';
 import {
     type PublicHolding,
     publicHoldings,
@@ -112,7 +113,7 @@ async function runSeed(
                 async () => {},
                 () => {},
             );
-            await seedPostgres(
+            const rootPairHashHex = await seedPostgres(
                 sql, adapter, mode, {
                     hashPassword: serialPasswordHasher(),
                     write: (chunk) => {
@@ -129,6 +130,8 @@ async function runSeed(
                     message: 'seeded',
                     gitSha: build.sha,
                     mode,
+                    root: ROOT_PATH + ROOT_NAME,
+                    pairHash: rootPairHashHex,
                 }) + '\n',
             ));
             let holdings: readonly PublicHolding[];

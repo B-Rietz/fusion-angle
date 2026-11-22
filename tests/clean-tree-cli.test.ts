@@ -2,6 +2,7 @@ import {
     assertEquals,
     assertMatch,
     assertNotMatch,
+    assertNotStrictEquals,
     assertStrictEquals,
     assertThrows,
 } from '@std/assert';
@@ -45,13 +46,18 @@ const SCRIPTS = [
 ];
 
 const STAND_INS = ['deno', 'docker', 'render', 'curl', 'chrome'];
+// What each stand-in answers, as the fail-closed tools' stubs
+// do: a script that reached one cannot go on as if it had
+// done its work.
+const STAND_IN_STATUS = 97;
 
 const NOT_CLEAN = 'Error: working directory is not clean.';
 const WAY_FORWARD = 'Commit, then run this again;'
     + ' amend the commit to fix what a run finds.';
 
 type Scene = Repository & {
-    // Where the stand-ins note their calls.
+    // Where the stand-ins live, and note their calls.
+    readonly stubs: string;
     readonly calls: string;
     // A cache root and a ledger nothing has made yet.
     readonly root: string;
@@ -74,7 +80,8 @@ async function sceneAt(
     for (const program of STAND_INS) {
         await Deno.writeTextFile(
             join(stubs, program),
-            `#!/bin/sh\necho "${program} $*" >> "$CALLS"\n`,
+            `#!/bin/sh\necho "${program} $*" >> "$CALLS"\n`
+                + `exit ${STAND_IN_STATUS}\n`,
             { mode: 0o755 },
         );
     }
@@ -84,6 +91,7 @@ async function sceneAt(
     const ledger = join(repository.dir, 'tool-durations.jsonl');
     await body({
         ...repository,
+        stubs,
         calls,
         root,
         ledger,
@@ -109,6 +117,70 @@ function withScene(
         })
     );
 }
+
+// What the scene hands a script beyond the names bash
+// makes for itself. Nothing ambient: no HOME, and no
+// Render token by either name.
+const SCENE_ENV = [
+    'CALLS',
+    'FA_CHROME',
+    'FA_SHA_RESULT_CACHE_ROOT',
+    'FA_TOOL_DURATIONS_PATH',
+    'GIT_CEILING_DIRECTORIES',
+    'GIT_CONFIG_GLOBAL',
+    'GIT_CONFIG_NOSYSTEM',
+    'PATH',
+    'TMPDIR',
+];
+const BASH_OWN_ENV = ['OLDPWD', 'PWD', 'SHLVL', '_'];
+
+// This file runs the real bin/deploy, copied into a
+// replica, on a really dirty tree, and so is the one test
+// that reaches a Render script outside the fail-closed
+// tools (tests/fail-closed-spawn.test.ts names it). What
+// makes that safe is this scene: every program a script
+// could reach production or a real tool through is a
+// stand-in first on PATH that answers non-zero, and the
+// environment holds nothing it was not handed.
+Deno.test('the deploy scene reaches no real tool', async () => {
+    await withScene(async (scene) => {
+        await Deno.writeTextFile(
+            join(scene.repo, 'probe'),
+            'for program in render curl docker deno chrome; do\n'
+                + '    echo "$program at $(command -v "$program")"\n'
+                + '    "$program" > /dev/null 2>&1\n'
+                + '    echo "$program exits $?"\n'
+                + 'done\n'
+                + 'echo "FA_CHROME at $FA_CHROME"\n'
+                + 'env | cut -d= -f1 | sort\n',
+        );
+        const run = await scene.run('probe');
+        assertStrictEquals(run.status, 0, run.stderr);
+        // A stand-in that answered 0 would tell a script
+        // the tool had done its work.
+        assertNotStrictEquals(
+            STAND_IN_STATUS, 0, 'what a stand-in answers',
+        );
+        const lines = run.stdout.trimEnd().split('\n');
+        const programs = ['render', 'curl', 'docker', 'deno', 'chrome'];
+        assertEquals(
+            lines.slice(0, programs.length * 2 + 1),
+            [
+                ...programs.flatMap((program) => [
+                    `${program} at ${join(scene.stubs, program)}`,
+                    `${program} exits ${STAND_IN_STATUS}`,
+                ]),
+                `FA_CHROME at ${join(scene.stubs, 'chrome')}`,
+            ],
+        );
+        const names = lines.slice(programs.length * 2 + 1)
+            .filter((name) => !BASH_OWN_ENV.includes(name));
+        assertEquals(names, SCENE_ENV);
+        for (const name of ['HOME', 'RENDER_API_KEY', 'RENDER_TOKEN']) {
+            assertEquals(names.includes(name), false, name);
+        }
+    });
+});
 
 function absent(path: string): void {
     assertThrows(() => Deno.statSync(path), Deno.errors.NotFound);
@@ -216,17 +288,30 @@ async () => {
 // --render builds nothing from the tree and deploys the
 // SHA it is handed. It refuses all the same: no
 // uncommitted edit to the deploy, wipe, or seed scripts
-// acts on production.
+// acts on production. --local runs ./bin/test first, which
+// has a door of its own, so here it is a stand-in that
+// notes its call: a refusal is deploy's own.
 Deno.test('deploy refuses a dirty tree in every form',
 async () => {
     await withScene(async (scene) => {
+        await Deno.writeTextFile(
+            join(scene.repo, TEST),
+            '#!/bin/bash\necho "bin/test $*" >> "$CALLS"\n'
+                + `exit ${STAND_IN_STATUS}\n`,
+        );
+        await commitAll(scene.repo, 'A stand-in test');
         const listed = await dirty(scene);
         const sha = await git(scene.repo, ['rev-parse', 'HEAD']);
         const forms = [
             ['--local', '18080', '--postgres', 'mock-data'],
             ['--local', '18080', '--postgres', 'bootstrap'],
             ['--render', 'token', '--commit', sha],
-            ['--render', 'token', '--postgres', 'mock-data'],
+            ['--render', 'token', '--commit', sha,
+                '--postgres', 'mock-data'],
+            ['--render', 'token', '--commit', sha,
+                '--postgres', 'bootstrap'],
+            ['--render', 'token', '--auto-deploy', 'off'],
+            ['--render', 'token', '--auto-deploy', 'on'],
         ];
         for (const form of forms) {
             assertRefused(
@@ -273,6 +358,12 @@ async () => {
     await withScene(async (scene) => {
         await tracked(scene);
         await Deno.writeTextFile(join(scene.repo, 'ignored'), 'x');
+        // The step must run to its end here, so this scene's
+        // `deno` answers 0. It reaches nothing a deploy does.
+        await Deno.writeTextFile(
+            join(scene.stubs, 'deno'),
+            '#!/bin/sh\necho "deno $*" >> "$CALLS"\n',
+        );
         const run = await scene.run(TEST, 'check');
         assertStrictEquals(run.status, 0, run.stderr);
         assertNotMatch(run.stderr, /not clean/);
@@ -492,6 +583,7 @@ Deno.test('only the library refuses a dirty tree', () => {
     for (const path of [
         'bin/test', 'bin/deploy', 'bin/build',
         'bin/test-postgres', 'bin/test-browser',
+        'bin/render-host-step',
     ]) {
         assertMatch(
             sources.get(path)!, /^\s*require_clean_tree$/m, path,

@@ -196,6 +196,12 @@ export interface SeededCredentials {
         readonly SeededIdentityCredential[];
 }
 
+// The sign-ins, and beside them the root pair's hash in
+// hex that the landing wrote, for the seed's own line.
+export type LandedSeed = SeededCredentials & {
+    readonly rootPairHashHex: string;
+};
+
 // Mint a password for every login-capable person
 // identity, and hash them all first: the credential documents
 // embed the hashes (Sequence, step 1). A placeholder
@@ -405,10 +411,12 @@ export async function rehearseMockData(
 export async function postMockDataLoad(
     adapter: BackedDbAdapter,
     options?: PostMockDataLoadOptions,
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const seed = await rehearseMockData(options);
-    await postSeedLanding(adapter.backend, seed.rehearsal);
-    return seed.credentials;
+    const rootPairHashHex = await postSeedLanding(
+        adapter.backend, seed.rehearsal,
+    );
+    return { ...seed.credentials, rootPairHashHex };
 }
 
 // Seat types in Stark, as the fence hands a handler its
@@ -1292,10 +1300,12 @@ export async function rehearseBootstrap(
 export async function postBootstrap(
     adapter: BackedDbAdapter,
     options?: PostMockDataLoadOptions,
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const seed = await rehearseBootstrap(options);
-    await postSeedLanding(adapter.backend, seed.rehearsal);
-    return seed.credentials;
+    const rootPairHashHex = await postSeedLanding(
+        adapter.backend, seed.rehearsal,
+    );
+    return { ...seed.credentials, rootPairHashHex };
 }
 
 export async function postBootstrapIn(

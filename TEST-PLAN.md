@@ -551,11 +551,14 @@ TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
 the main `tests/*.test.ts` suite and the
-`tests/tz/*.test.ts` timezone suite. Without
-`FA_POSTGRES_URL` the main suite ignores one live-Postgres
-placeholder in each file `bin/test-postgres` names, and
-AT4 runs those files against its own Postgres; read
-their list there. The browser count is the summary line
+`tests/tz/*.test.ts` timezone suite. The main suite
+ignores one live-Postgres placeholder in each of the
+fourteen files `bin/test-postgres` names: each pg file
+skips while its login URL is unset,
+`FA_POSTGRES_OWNER_URL`, `FA_POSTGRES_API_URL`, or
+`FA_POSTGRES_ROOT_URL`, and the memory run unsets all
+three. AT4 runs those files against its own Postgres;
+read their list there. The browser count is the summary line
 `./bin/test browser` (AT5) printed. No count is pinned
 here: each grows as tests land, so read it from the
 run. Update the case count when a case is added or
@@ -617,8 +620,11 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
   ends. PASS: exits 0, and each pass's summary line
   reads `ok | N passed | 0 failed`, the main suite's
   with `| M ignored`: the live-Postgres placeholders,
-  one in each file `bin/test-postgres` names, which skip
-  without `FA_POSTGRES_URL`. Read N and M from that line.
+  one in each of the fourteen files `bin/test-postgres`
+  names. Each pg file skips while its login URL is unset,
+  `FA_POSTGRES_OWNER_URL`, `FA_POSTGRES_API_URL`, or
+  `FA_POSTGRES_ROOT_URL`, and the memory run unsets all
+  three. Read N and M from that line.
   Pin: exploratory — the command is its own witness
 - [ ] **AT3** Run `./bin/test validate`. PASS: exits 0.
   It composes five steps, each also a form of its own:
@@ -656,11 +662,13 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
   its own `fa_test_*` schema. It runs
   `TZ=UTC deno test --frozen --no-check
   --sanitize-ops --sanitize-resources`, one file at a
-  time, over the files `bin/test-postgres` names, every
-  `tests/pg-*.test.ts` and
-  `tests/schema-lifecycle.test.ts`. PASS: exits 0, and
-  its summary line reads `ok | N passed | 0 failed`;
-  read N there. `./bin/test validate` stays
+  time, over the fourteen files `bin/test-postgres`
+  names, every `tests/pg-*.test.ts` and
+  `tests/schema-lifecycle.test.ts`, the fence oracle
+  `tests/pg-fence.test.ts` and the host-step pin
+  `tests/pg-render-host-step.test.ts` among them. PASS:
+  exits 0, and its summary line reads `ok | N passed |
+  0 failed`; read N there. `./bin/test validate` stays
   Postgres-free.
   Pin: exploratory — the command is its own witness
 - [ ] **AT5** Run `./bin/test browser`. It makes one
@@ -716,8 +724,9 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
        `site/api-documentation/samples/`
 - [ ] **A3** `./bin/deploy --local 8080 --postgres
   mock-data`. Deploy validates, mints secrets,
-  starts compose postgres and server, wipes,
-  seeds, and listens. Empty is the wipe step,
+  starts compose postgres, builds every compose
+  image from this tree (`--profile '*'`), wipes,
+  seeds, starts the server, and listens. Empty is the wipe step,
   not a human prerequisite. There is no host
   `--no-zip` dir. Secrets never print (seed's
   one-shot stdout is the only reveal). PASS:

@@ -244,6 +244,7 @@ above behave as they do today.
 | `bin/test-postgres`, `bin/test-browser` | refuse | the same, at their own doors |
 | `bin/build`, both forms | refuses where there is a repository | a build from uncommitted state cannot be traced |
 | `deploy`, every form | refuses | decision 7 |
+| `bin/render-host-step` | refuses | it drives production once, and the first seed cannot undo it (added by the ledger cutover) |
 | `bin/measure` | refuses a run, in its own program | every run measures committed bytes |
 | `bin/develop` | runs | an edit session over the working tree |
 | `bin/serve` | runs | it serves a bundle already built |
@@ -253,8 +254,8 @@ above behave as they do today.
 | `deno test` on one file | runs | it is no gate and records nothing |
 
 `--help` and a usage error answer on any tree in the
-three scripts that take arguments, `test`, `bin/build`,
-and `deploy`: they are about the command line, not the
+four scripts that take arguments, `test`, `bin/build`,
+`deploy`, and `bin/render-host-step`: they are about the command line, not the
 tree. The two door scripts take no arguments and read
 none, so `bin/test-browser --help` is `bin/test-browser`:
 refused on a dirty tree, and the suite on a clean one, as
