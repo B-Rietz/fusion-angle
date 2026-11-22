@@ -284,7 +284,7 @@ A membership read serves the stored body plus a derived
 `identity_kind`, `person` or `service`, and a member is
 human if and only if it is `person`. Live PII joins
 `invitee_name` and `invitee_email` when the slot exists;
-erasure omits them. A service identity
+removed PII omits them. A service identity
 is an AI member when it names a document in the
 organization's `ai-agents/`, and a service member when it
 names one in `services/`. An AI or a service is live

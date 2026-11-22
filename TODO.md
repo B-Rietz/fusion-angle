@@ -2179,10 +2179,11 @@ Off the critical path; each with its oracle.
     AI edit (G41) — Layer 1, a spy on `ctx.POST` during
     `putHumanMember`/`putAIMember`; the cited tests prove
     the PUT lands, never that POST stays silent
-  - The Erase PII button present for a person and absent
-    for a service (G45) — Layer 1; neither
-    `presenter-identity-detail.test.ts` fixture asserts
-    `#identity-remove-btn` either way
+  - The Remove PII button absent for a service (G45) —
+    Layer 1; `presenter-identity-detail.test.ts` asserts
+    its presence for a person ('a person with PII offers
+    Remove PII, never erase'), but no service fixture
+    asserts `#identity-remove-btn` absent
   - The sent invitation row's "Invited {date}" sub-line
     (`buildSentRow`,
     `web-app/app/presenters/invitation-list.ts:76`) and
@@ -2694,25 +2695,24 @@ Off the critical path; each with its oracle.
   walks the ids the suite stores and fails when
   `isIdentifier` rejects one, with named exceptions
   for display names and search text.
-- The code's word `erased` becomes `deleted`: this is an
-  HTTP application, and the state it names is a DELETE
-  head at `identities/:id/pii`. Its own change: the PII
-  union's discriminant (`shared/types.ts:647-656`) and
-  the stem `eras`, any case: 78 occurrences in 16
-  product files under `api/`, `client/`, `server/`,
-  `shared/`, and `web-app/`, and 83 in 15 test files,
-  type-erasure words among them (`erasable`,
-  `api/document-family.ts:34`, `:155`,
-  `api/routes.ts:338`), so the sweep works from a word
-  list, never the bare stem. It is a field, never a
-  column, and touches no stored byte — the client
-  builds the flag from a 404, 410, or 403
-  (`client/identities.ts:140-146`) — so it has
-  no deadline. The page keeps "removed" (product-path
-  item 0f) until the eraser ships; the code speaks HTTP.
-  Oracle: the word list's terms appear in `api/`,
-  `client/`, `server/`, `shared/`, and `web-app/` only
-  where the eraser bullet's own words do.
+- The code's word `erased` became `deleted` with the
+  ledger fence (the PII union's discriminant, every
+  identifier, comment, and test name), and the page says
+  "removed"; this is an HTTP application, and the state
+  is a DELETE head at `identities/:id/pii`. The stem's
+  other words remain: `erase` (`client/identities.ts:162`)
+  and `erasure` in comments
+  (`api/derive-identity-spine.ts:97`, `:131`, `:175`,
+  `:198`, `:429`; `client/invitations.ts:76`;
+  `shared/types.ts:1395`), and test names and locals
+  under `tests/`. Type-erasure words (`erasable`,
+  `api/document-family.ts:38`, `:160`,
+  `api/routes.ts:358`) stay, so the sweep works from a
+  word list, never the bare stem. It touches no stored
+  byte, so it has no deadline. Oracle: the word list's
+  terms appear in `api/`, `client/`, `server/`,
+  `shared/`, and `web-app/` only where the eraser
+  bullet's own words do.
 - Collection reads call
   `db.messagePairs.getCollectionHeadPairs` directly —
   `api/derive-identity-tokens.ts:121`,

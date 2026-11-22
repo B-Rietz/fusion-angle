@@ -138,6 +138,21 @@ Deno.test(
 );
 
 Deno.test(
+    'a person with PII offers Remove PII, never erase',
+    () => {
+        const rec = makeRecordingContainer();
+        personPresenter().renderShell(rec.container);
+        const out = rec.allHtml();
+        assertMatch(
+            out,
+            /data-identity-action="remove">\s*Remove PII\s*</,
+        );
+        const text = out.replace(/<[^>]*>/g, ' ');
+        assertNotMatch(text, /eras/i);
+    },
+);
+
+Deno.test(
     'deleted person shows IDENTITY_WITHOUT_PII_NAME and the'
     + ' absent marker for the blanked fields',
     () => {

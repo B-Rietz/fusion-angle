@@ -6162,10 +6162,10 @@ FSM, unlike `flows/detail`).
   card (Name/Email/Phone/Bio — each empty field rendered
   as "—" via `DISPLAY_ABSENT`), a "Connections" card
   (Identity Providers / Tokens buttons), and — for a
-  person — an "Erase PII" button
+  person — a "Remove PII" button
   (`#identity-remove-btn`). A service identity instead
-  shows no Credentials card and NO erase button (only
-  persons carry erasable PII). Source:
+  shows no Credentials card and NO remove button (only
+  persons carry removable PII). Source:
   `web-app/identities/index.ts` (`onListClick`),
   `web-app/identities/detail.ts`,
   `web-app/app/presenters/identity-detail.ts`.
@@ -6177,11 +6177,14 @@ FSM, unlike `flows/detail`).
        'named service detail shows its name and Service
        badge, never the secret' (decides a service instead
        shows no Credentials card and no Personal
-       Information card, and never the secret); exploratory — the live
-       click-through navigation and the erase button's
-       presence for a person versus its absence for a
-       service (neither test asserts `#identity-remove-btn`
-       directly)
+       Information card, and never the secret);
+       tests/presenter-identity-detail.test.ts 'a person
+       with PII offers Remove PII, never erase' (decides
+       the remove button's presence for a person, by
+       `data-identity-action="remove"`); exploratory — the
+       live click-through navigation and the remove
+       button's absence for a service (no test asserts
+       `#identity-remove-btn` absent)
 - [ ] **G46** On Jessica Park's identity detail (any
   Stark-visible person row other than the signed-in admin
   works, but never Sarah Chen — R21 and SV6/SV7/SV10
@@ -6190,24 +6193,24 @@ FSM, unlike `flows/detail`).
   scanning the live `identity_pii` rows
   (`identityByEmail`, `api/authentication.ts`); erasing
   her PII would remove that row and strand all three
-  later cases unable to sign her in), click "Erase PII"
+  later cases unable to sign her in), click "Remove PII"
   (`#identity-remove-btn`) to open the native `<dialog
   id="confirm-remove-dialog">` (`role="alertdialog"`,
-  title "Erase personal information?", body "The identity
+  title "Remove personal information?", body "The identity
   itself survives; only its personal information is
-  erased."); confirm via the
+  removed from the application."); confirm via the
   `data-action="confirm-remove"` button. PASS:
   `deleteIdentityPii` runs, a "Personal information
-  erased" toast appears, and the view re-renders in
+  removed" toast appears, and the view re-renders in
   place — the name becomes "Identity without PII"
   (`IDENTITY_WITHOUT_PII_NAME`) and Email/Phone/Bio all
   read "—" (`DISPLAY_ABSENT`); the identity row still
   exists in the roster (erasure splices `identity_pii`
   only, leaving the identity and every `member_id`
   reference intact). The surviving pair at the document is
-  the bodyless DELETE tombstone (head). Erased name
-  remains in superseded pairs; derived reads and login
-  show none. Cancel/Escape
+  the bodyless DELETE tombstone (head). The removed name
+  remains in superseded pairs in the owner-only ledger;
+  derived reads and login show none. Cancel/Escape
   (`data-dialog-cancel="confirm-remove"`) leaves the PII
   unchanged. Source: `web-app/identities/detail.ts`
   (`performRemove` → `deleteIdentityPii`). Drive the
@@ -6224,7 +6227,14 @@ FSM, unlike `flows/detail`).
        the name fallback and that AT LEAST ONE "—" absent
        marker renders; `assert.match(out, /—/)` proves one
        such marker exists, not that Email, Phone, AND Bio
-       each individually show one); exploratory — the live
+       each individually show one);
+       tests/identity-detail-remove-wording.test.ts 'the
+       remove dialog asks to remove personal
+       information', 'the remove dialog confirms with
+       Remove', and 'removing PII toasts in the remove
+       wording' (together decide the dialog's title,
+       body, and confirm label and both toasts' wording);
+       exploratory — the live
        native `<dialog>` confirm/cancel interaction, the
        toast, the in-place re-render, and whether
        Email/Phone/Bio each independently read "—"

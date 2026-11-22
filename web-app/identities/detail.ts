@@ -287,10 +287,10 @@ async function performRemove(): Promise<void> {
             'deleteIdentityPii failed',
             'identities', err,
         );
-        showToast('Failed to erase PII', 'error');
+        showToast('Failed to remove PII', 'error');
         return;
     }
-    showToast('Personal information erased', 'success');
+    showToast('Personal information removed', 'success');
     await refresh();
 }
 

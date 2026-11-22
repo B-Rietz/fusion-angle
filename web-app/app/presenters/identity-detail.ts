@@ -254,7 +254,7 @@ function buildRemoveButton(): SafeHtml {
             class="btn btn-outline gap-2"
             id="identity-remove-btn"
             data-identity-action="remove">
-            Erase PII
+            Remove PII
         </button>`;
 }
 
