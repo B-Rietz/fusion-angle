@@ -722,8 +722,8 @@ Deno.test('every shape finds a known name', () => {
 });
 
 const POSTGRES_PREFIX = 'fa_';
-// Item 0h retires schema_marker; public is Postgres's.
-const CREATED_NOT_OURS = ['schema_marker', 'public'];
+// public is Postgres's.
+const CREATED_NOT_OURS = ['public'];
 const DDL = new RegExp(
     String.raw`\bCREATE\s+(?:UNIQUE\s+)?(?:OR\s+REPLACE\s+)?`
     + String.raw`(?:TABLE|INDEX|FUNCTION|VIEW|ROLE|POLICY|SCHEMA`

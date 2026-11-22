@@ -2,8 +2,16 @@
 // postgres-seed.ts import this and never
 // import each other.
 
+import { FENCED_PAIR_COLUMNS } from '../api/db.ts';
 import { isUndefinedTable } from
     '../api/errors-postgres.ts';
+import {
+    ROOT_ID,
+    ROOT_NAME,
+    ROOT_PATH,
+} from '../api/ledger-root.ts';
+import { uuidTextOfIdentifier } from
+    '../shared/identifier.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
 import {
@@ -16,14 +24,15 @@ export const STATEMENT_TIMEOUT_MS = 30_000;
 export const POOL_ACQUIRE_TIMEOUT_MS = 5_000;
 export const UTF8_REQUIRED =
     'Postgres server_encoding must be UTF8';
-export const MISSING_MARKER =
-    'schema_marker absent; seed with ./bin/postgres-seed';
+export const LEDGER_ROOT_ABSENT =
+    'ledger root absent; seed with ./bin/postgres-seed';
 export const NO_ARGUMENTS =
     'fusion-angle serve takes no arguments; seed with '
     + './bin/postgres-seed';
 export const LEGACY_MESSAGE_TABLES =
     'legacy message tables present; wipe with '
     + './bin/postgres-wipe';
+export const SERVING_LOGIN_HOLDS = 'serving login holds ';
 
 export function requiredEnvBy(
     name: string,
@@ -49,39 +58,41 @@ export async function assertUtf8(
     }
 }
 
-// Marker row, or 42P01 (undefined table) as absent.
-// No row and no successful seed: do not listen.
-export async function hasSchemaMarker(
+// The root at its address with the nil id; 42P01
+// (undefined table) reads as absent. A seed lands the root
+// in its one transaction, so no root, no listen.
+export async function assertLedgerRoot(
     sql: SqlClient,
-): Promise<boolean> {
+): Promise<void> {
+    let rows: readonly { id: string }[];
     try {
-        const rows = await sql.query<{ only: boolean }>`
-            SELECT "only" FROM schema_marker
-            WHERE "only"
+        rows = await sql.query<{ id: string }>`
+            SELECT id FROM fa_message_pairs
+            WHERE path = ${ROOT_PATH}
+              AND name = ${ROOT_NAME}
+              AND id = ${uuidTextOfIdentifier(ROOT_ID)}
             LIMIT 1
         `;
-        return rows.length > 0;
     } catch (error) {
         if (isUndefinedTable(error)) {
-            return false;
+            throw new Error(LEDGER_ROOT_ABSENT);
         }
         throw error;
     }
-}
-
-export async function assertSchemaMarker(
-    sql: SqlClient,
-): Promise<void> {
-    if (!(await hasSchemaMarker(sql))) {
-        throw new Error(MISSING_MARKER);
+    if (rows.length === 0) {
+        throw new Error(LEDGER_ROOT_ABSENT);
     }
 }
 
+// The pre-ledger tables, the master era's message_pairs,
+// and the marker a pre-0h ledger seed left: wipe, never
+// seed beside them.
 export async function assertNoLegacyMessageTables(
     sql: SqlClient,
 ): Promise<void> {
     const names = [
         'pairs', 'requests', 'responses',
+        'message_pairs', 'schema_marker',
     ] as const;
     for (const name of names) {
         const rows = await sql.query<{
@@ -96,9 +107,78 @@ export async function assertNoLegacyMessageTables(
     }
 }
 
+// The rights 0f's fence keeps from fa_api, as the one row
+// the privilege functions answer; they read no catalog
+// table, so fa_api may ask them. selects answers
+// FENCED_PAIR_COLUMNS in its order, from the constant
+// itself, so no second list pairs a column with its right.
+type ServingRights = {
+    readonly selects: readonly boolean[];
+    readonly update: boolean;
+    readonly delete: boolean;
+    readonly temporary: boolean;
+};
+
+const TABLE_RIGHTS: readonly (
+    readonly [string, Exclude<keyof ServingRights, 'selects'>]
+)[] = [
+    ['UPDATE', 'update'],
+    ['DELETE', 'delete'],
+    ['TEMPORARY', 'temporary'],
+];
+
+// A table's owner passes every row policy, so an owner
+// login serving voids the fence: refuse, naming each
+// right held. Only false is not held, so a right the
+// row fails to answer refuses too.
+export async function assertServingPrivileges(
+    sql: SqlClient,
+): Promise<void> {
+    const rows = await sql.query<ServingRights>`
+        SELECT
+            ARRAY(
+                SELECT has_column_privilege('fa_message_pairs',
+                    c.name, 'SELECT')
+                FROM unnest(string_to_array(
+                    ${FENCED_PAIR_COLUMNS.join(' ')}, ' '
+                )) WITH ORDINALITY AS c(name, position)
+                ORDER BY c.position
+            ) AS selects,
+            has_any_column_privilege('fa_message_pairs',
+                'UPDATE') AS update,
+            has_table_privilege('fa_message_pairs',
+                'DELETE') AS delete,
+            has_database_privilege(current_database(),
+                'TEMPORARY') AS temporary
+    `;
+    const row = rows[0];
+    const held = [
+        ...FENCED_PAIR_COLUMNS
+            .filter((_column, i) => row?.selects[i] !== false)
+            .map((column) => 'SELECT ' + column),
+        ...TABLE_RIGHTS
+            .filter(([, key]) => row?.[key] !== false)
+            .map(([right]) => right),
+    ];
+    if (held.length > 0) {
+        throw new Error(SERVING_LOGIN_HOLDS + held.join(', '));
+    }
+}
+
+// Boot's gates in order: UTF-8, legacy, root, privileges.
+// Boot calls this and nothing else before listening.
+export async function assertBootable(
+    sql: SqlClient,
+): Promise<void> {
+    await assertUtf8(sql);
+    await assertNoLegacyMessageTables(sql);
+    await assertLedgerRoot(sql);
+    await assertServingPrivileges(sql);
+}
+
 const SAFE_BOOT_MESSAGES: ReadonlySet<string> = new Set([
     UTF8_REQUIRED,
-    MISSING_MARKER,
+    LEDGER_ROOT_ABSENT,
     NO_ARGUMENTS,
     LEGACY_MESSAGE_TABLES,
     MISSING_GIT_SHA,
@@ -128,9 +208,15 @@ export function safeErrorMessage(
     return fallback;
 }
 
+// The privilege refusal names rights and columns, never a
+// URL or a secret, so boot passes it whole.
 export function bootErrorMessage(
     error: unknown,
 ): string {
+    if (error instanceof Error
+        && error.message.startsWith(SERVING_LOGIN_HOLDS)) {
+        return error.message;
+    }
     return safeErrorMessage(
         error,
         SAFE_BOOT_MESSAGES,

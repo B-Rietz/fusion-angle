@@ -8,7 +8,7 @@ import {
     assertStrictEquals,
 } from '@std/assert';
 import {
-    hasSchemaMarker,
+    assertLedgerRoot,
 } from '../server/boot.ts';
 import {
     assertEmptyDatabase,
@@ -22,6 +22,8 @@ import {
     seedPostgres,
     serialPasswordHasher,
 } from '../server/seed.ts';
+import { LEGACY_MESSAGE_TABLES } from
+    '../server/postgres-gate.ts';
 import { connectPostgres } from
     '../api/postgres-client.ts';
 import type { SqlClient } from
@@ -153,6 +155,14 @@ Deno.test('seedErrorMessage never echoes a URL', () => {
             new Error(SEED_EXCLUSIVE_FLAGS),
         ),
         SEED_EXCLUSIVE_FLAGS,
+    );
+});
+
+Deno.test('seedErrorMessage says to wipe a legacy database',
+() => {
+    assertStrictEquals(
+        seedErrorMessage(new Error(LEGACY_MESSAGE_TABLES)),
+        LEGACY_MESSAGE_TABLES,
     );
 });
 
@@ -387,7 +397,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 chunks.push(chunk);
             },
         });
-        assertStrictEquals(await hasSchemaMarker(sql), true);
+        await assertLedgerRoot(sql);
         assertStrictEquals(await isDatabaseEmpty(sql), false);
         assertMatch(
             chunks.join(''),

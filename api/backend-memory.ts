@@ -14,7 +14,12 @@ import {
     rosterOrganizationsOf,
 } from './organization-hold.ts';
 import { createSerializer } from './store-serializer.ts';
-import { mintRootBind } from './ledger-root.ts';
+import {
+    mintRootBind,
+    ROOT_ID,
+    ROOT_NAME,
+    ROOT_PATH,
+} from './ledger-root.ts';
 import { SuccessionConflict }
     from './ledger-statement.ts';
 import { nowUtc } from '../shared/types.ts';
@@ -106,9 +111,8 @@ export class MemoryStorageBackend
 
     // The schema step is a buffer: empty when the table is
     // absent, its rows when it exists (IF NOT EXISTS).
-    // Memory has no marker; the table is the schema. A
-    // throw adopts nothing, so an absent table stays
-    // absent.
+    // The table is the schema. A throw adopts nothing, so
+    // an absent table stays absent.
     async seedTransaction<R>(
         fn: (tx: Tx) => Promise<R>,
     ): Promise<R> {
@@ -302,8 +306,9 @@ export class MemoryStorageBackend
 function hasRoot(rows: readonly { id: string }[]): boolean {
     return rows.some((row) => {
         const rec = row as Record<string, unknown>;
-        return rec['path'] === '/migrations/'
-            && rec['name'] === '0000-root';
+        return rec['path'] === ROOT_PATH
+            && rec['name'] === ROOT_NAME
+            && rec['id'] === ROOT_ID;
     });
 }
 

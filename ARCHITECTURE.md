@@ -45,9 +45,15 @@ argv; `seed` and `wipe` are the other two
 verbs of the same binary (wrappers:
 `bin/postgres-seed`, `bin/postgres-wipe`).
 Wipe is `DROP SCHEMA public CASCADE`,
-recreate `public` as `fa_owner`'s. Missing
-`schema_marker` refuses with `schema_marker
-absent; seed with ./bin/postgres-seed`. One
+recreate `public` as `fa_owner`'s. Boot
+refuses a legacy table (`pairs`, `requests`,
+`responses`, `message_pairs`,
+`schema_marker`) with `legacy message tables
+present; wipe with ./bin/postgres-wipe`, a
+missing ledger root with `ledger root absent;
+seed with ./bin/postgres-seed`, and a serving
+login that holds a right item 0f fences with
+`serving login holds …`, naming each. One
 mint process — do not run two replicas.
 `./bin/develop` is the edit session, not a
 fourth verb. It `deno run`s the same
@@ -119,18 +125,18 @@ creates a login or handles a database password.
 
 - `fa_owner` owns the database, schema `public`, the
   table, its indexes and functions, the view, the
-  policies, the root row, and `schema_marker`. It holds
-  CREATEROLE. A member does not inherit CREATEROLE, so
-  every owner transaction begins `SET LOCAL ROLE
-  fa_owner`, which also makes `fa_owner` the owner of
-  what the transaction creates (`ownerTransaction`,
+  policies, and the root row. It holds CREATEROLE. A
+  member does not inherit CREATEROLE, so every owner
+  transaction begins `SET LOCAL ROLE fa_owner`, which
+  also makes `fa_owner` the owner of what the
+  transaction creates (`ownerTransaction`,
   `api/backend-postgres.ts`).
 - `fa_api` holds CONNECT on the database and USAGE on
   schema `public`, INSERT on `fa_message_pairs` and
   SELECT on its twelve readable columns, SELECT on
-  `fa_pii_deletes` and `schema_marker`, and EXECUTE on
-  eight named functions: the DDL's five, the two
-  organization-row locks, and `fa_credential_secrets`.
+  `fa_pii_deletes`, and EXECUTE on eight named
+  functions: the DDL's five, the two organization-row
+  locks, and `fa_credential_secrets`.
   On the ledger's objects, nothing else: no UPDATE,
   DELETE, or TRUNCATE, and none of the seven fenced
   columns. Beyond these rights it holds only what PUBLIC
@@ -155,7 +161,7 @@ schema `public` from PUBLIC, grants CONNECT and USAGE to
 four; if the reduction did not take — a REVOKE by a
 non-owner only warns — it refuses and rolls back. Then
 it lands the DDL, the fence (`POSTGRES_FENCE`, its one
-caller), the pairs, and the marker. After it commits it
+caller), the root, and the pairs. After it commits it
 reports `publicHoldings`, which of the four superuser
 revokes PUBLIC still holds, as information; a failed
 report is a `warn` line and the seed still succeeds.

@@ -1,7 +1,10 @@
 import {
+    assert,
     assertEquals,
+    assertFalse,
     assertInstanceOf,
     assertMatch,
+    assertNotMatch,
     assertRejects,
     assertStrictEquals,
     assertThrows,
@@ -12,14 +15,16 @@ import {
     resolveBuild,
 } from '../server/boot.ts';
 import {
+    assertBootable,
+    assertLedgerRoot,
     assertNoLegacyMessageTables,
-    assertSchemaMarker,
+    assertServingPrivileges,
     assertUtf8,
     bootErrorMessage,
-    hasSchemaMarker,
+    LEDGER_ROOT_ABSENT,
     LEGACY_MESSAGE_TABLES,
-    MISSING_MARKER,
     NO_ARGUMENTS,
+    SERVING_LOGIN_HOLDS,
     UTF8_REQUIRED,
 } from '../server/postgres-gate.ts';
 import { connectPostgres } from
@@ -39,7 +44,15 @@ import {
     OWNER_URL,
 } from './fixtures/postgres-logins.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
-import { PostgresBackend } from '../api/backend-postgres.ts';
+import {
+    ownerTransaction,
+    PostgresBackend,
+    quotedIdentifier,
+} from '../api/backend-postgres.ts';
+import {
+    FENCED_PAIR_COLUMNS,
+    VISIBLE_PAIR_COLUMNS,
+} from '../api/db.ts';
 import { seedPostgres } from '../server/seed.ts';
 import { testHashPassword } from './mock-seed.ts';
 
@@ -58,14 +71,17 @@ function fakeClient(
 ): {
     readonly sql: SqlClient;
     readonly texts: string[];
+    readonly values: unknown[][];
 } {
     const texts: string[] = [];
+    const values: unknown[][] = [];
     const sql: SqlClient = {
         query: <T>(
             strings: TemplateStringsArray,
-            ..._values: unknown[]
+            ...bound: unknown[]
         ) => {
             texts.push(strings.join(''));
+            values.push(bound);
             return Promise.resolve(rows as T[]);
         },
         begin: async (fn) => fn(sql),
@@ -75,7 +91,7 @@ function fakeClient(
         },
         end: async () => {},
     };
-    return { sql, texts };
+    return { sql, texts, values };
 }
 
 Deno.test('assertUtf8 accepts UTF8', async () => {
@@ -110,19 +126,21 @@ async () => {
     assertStrictEquals(error.message, UTF8_REQUIRED);
 });
 
-Deno.test('hasSchemaMarker is the marker row, not tables',
-async () => {
+Deno.test('assertLedgerRoot reads the root row', async () => {
     const empty = fakeClient([]);
-    assertStrictEquals(await hasSchemaMarker(empty.sql), false);
-    const marked = fakeClient([{ only: true }]);
-    assertStrictEquals(
-        await hasSchemaMarker(marked.sql),
-        true,
-    );
-    assertMatch(
-        marked.texts[0] ?? '',
-        /FROM schema_marker/,
-    );
+    const error = await assertRejects(
+        () => assertLedgerRoot(empty.sql),
+    ) as Error;
+    assertInstanceOf(error, Error);
+    assertStrictEquals(error.message, LEDGER_ROOT_ABSENT);
+    const rooted = fakeClient([
+        { id: '00000000-0000-0000-0000-000000000000' },
+    ]);
+    await assertLedgerRoot(rooted.sql);
+    assertEquals(rooted.values[0], [
+        '/migrations/', '0000-root',
+        '00000000-0000-0000-0000-000000000000',
+    ]);
 });
 
 Deno.test('readListenEnv requires the three secrets', () => {
@@ -186,7 +204,7 @@ Deno.test('readListenEnv reads by name, never the bag', () => {
     ]);
 });
 
-Deno.test('hasSchemaMarker treats 42P01 as absent',
+Deno.test('assertLedgerRoot treats 42P01 as absent',
 async () => {
     const err = Object.assign(
         new Error('undefined_table'),
@@ -198,32 +216,35 @@ async () => {
         unsafe: async () => [],
         end: async () => {},
     };
-    assertStrictEquals(await hasSchemaMarker(sql), false);
-});
-
-Deno.test('assertSchemaMarker refuses an empty marker',
-async () => {
-    const empty = fakeClient([]);
     const error = await assertRejects(
-        () => assertSchemaMarker(empty.sql),
+        () => assertLedgerRoot(sql),
     ) as Error;
     assertInstanceOf(error, Error);
-    assertStrictEquals(error.message, MISSING_MARKER);
-    const marked = fakeClient([{ only: true }]);
-    await assertSchemaMarker(marked.sql);
+    assertStrictEquals(error.message, LEDGER_ROOT_ABSENT);
 });
 
-Deno.test('assertSchemaMarker re-voices absence',
+Deno.test('assertLedgerRoot rethrows any error but 42P01',
 async () => {
-    const empty = fakeClient([]);
+    const err = Object.assign(
+        new Error('insufficient_privilege'),
+        { code: '42501' },
+    );
+    const sql: SqlClient = {
+        query: () => Promise.reject(err),
+        begin: async (fn) => fn(sql),
+        unsafe: async () => [],
+        end: async () => {},
+    };
     const error = await assertRejects(
-        () => assertSchemaMarker(empty.sql),
-    ) as Error;
-    assertInstanceOf(error, Error);
-    assertStrictEquals(error.message, MISSING_MARKER);
+        () => assertLedgerRoot(sql),
+    );
+    assertStrictEquals(error, err);
+});
+
+Deno.test('LEDGER_ROOT_ABSENT says to seed', () => {
     assertStrictEquals(
-        MISSING_MARKER,
-        'schema_marker absent; seed with ./bin/postgres-seed',
+        LEDGER_ROOT_ABSENT,
+        'ledger root absent; seed with ./bin/postgres-seed',
     );
 });
 
@@ -235,8 +256,8 @@ Deno.test('bootErrorMessage never echoes a URL', () => {
         'boot failed',
     );
     assertStrictEquals(
-        bootErrorMessage(new Error(MISSING_MARKER)),
-        MISSING_MARKER,
+        bootErrorMessage(new Error(LEDGER_ROOT_ABSENT)),
+        LEDGER_ROOT_ABSENT,
     );
     assertStrictEquals(
         bootErrorMessage(
@@ -253,6 +274,74 @@ Deno.test('bootErrorMessage passes the port refusal through',
         bootErrorMessage(new Error(refusal)),
         refusal,
     );
+});
+
+Deno.test('bootErrorMessage passes the privilege refusal through',
+() => {
+    assertStrictEquals(
+        bootErrorMessage(new Error(SERVING_LOGIN_HOLDS + 'UPDATE')),
+        SERVING_LOGIN_HOLDS + 'UPDATE',
+    );
+    assertStrictEquals(
+        bootErrorMessage(new Error('serving login')),
+        'boot failed',
+    );
+});
+
+// What a login the fence binds answers: no fenced right.
+const NO_FENCED_RIGHT = {
+    selects: [false, false, false, false, false, false, false],
+    update: false,
+    delete: false,
+    temporary: false,
+} as const;
+
+Deno.test('assertServingPrivileges serves a login holding none',
+async () => {
+    await assertServingPrivileges(
+        fakeClient([{ ...NO_FENCED_RIGHT }]).sql,
+    );
+});
+
+Deno.test('assertServingPrivileges names the right it holds',
+async () => {
+    const fake = fakeClient([{ ...NO_FENCED_RIGHT, update: true }]);
+    const error = await assertRejects(
+        () => assertServingPrivileges(fake.sql),
+    ) as Error;
+    assertInstanceOf(error, Error);
+    assertStrictEquals(error.message, SERVING_LOGIN_HOLDS + 'UPDATE');
+});
+
+Deno.test('assertServingPrivileges names every right in order',
+async () => {
+    const all = {
+        selects: [true, true, true, true, true, true, true],
+        update: true,
+        delete: true,
+        temporary: true,
+    };
+    const error = await assertRejects(
+        () => assertServingPrivileges(fakeClient([all]).sql),
+    ) as Error;
+    assertInstanceOf(error, Error);
+    assertStrictEquals(
+        error.message,
+        SERVING_LOGIN_HOLDS
+        + 'SELECT request, SELECT request_salt,'
+        + ' SELECT request_secrets, SELECT request_secrets_hash,'
+        + ' SELECT response_secrets, SELECT response_secrets_hash,'
+        + ' SELECT pair_hash, UPDATE, DELETE, TEMPORARY',
+    );
+});
+
+Deno.test('boot gates before it listens', () => {
+    const src = Deno.readTextFileSync('server/boot.ts');
+    const gates = src.indexOf('assertBootable(');
+    const listen = src.indexOf('listenHttp(');
+    assert(gates >= 0);
+    assert(listen >= 0);
+    assert(gates < listen);
 });
 
 Deno.test('boot refuses legacy message tables',
@@ -429,8 +518,8 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
             }
         }
 
-        // Boot's SHOW, to_regclass, and schema_marker reads,
-        // and /status's probe, as the api login on a schema a
+        // Boot's SHOW, to_regclass, and root-row reads, and
+        // /status's probe, as the api login on a schema a
         // seed filled and fenced.
         Deno.test('live boot as api listens and answers /status',
         async () => {
@@ -460,6 +549,54 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                     assertStrictEquals(body.up, true);
                 } finally {
                     await running.close();
+                }
+            });
+        });
+
+        // A held port fails the listen after the gates opened
+        // the pool: boot ends the pool and rethrows the
+        // listen's own error. pg_stat_activity counts the
+        // backends the pool left, by the application name.
+        Deno.test('a boot on a held port ends its pool',
+        async () => {
+            await withSeededSchema('_held', async (postgresUrl) => {
+                const application = 'fa-test-held-port-'
+                    + String(Deno.pid);
+                const named = new URL(postgresUrl);
+                named.searchParams.set(
+                    'application_name', application,
+                );
+                const held = Deno.listen({ port: 0 });
+                try {
+                    const env: Record<string, string> = {
+                        FA_POSTGRES_URL: named.href,
+                        FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
+                        FA_PORT: String(held.addr.port),
+                        FA_GIT_SHA: TEST_GIT_SHA,
+                    };
+                    const read = (name: string) => env[name];
+                    const build = await resolveBuild(
+                        read, [], TEST_COMMIT,
+                    );
+                    const error = await assertRejects(
+                        () => boot(read, '/unused', build),
+                    );
+                    assertInstanceOf(error, Deno.errors.AddrInUse);
+                } finally {
+                    held.close();
+                }
+                const probe = connectPostgres(ownerUrl);
+                try {
+                    const rows = await probe.query<{
+                        backends: number;
+                    }>`
+                        SELECT count(*)::int AS backends
+                        FROM pg_stat_activity
+                        WHERE application_name = ${application}
+                    `;
+                    assertEquals(rows.map((row) => row.backends), [0]);
+                } finally {
+                    await probe.end();
                 }
             });
         });
@@ -509,6 +646,341 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 assertStrictEquals(line['message'], 'listening');
                 assertStrictEquals(line['gitSha'], TEST_GIT_SHA);
             });
+        });
+
+        // Boot's gates as the api login, on one schema the
+        // owner empties before each test; do not share it.
+        const gatesSchema = (
+            Deno.env.get('FA_SCHEMA_NAME')
+            ?? 'fa_test_' + String(Date.now()) + '_'
+                + String(Deno.pid)
+        ) + '_gates';
+        const owner = connectPostgres(
+            urlWithSearchPath(ownerUrl, gatesSchema),
+        );
+        const api = connectPostgres(
+            urlWithSearchPath(apiUrl, gatesSchema),
+        );
+        const ownerAdapter = new BackedDbAdapter(
+            new PostgresBackend(owner),
+            async () => {},
+            () => {},
+        );
+
+        Deno.test.beforeAll(async () => {
+            // A pooled connection starts a max_lifetime timer
+            // when its socket connects; open both before
+            // test one (see pg-ledger-seed.test.ts).
+            await owner.query`SELECT 1`;
+            await api.query`SELECT 1`;
+        });
+
+        Deno.test.afterAll(async () => {
+            try {
+                await dropOwnerSchema(owner, gatesSchema);
+            } finally {
+                try {
+                    await owner.end();
+                } finally {
+                    await api.end();
+                }
+            }
+        });
+
+        async function emptySchema(): Promise<void> {
+            await dropOwnerSchema(owner, gatesSchema);
+            await createOwnerSchema(owner, gatesSchema);
+        }
+
+        // The master era: message_pairs and its marker row.
+        async function masterEraSchema(): Promise<void> {
+            await emptySchema();
+            await owner.unsafe(
+                'CREATE TABLE message_pairs (id integer);'
+                + ' CREATE TABLE schema_marker ('
+                + ' "only" boolean PRIMARY KEY CHECK ("only"));'
+                + ' INSERT INTO schema_marker VALUES (true);'
+                + ' GRANT SELECT ON schema_marker TO fa_api;',
+            );
+        }
+
+        Deno.test('boot refuses a master-era database', async () => {
+            await masterEraSchema();
+            const error = await assertRejects(
+                () => assertBootable(api),
+            ) as Error;
+            assertStrictEquals(
+                error.message,
+                LEGACY_MESSAGE_TABLES,
+            );
+        });
+
+        // Each legacy name alone in an empty schema.
+        Deno.test('boot refuses each legacy table alone',
+        async () => {
+            for (const name of [
+                'pairs', 'requests', 'responses',
+                'message_pairs', 'schema_marker',
+            ]) {
+                await emptySchema();
+                await owner.unsafe(
+                    'CREATE TABLE ' + quotedIdentifier(name)
+                    + ' (id integer)',
+                );
+                const error = await assertRejects(
+                    () => assertBootable(api),
+                ) as Error;
+                assertStrictEquals(
+                    error.message,
+                    LEGACY_MESSAGE_TABLES,
+                    name,
+                );
+            }
+        });
+
+        Deno.test('the seed refuses a master-era database',
+        async () => {
+            await masterEraSchema();
+            const error = await assertRejects(
+                () => assertNoLegacyMessageTables(owner),
+            ) as Error;
+            assertStrictEquals(
+                error.message,
+                LEGACY_MESSAGE_TABLES,
+            );
+        });
+
+        // What a pre-0h ledger binary's seed left: a fenced
+        // ledger with its root, and a marker row fa_api reads.
+        Deno.test('a pre-0h ledger database is legacy', async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            await owner.unsafe(
+                'CREATE TABLE schema_marker ('
+                + ' "only" boolean PRIMARY KEY CHECK ("only"));'
+                + ' INSERT INTO schema_marker VALUES (true);'
+                + ' GRANT SELECT ON schema_marker TO fa_api;',
+            );
+            const error = await assertRejects(
+                () => assertBootable(api),
+            ) as Error;
+            assertStrictEquals(
+                error.message,
+                LEGACY_MESSAGE_TABLES,
+            );
+        });
+
+        Deno.test('a fresh seed passes the legacy gate', async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            await assertNoLegacyMessageTables(api);
+        });
+
+        Deno.test('boot refuses a table with no root', async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            await owner.unsafe(
+                "DELETE FROM fa_message_pairs"
+                + " WHERE path = '/migrations/'",
+            );
+            const error = await assertRejects(
+                () => assertBootable(api),
+            ) as Error;
+            assertStrictEquals(error.message, LEDGER_ROOT_ABSENT);
+        });
+
+        Deno.test('boot serves a fresh seed', async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            await assertBootable(api);
+            const marker = await owner.query<{
+                rel: string | null;
+            }>`
+                SELECT to_regclass('schema_marker')::text AS rel
+            `;
+            assertEquals(marker.map((row) => row.rel), [null]);
+        });
+
+        // A table's owner passes every row policy, so an owner
+        // login serving voids the fence: boot names its rights.
+        Deno.test('boot as an owner member is refused,'
+            + ' naming its rights',
+        async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            const error = await assertRejects(
+                () => assertBootable(owner),
+            ) as Error;
+            assertInstanceOf(error, Error);
+            assertStrictEquals(
+                error.message,
+                SERVING_LOGIN_HOLDS
+                + 'SELECT request, SELECT request_salt,'
+                + ' SELECT request_secrets, SELECT request_secrets_hash,'
+                + ' SELECT response_secrets, SELECT response_secrets_hash,'
+                + ' SELECT pair_hash, UPDATE, DELETE, TEMPORARY',
+            );
+            assertFalse(/postgres:\/\//.test(error.message));
+            assertStrictEquals(
+                bootErrorMessage(error),
+                error.message,
+            );
+        });
+
+        // The fenced and the visible columns are the table's,
+        // each once, so a new column cannot fall outside both
+        // and go unmeasured; the fenced in table order.
+        Deno.test('fenced and visible columns are the table\'s',
+        async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            const rows = await owner.query<{
+                column_name: string;
+            }>`
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'fa_message_pairs'
+                ORDER BY ordinal_position
+            `;
+            const columns = rows.map((row) => row.column_name);
+            assertEquals(
+                [...columns].sort(),
+                [...VISIBLE_PAIR_COLUMNS, ...FENCED_PAIR_COLUMNS]
+                    .sort(),
+            );
+            const fenced: readonly string[] = FENCED_PAIR_COLUMNS;
+            assertEquals(
+                columns.filter((column) => fenced.includes(column)),
+                [...FENCED_PAIR_COLUMNS],
+            );
+        });
+
+        // Each fenced column alone, hand-granted to fa_api by
+        // fa_owner and revoked after: boot names that right.
+        Deno.test('boot names each fenced column fa_api reads',
+        async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            for (const column of FENCED_PAIR_COLUMNS) {
+                const quoted = quotedIdentifier(column);
+                await ownerTransaction(owner, (tx) => tx.unsafe(
+                    'GRANT SELECT (' + quoted + ')'
+                    + ' ON fa_message_pairs TO fa_api',
+                ));
+                try {
+                    const error = await assertRejects(
+                        () => assertBootable(api),
+                    ) as Error;
+                    assertStrictEquals(
+                        error.message,
+                        SERVING_LOGIN_HOLDS + 'SELECT ' + column,
+                    );
+                } finally {
+                    await ownerTransaction(owner, (tx) => tx.unsafe(
+                        'REVOKE SELECT (' + quoted + ')'
+                        + ' ON fa_message_pairs FROM fa_api',
+                    ));
+                }
+            }
+            await assertBootable(api);
+        });
+
+        // The serve verb's one failure line, from main in a
+        // child, as the compiled binary writes it.
+        async function failedServeLine(
+            postgresUrl: string,
+        ): Promise<Readonly<Record<string, unknown>>> {
+            const run = await new Deno.Command('deno', {
+                args: [
+                    'eval', '--frozen', '--config', 'deno.json',
+                    '--allow-env', '--allow-net', '--allow-read',
+                    MAIN_PROGRAM,
+                ],
+                signal: AbortSignal.timeout(60_000),
+                clearEnv: true,
+                env: {
+                    ...toolchainEnv(),
+                    FA_POSTGRES_URL: postgresUrl,
+                    FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
+                    FA_PORT: String(vacantPort()),
+                    FA_GIT_SHA: TEST_GIT_SHA,
+                    FA_GIT_COMMIT_LOG: TEST_GIT_SHA + ' 1795240408',
+                },
+                stdout: 'null',
+                stderr: 'piped',
+            }).output();
+            const stderr = new TextDecoder().decode(run.stderr);
+            assertStrictEquals(run.code, 1, stderr);
+            assertNotMatch(stderr, /postgres:\/\//);
+            const lines = stderr.split('\n')
+                .filter((line) => line !== '');
+            assertStrictEquals(lines.length, 1, stderr);
+            return JSON.parse(lines[0]!) as Record<string, unknown>;
+        }
+
+        // A masked boot failure keeps the fault's code, as
+        // the seed's does, and nothing else of the fault.
+        function assertFailedWith(
+            line: Readonly<Record<string, unknown>>,
+            code: string,
+        ): void {
+            assertEquals(
+                [line['level'], line['message'], line['gitSha'],
+                    line['code']],
+                ['error', 'boot failed', TEST_GIT_SHA, code],
+            );
+        }
+
+        Deno.test('a boot refused the root read names 42501',
+        async () => {
+            await emptySchema();
+            await seedPostgres(owner, ownerAdapter, 'bootstrap', {
+                hashPassword: testHashPassword,
+                write: () => {},
+            });
+            await ownerTransaction(owner, (tx) => tx.unsafe(
+                'REVOKE ALL ON fa_message_pairs FROM fa_api',
+            ));
+            assertFailedWith(
+                await failedServeLine(
+                    urlWithSearchPath(apiUrl, gatesSchema),
+                ),
+                '42501',
+            );
+        });
+
+        Deno.test('a boot with a wrong password names 28P01',
+        async () => {
+            const wrongPassword = 'not-the-api-password';
+            const wrong = new URL(apiUrl);
+            wrong.password = wrongPassword;
+            const line = await failedServeLine(wrong.href);
+            assertFailedWith(line, '28P01');
+            assertNotMatch(
+                JSON.stringify(line), new RegExp(wrongPassword),
+            );
         });
     }
 }

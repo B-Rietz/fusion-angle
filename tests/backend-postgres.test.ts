@@ -136,6 +136,13 @@ function fakeClient(): {
     return state;
 }
 
+// The root's path, name, and nil id, as a reader binds
+// them.
+const ROOT_ADDRESS = [
+    '/migrations/', '0000-root',
+    '00000000-0000-0000-0000-000000000000',
+];
+
 const MESSAGE_PAIR_ID = 'UuPWIGbUyaAgmEgGDRfnvA';
 const MESSAGE_PAIR_REQUEST =
     'PUT /organizations/AjdvjuECVZEgZoFajaIEkg/ideas/42'
@@ -167,7 +174,7 @@ async () => {
     assertStrictEquals(fake.calls.length, 4);
     assertStrictEquals(fake.calls[0]!.text, POSTGRES_OWNER_ROLE);
     assertStrictEquals(fake.calls[1]!.text, POSTGRES_SCHEMA);
-    assertMatch(fake.calls[2]!.text, /0000-root/);
+    assertEquals(fake.calls[2]!.values, ROOT_ADDRESS);
     assertMatch(
         fake.calls[3]!.text,
         /INSERT INTO fa_message_pairs/,
@@ -177,7 +184,7 @@ async () => {
     assertStrictEquals(fake.begins, 2);
     assertStrictEquals(fake.calls.length, 7);
     assertStrictEquals(fake.calls[4]!.text, POSTGRES_OWNER_ROLE);
-    assertMatch(fake.calls[6]!.text, /0000-root/);
+    assertEquals(fake.calls[6]!.values, ROOT_ADDRESS);
 });
 
 Deno.test('schema declares collection indexes', () => {
@@ -237,18 +244,32 @@ async () => {
     );
 });
 
-Deno.test('hasSchema is the marker row, not table existence',
-async () => {
+Deno.test('hasSchema is table existence', async () => {
     const fake = fakeClient();
     const backend = new PostgresBackend(fake.sql);
-    fake.rows = [];
+    fake.rows = [{ present: false }];
     assertStrictEquals(await backend.hasSchema(), false);
-    fake.rows = [{ only: true }];
+    fake.rows = [{ present: true }];
     assertStrictEquals(await backend.hasSchema(), true);
     assertMatch(
         fake.calls[0]!.text,
-        /FROM schema_marker/,
+        /to_regclass\('fa_message_pairs'\)/,
     );
+});
+
+Deno.test('postSchemaCreation runs ensureTable', async () => {
+    const fake = fakeClient();
+    const backend = new PostgresBackend(fake.sql);
+    fake.rows = [{ id: MESSAGE_PAIR_ID }];
+    await backend.postSchemaCreation();
+    assertStrictEquals(fake.begins, 1);
+    const texts = fake.calls.map((call) => call.text);
+    assertStrictEquals(texts.length, 3);
+    assertStrictEquals(texts[0], POSTGRES_OWNER_ROLE);
+    assertStrictEquals(texts[1], POSTGRES_SCHEMA);
+    assertEquals(fake.calls[2]!.values, ROOT_ADDRESS);
+    assertNotMatch(texts.join('\n'), /INSERT/);
+    assertNotMatch(texts.join('\n'), /schema_marker/);
 });
 
 Deno.test('getCollectionPairs selects by path, ordered',
@@ -437,7 +458,7 @@ async () => {
     const backend = new PostgresBackend(fake.sql);
     await backend.seedTransaction((tx) => tx.getAll());
     const texts = fake.calls.map((call) => call.text);
-    assertStrictEquals(texts.length, 11);
+    assertStrictEquals(texts.length, 10);
     assertStrictEquals(texts[0], POSTGRES_OWNER_ROLE);
     assertMatch(texts[1]!, /to_regrole\(\$1\) IS NULL/);
     assertEquals(fake.calls[1]!.values, ['fa_api']);
@@ -449,7 +470,7 @@ async () => {
     assertStrictEquals(texts[7], POSTGRES_SCHEMA);
     assertStrictEquals(texts[8], POSTGRES_FENCE);
     assertMatch(texts[9]!, /FROM fa_message_pairs/);
-    assertMatch(texts[10]!, /INSERT INTO schema_marker/);
+    assertNotMatch(texts.join('\n'), /schema_marker/);
 });
 
 Deno.test('seed creates no role the probe finds present',
@@ -458,7 +479,7 @@ async () => {
     const backend = new PostgresBackend(fake.sql);
     await backend.seedTransaction((tx) => tx.getAll());
     const texts = fake.calls.map((call) => call.text);
-    assertStrictEquals(texts.length, 10);
+    assertStrictEquals(texts.length, 9);
     assertStrictEquals(texts[0], POSTGRES_OWNER_ROLE);
     assertMatch(texts[1]!, /to_regrole/);
     assertMatch(texts[2]!, /current_database\(\)/);

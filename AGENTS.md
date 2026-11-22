@@ -687,7 +687,7 @@ an empty database and refuses a non-empty one. It
 creates the absent `fa_` roles, takes the database and
 the schema from PUBLIC — refusing and rolling back if
 PUBLIC still holds one of those rights — applies the
-DDL and the fence, and lands the pairs and the marker.
+DDL and the fence, and lands the root and the pairs.
 After it commits, it reports what PUBLIC still holds of
 the four superuser revokes, as information.
 `./bin/postgres-wipe` is the public-schema reset; it

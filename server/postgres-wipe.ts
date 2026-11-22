@@ -16,6 +16,7 @@ import {
     safeErrorMessage,
 } from './postgres-gate.ts';
 import { logStampUtc } from './log-stamp.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
 import {
     BUILD_MISMATCH,
     MALFORMED_GIT_SHA,
@@ -117,16 +118,23 @@ async function runWipe(build: RunningCommit): Promise<number> {
     }
 }
 
+// The fault's code rides only a masked failure: a safe
+// message already says what went wrong.
 function writeWipeFailure(
     error: unknown,
     build: BuildFields,
 ): void {
+    const message = wipeErrorMessage(error);
+    const code = errorCodeOf(error);
     Deno.stderr.writeSync(enc.encode(
         JSON.stringify({
             at: logStampUtc(),
             level: 'error',
-            message: wipeErrorMessage(error),
+            message,
             ...build,
+            ...(message === WIPE_FAILED && code !== undefined
+                ? { code }
+                : {}),
         }) + '\n',
     ));
 }

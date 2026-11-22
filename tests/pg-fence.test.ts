@@ -810,9 +810,9 @@ if (OWNER_URL === undefined || OWNER_URL === ''
             assertNamesBuild(run.records);
             assertEquals(
                 run.records.map((record) => [
-                    record.level, record.message,
+                    record.level, record.message, record.code,
                 ]),
-                [['error', 'wipe failed']],
+                [['error', 'wipe failed', '42501']],
             );
             const owner = connectPostgres(ownerOnSeed);
             try {
@@ -1547,7 +1547,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
         const rows = await owner.query<{ held: string }>`
             SELECT o.relation || ' ' || p.privilege AS held
             FROM unnest(ARRAY[
-                'fa_message_pairs', 'fa_pii_deletes', 'schema_marker'
+                'fa_message_pairs', 'fa_pii_deletes'
             ]) AS o(relation)
             CROSS JOIN unnest(ARRAY[
                 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
@@ -1583,7 +1583,6 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 'fa_message_pairs INSERT',
                 'fa_message_pairs SELECT',
                 'fa_pii_deletes SELECT',
-                'schema_marker SELECT',
             ]);
             assertEquals(await relationRights(owner, 'public'), []);
         } finally {

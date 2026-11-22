@@ -42,6 +42,7 @@ import {
     scryptDerive,
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
 import {
     type PublicHolding,
     publicHoldings,
@@ -56,17 +57,6 @@ const USAGE =
 // failed.
 export const SEED_HOLDINGS_FAILED =
     'seeded; the public holdings report failed';
-
-function faultCode(
-    error: unknown,
-): string | undefined {
-    if (error === null
-        || typeof error !== 'object') {
-        return undefined;
-    }
-    const code = (error as { code?: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-}
 
 export async function seedMain(
     args: readonly string[],
@@ -145,7 +135,7 @@ async function runSeed(
             try {
                 holdings = await publicHoldings(sql);
             } catch (error: unknown) {
-                const code = faultCode(error);
+                const code = errorCodeOf(error);
                 Deno.stderr.writeSync(enc.encode(
                     JSON.stringify({
                         at: logStampUtc(),
@@ -185,7 +175,7 @@ function writeSeedFailure(
     build: BuildFields,
 ): void {
     const message = seedErrorMessage(error);
-    const code = faultCode(error);
+    const code = errorCodeOf(error);
     Deno.stderr.writeSync(enc.encode(
         JSON.stringify({
             at: logStampUtc(),

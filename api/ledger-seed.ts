@@ -323,10 +323,10 @@ export interface SeedRehearsal {
     readonly statements: readonly RehearsedStatement[];
 }
 
-// One transaction beneath the adapter: the schema, the
-// root and every batch by depth, then the marker. Every
-// row must land on its rehearsed predecessor, or nothing
-// exists afterwards, not even the table.
+// One transaction beneath the adapter: the schema, then
+// the root and every batch by depth. Every row must land
+// on its rehearsed predecessor, or nothing exists
+// afterwards, not even the table.
 export async function postSeedLanding(
     backend: StorageBackend,
     rehearsal: SeedRehearsal,

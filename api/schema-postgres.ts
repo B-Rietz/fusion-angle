@@ -45,11 +45,6 @@ export const POSTGRES_MESSAGE_PAIRS_TABLE =
         CHECK (octet_length(pair_hash) = 32)
 );`;
 
-export const POSTGRES_SCHEMA_MARKER_TABLE =
-    String.raw`CREATE TABLE IF NOT EXISTS schema_marker (
-    "only" boolean PRIMARY KEY CHECK ("only")
-);`;
-
 // Weekday and month are fixed English. to_char
 // Dy and Mon follow lc_time, so those fields are
 // array lookups. The stamp is read in UTC.
@@ -278,7 +273,6 @@ CREATE INDEX IF NOT EXISTS fa_message_pairs_body
 
 export const POSTGRES_SCHEMA_STATEMENTS = [
     POSTGRES_MESSAGE_PAIRS_TABLE,
-    POSTGRES_SCHEMA_MARKER_TABLE,
     POSTGRES_FA_IMF_FIXDATE_FUNCTION,
     POSTGRES_FA_PAIR_ROOT_FUNCTION,
     POSTGRES_FA_MESSAGE_BODY_BYTES_FUNCTION,
@@ -289,8 +283,6 @@ export const POSTGRES_SCHEMA_STATEMENTS = [
 
 export const POSTGRES_SCHEMA =
     POSTGRES_MESSAGE_PAIRS_TABLE
-    + '\n\n'
-    + POSTGRES_SCHEMA_MARKER_TABLE
     + '\n\n'
     + POSTGRES_FA_IMF_FIXDATE_FUNCTION
     + '\n\n'
@@ -432,7 +424,7 @@ CREATE POLICY fa_api_insert ON fa_message_pairs
     FOR INSERT TO fa_api
     WITH CHECK (true);
 
-REVOKE ALL ON fa_message_pairs, fa_pii_deletes, schema_marker
+REVOKE ALL ON fa_message_pairs, fa_pii_deletes
     FROM PUBLIC, fa_api;
 REVOKE ALL ON FUNCTION
     ${FA_FUNCTIONS}
@@ -441,7 +433,6 @@ REVOKE ALL ON FUNCTION
 GRANT INSERT ON fa_message_pairs TO fa_api;
 GRANT SELECT (${VISIBLE_PAIR_COLUMNS.join(', ')})
     ON fa_message_pairs TO fa_api;
-GRANT SELECT ON schema_marker TO fa_api;
 GRANT SELECT ON fa_pii_deletes TO fa_api;
 GRANT EXECUTE ON FUNCTION
     ${FA_FUNCTIONS}

@@ -4,7 +4,7 @@ import {
     assertStrictEquals,
 } from '@std/assert';
 import { bytesOfHex } from './ledger-row.ts';
-import { hasSchemaMarker } from '../server/boot.ts';
+import { assertLedgerRoot } from '../server/boot.ts';
 import { PostgresBackend } from '../api/backend-postgres.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import {
@@ -101,25 +101,17 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
         await createOwnerSchema(sql, schema);
     }
 
-    async function tablesPresent(): Promise<{
-        pairs: boolean;
-        marker: boolean;
-    }> {
-        const rows = await sql.query<{
-            pairs: boolean;
-            marker: boolean;
-        }>`
+    async function tablesPresent(): Promise<boolean> {
+        const rows = await sql.query<{ pairs: boolean }>`
             SELECT
                 to_regclass('fa_message_pairs') IS NOT NULL
-                    AS pairs,
-                to_regclass('schema_marker') IS NOT NULL
-                    AS marker
+                    AS pairs
         `;
         const row = rows[0];
         if (row === undefined) {
             throw new Error('the table check returned no row');
         }
-        return { pairs: row.pairs, marker: row.marker };
+        return row.pairs;
     }
 
     Deno.test.afterAll(async () => {
@@ -148,15 +140,12 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 Error,
                 'stop the seed',
             );
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), false);
         },
     );
 
     Deno.test(
-        'a seed transaction commits schema, rows, marker',
+        'a seed transaction commits schema and rows',
         async () => {
             await emptySchema();
             await backend.seedTransaction(
@@ -167,13 +156,8 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                     tx,
                 ),
             );
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: true },
-            );
-            assertStrictEquals(
-                await hasSchemaMarker(sql), true,
-            );
+            assertStrictEquals(await tablesPresent(), true);
+            await assertLedgerRoot(sql);
         },
     );
 
@@ -220,16 +204,10 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 seedRunId: seed.rehearsal.seedRunId,
                 statements: broken,
             }));
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), false);
             assertStrictEquals(await isDatabaseEmpty(sql), true);
             await postSeedLanding(backend, seed.rehearsal);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: true },
-            );
+            assertStrictEquals(await tablesPresent(), true);
             const roots = await sql.query<{ n: number }>`
                 SELECT count(*)::int AS n
                 FROM fa_message_pairs
@@ -240,16 +218,14 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
     );
 
     Deno.test(
-        'a landed seed has its root and its marker',
+        'a landed seed has its root',
         async () => {
             await emptySchema();
             const seed = await rehearseMockData({
                 hashPassword: testHashPassword,
             });
             await postSeedLanding(backend, seed.rehearsal);
-            assertStrictEquals(
-                await hasSchemaMarker(sql), true,
-            );
+            await assertLedgerRoot(sql);
             const roots = await sql.query<{
                 operation_id: string;
             }>`
@@ -284,10 +260,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
             ) as Error;
             assertStrictEquals(error.message, SEED_NONEMPTY);
             assertStrictEquals(wrote, false);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), true);
         },
     );
 
@@ -427,34 +400,6 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
             } finally {
                 await second.end();
             }
-        },
-    );
-
-    Deno.test(
-        'a lone schema_marker fails the seed, creating'
-            + ' nothing',
-        async () => {
-            await emptySchema();
-            await sql.unsafe(
-                'CREATE TABLE schema_marker ('
-                + ' "only" boolean PRIMARY KEY'
-                + ' CHECK ("only"));'
-                + ' INSERT INTO schema_marker VALUES (true);',
-            );
-            let wrote = false;
-            await assertRejects(
-                () => seedPostgres(sql, adapter, 'bootstrap', {
-                    hashPassword: testHashPassword,
-                    write: () => {
-                        wrote = true;
-                    },
-                }),
-            );
-            assertStrictEquals(wrote, false);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: true },
-            );
         },
     );
 }

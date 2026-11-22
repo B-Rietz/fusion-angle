@@ -48,7 +48,12 @@ import {
     type StatementAnswer,
     type StatementBind,
 } from '../shared/ledger-statement.ts';
-import { mintRootBind } from './ledger-root.ts';
+import {
+    mintRootBind,
+    ROOT_ID,
+    ROOT_NAME,
+    ROOT_PATH,
+} from './ledger-root.ts';
 import { statementText } from
     './ledger-statement-sql.ts';
 import {
@@ -230,14 +235,7 @@ export class PostgresBackend implements StorageBackend {
             await postDatabaseReduction(sql);
             await sql.unsafe(POSTGRES_SCHEMA);
             await postFence(sql);
-            const result = await fn(
-                postgresTx(sql, 'readwrite', true),
-            );
-            await sql.query`
-                INSERT INTO schema_marker ("only")
-                VALUES (true)
-            `;
-            return result;
+            return fn(postgresTx(sql, 'readwrite', true));
         });
     }
 
@@ -249,8 +247,9 @@ export class PostgresBackend implements StorageBackend {
                     id: string;
                 }>`
                     SELECT id FROM fa_message_pairs
-                    WHERE path = '/migrations/'
-                      AND name = '0000-root'
+                    WHERE path = ${ROOT_PATH}
+                      AND name = ${ROOT_NAME}
+                      AND id = ${uuidTextOfIdentifier(ROOT_ID)}
                     LIMIT 1
                 `;
                 if (root.length > 0) return;
@@ -306,28 +305,19 @@ export class PostgresBackend implements StorageBackend {
     async hasSchema(): Promise<boolean> {
         try {
             const rows = await this.#sql.query<{
-                only: boolean;
+                present: boolean;
             }>`
-                SELECT "only" FROM schema_marker
-                WHERE "only"
-                LIMIT 1
+                SELECT to_regclass('fa_message_pairs') IS NOT NULL
+                    AS present
             `;
-            return rows.length > 0;
+            return rows[0]!.present;
         } catch (error) {
             throw mapPostgresError(error);
         }
     }
 
-    async postSchemaCreation(): Promise<void> {
-        try {
-            await this.#sql.query`
-                INSERT INTO schema_marker ("only")
-                VALUES (true)
-                ON CONFLICT DO NOTHING
-            `;
-        } catch (error) {
-            throw mapPostgresError(error);
-        }
+    postSchemaCreation(): Promise<void> {
+        return this.ensureTable();
     }
 
     async deleteSchema(): Promise<void> {

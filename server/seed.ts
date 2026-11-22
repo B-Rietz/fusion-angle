@@ -17,6 +17,7 @@ import { PublicStillHoldsError } from
 import { hashPassword } from
     '../shared/password-hash.ts';
 import {
+    LEGACY_MESSAGE_TABLES,
     UTF8_REQUIRED,
     safeErrorMessage,
 } from './postgres-gate.ts';
@@ -38,6 +39,7 @@ export const SEED_PASSWORD_HASH_CONCURRENCY = 1;
 
 const SAFE_SEED_MESSAGES: ReadonlySet<string> = new Set([
     UTF8_REQUIRED,
+    LEGACY_MESSAGE_TABLES,
     SEED_NONEMPTY,
     SEED_EXCLUSIVE_FLAGS,
     MISSING_GIT_SHA,

@@ -14,7 +14,7 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Twelve items, in this order — each its own brainstorm
+Eleven items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
 The 0-items finish the release: the ledger's one
@@ -23,9 +23,10 @@ docs/superpowers/specs/fa-prefix-design.md), the
 fence (shipped;
 docs/superpowers/specs/ledger-fence-design.md),
 `FA_GIT_SHA` (shipped;
-docs/superpowers/specs/fa-git-sha-design.md),
-migrations (0h), and the wipe and reseed that ships
-them (0i). Then what
+docs/superpowers/specs/fa-git-sha-design.md), the
+marker retired and boot's gates (shipped;
+docs/superpowers/specs/ledger-migrations-design.md),
+and the wipe and reseed that ships them (0i). Then what
 a pilot tenant needs (5–7), the process engine and
 its AI worker on that (9–12; 11a is the assigned
 workbox pool), two processes (13), and the member
@@ -34,185 +35,15 @@ item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0h.** Retire `schema_marker` for migrations the ledger
-  holds — the marker (`api/schema-postgres.ts:46-49`)
-  proves only that a seed once finished; it cannot tell
-  an unwiped database from a correct one. A master-era
-  database — `message_pairs` and its `schema_marker`
-  row — passes every boot gate, since the legacy check
-  names `pairs`, `requests`, and `responses` alone
-  (`assertNoLegacyMessageTables`,
-  `server/postgres-gate.ts:75`), and the binary serves
-  with no `fa_message_pairs` behind it; the seed calls
-  that database empty, and its marker INSERT meets the
-  old row's key and rolls back
-  (`server/seed.ts:101-128`,
-  `api/backend-postgres.ts:103-106`). Each
-  migration becomes a document like any other — the same
-  canonical form, hash tree, succession index, and head
-  read — in the collection `/migrations/`, named
-  for what it does behind a four-digit order,
-  `0000-root` (`api/ledger-root.ts`) then
-  `0001-bootstrap`,
-  that the owner writes and no
-  route serves; one document with successors would hold
-  the same history under a name that hides it. A
-  migration's `request` is the SQL that ran —
-  the whole definition for `0001-bootstrap`, the drops
-  and the new fence for a later one — as the body of a
-  PUT `fa_owner` writes, its requester as the root's,
-  provenance the owner's `check` can report and
-  never the key; and its `response`
-  is the digest of its fixed SQL, DDL and DML
-  alike — `sha256` over the request body alone, the SQL
-  exactly as the binary holds it, UTF-8, statements in
-  run order joined as the module joins them, no
-  normalization, hex in the response body, so boot
-  digests its own strings the same way and the root's
-  is the digest of zero bytes —
-  the root row's insert and the grants count, and
-  a seed's data pairs, which are parameters and vary by
-  mode, do not. Item 0f's fence does the rest: `fa_api`
-  reads the digest and is refused the SQL, as it is every
-  `request` (measured), so the catalog reads item 0f
-  closed stay closed. The stored SQL is a receipt, never
-  an input: nothing executes SQL read from the ledger,
-  and every step comes from the compiled binary, as
-  `api/schema-postgres.ts:1-2` already rules for the DDL.
-  No route ever executes a body's SQL: that would put the
-  owner's credential in the serving process and turn
-  every authorization mistake into the owner's SQL. The
-  seed lands the root in its one transaction today
-  (`postSeedLanding`, `api/ledger-seed.ts:325-354`), and
-  `0001-bootstrap`, a genesis, beside it. A later
-  migration is one
-  owner transaction — the change, the full check, and
-  the genesis of its own document, in the ledger
-  statement's shape, landed
-  by `migrate` beneath the adapter, where the
-  seed lands every pair — one owner-side writer
-  for seed and migration, and `handleRequest`
-  (`api/api.ts:507`) stays the api's. Names order
-  migrations, bytewise: the verb applies its binary's
-  migrations in name order and refuses one whose
-  predecessors lack a head. Item 0f's insert
-  policy binds `fa_api`, which the adapter's fixed SQL
-  runs as, and a table's owner is exempt from its
-  policies, so `/migrations/` is refused to the
-  api and open to the owner's writer (measured, 18.6).
-  What
-  the verb forgoes is the route layer's validation of
-  that one PUT; the canonical form and the hash tree
-  come from `shared/http-message` and the INSERT, which
-  the seed uses there already. The succession index
-  (`fa_message_pairs_succession`,
-  `api/schema-postgres.ts:266-268`) refuses a
-  second genesis
-  with no lock and no migrations table of its own: of
-  two runners applying one migration, one commits and
-  the other is refused and rolls back, its DDL included,
-  and a failed step leaves the old fence and no document
-  (both measured, 18.6, on a successor; a genesis is the
-  same index's other case). Only the owner writes a
-  migration:
-  item 0f's insert policy refuses its path to `fa_api`
-  with one predicate, so a wire request cannot land
-  one, and a table's owner is exempt from its policies
-  (measured). After launch the fence is what changes —
-  the ledger store holds the table's DDL final — and
-  views,
-  policies, and grants hold no data, so a migration
-  rebuilds them whole and needs no path from one
-  fence to the next. Boot — `serve`, as `fa_api`,
-  where the marker gate runs today (`server/boot.ts:107`)
-  — does two small things. It asks what it holds itself
-  through the privilege functions, which answer with
-  catalog reads revoked (measured), and refuses to serve
-  if it can read `request` or the secrets columns,
-  update, delete, or
-  make temporary objects — the rights the owner
-  controls; the four superuser revokes it never
-  checks. And it reads the
-  `/migrations/` heads — a collection read — and
-  compares their names and digests with the migrations
-  its binary carries, refusing to serve on any
-  difference either way and naming it. The digest is of
-  text, so a landed migration's SQL is never edited: the
-  binary carries it verbatim, and a change is the next
-  migration. "The sets are equal" means an owner verb of
-  this exact build verified this database
-  and recorded it. The full check runs as `fa_owner`,
-  never at boot: it reads the live definition from the
-  catalog — `information_schema.columns`,
-  `pg_get_constraintdef`, `pg_get_indexdef`, the root
-  row, and item 0f's objects: the roles, `fa_api`'s
-  column grants, the helper view, the row
-  policies, and what PUBLIC holds —
-  compares it to what the binary's migrations, applied
-  in name order, declare, and
-  names the drift; walks every succession to name a
-  pair stamped before its predecessor and a
-  `supersedes` that names no row — none until the
-  eraser ships, and each one an erasure pair must name
-  after; and recomputes every root and every leaf the
-  owner can see, to name a pair whose digests no longer
-  match — a digest no reader recomputes is the dropped
-  `version` column again (the signed-ledger bullet). The
-  expected list lives beside the
-  DDL, and a digest lands only after the check passes, in
-  the same transaction, so every seed proves the list
-  current. Drift made by hand afterwards is the full
-  check's to find, not boot's (measured: the head reads
-  the same after a column is added by hand). A seed is
-  one transaction, so a failed seed leaves nothing and
-  the last-stamp
-  trick has no purpose; a seed refuses a database that
-  holds our table at all, since one lands it whole or not
-  at all. The full check is also a verb of its own,
-  `check`, which
-  changes nothing and exits nonzero on drift, because
-  item 6's restore drill must verify and never repair —
-  one check function with three callers: `seed`,
-  `migrate`, and `check` — and the drill runs
-  it instead of reading
-  the marker. Limits, named for the
-  table-migrations bullet: boot's
-  strict equality
-  refuses an old binary that restarts after the change,
-  which item 13's two processes must plan for; and a
-  large index cannot ride the one-transaction step —
-  built inside it, it holds `ShareLock` on the table
-  until commit, and `CREATE INDEX CONCURRENTLY` is
-  refused inside a transaction (measured). A migration's
-  document has succession like any other, so a rollback
-  can land as its DELETE head and a later system can
-  annotate it without rewriting it — that bullet's to
-  settle.
-  Today the root, the seed's one transaction, its
-  refusal of a database that holds our table, and the
-  index that refuses a second genesis exist, and boot
-  gates on
-  the marker row (`assertSchemaMarker`,
-  `server/postgres-gate.ts:67`, called at
-  `server/boot.ts:107`), and the seed's one transaction
-  writes `schema_marker` last
-  (`api/backend-postgres.ts:103-106`). The marker's
-  refusals name retired scripts: `MISSING_MARKER` says
-  `./postgres-seed` and `NO_ARGUMENTS` `server.mjs`
-  (`server/postgres-gate.ts:14-18`). The marker's close
-  also removes SCHEMA.md's decision 7 and its line in
-  the seed's account (SCHEMA.md:67, :191),
-  ARCHITECTURE.md:43-44, and the comments that name it
-  (`server/boot.ts:1-3`, `api/ledger-seed.ts:321-322`,
-  `api/db.ts:217`, `:231`). Follows item 0f.
 - **0i.** Wipe and reseed every live database onto the ledger
   store's table at the ledger's deploy. Nothing
   alters a database in place: the seed refuses one
   whose `fa_message_pairs` exists
-  (`server/seed.ts:101-128`), and a master-era database
-  — `message_pairs` and its `schema_marker` row — boots
-  this binary and fails every read, while the seed
-  meets its marker and rolls back (item 0h). So every
+  (`assertEmptyDatabase`, `server/seed.ts`), and boot
+  and the seed refuse a master-era database —
+  `message_pairs` and its `schema_marker` row — and one
+  a pre-0h ledger binary seeded, saying to wipe (item
+  0h). So every
   live ledger takes `./bin/postgres-wipe` then
   `./bin/postgres-seed`, or the Render equivalents
   through `./bin/deploy`, and with it arrive the exact-read
@@ -255,8 +86,26 @@ code comments cite; specs and plans written before the
 - **6.** Operable — what a pilot tenant's data needs before it
   exists. A backup the operator has restored once:
   Render's schedule, a written restore drill, its
-  measured duration, and item 0h's full check passing
-  afterward. `fa_archiver` adds a backup no host
+  measured duration, and the full check passing
+  afterward, which this item builds: one owner read, as
+  `fa_owner`, that changes nothing and names catalog
+  drift against an expected literal beside the DDL,
+  every successor whose predecessor is missing or
+  stamped no earlier, and every leaf and `pair_hash`
+  that no longer recomputes, with a `check` verb that
+  exits nonzero on drift; "Table migrations" reuses it.
+  The check also covers the rights boot's privilege
+  gate (`assertServingPrivileges`) does not measure:
+  TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN on
+  `fa_message_pairs`; UPDATE and DELETE on
+  `fa_pii_deletes`, a simple view without
+  `security_invoker`, so a write through it runs as
+  `fa_owner`, past every row policy; BYPASSRLS; CREATE
+  on the schema or the database; and a SET-only
+  membership in `fa_owner` (INHERIT FALSE), which the
+  privilege functions do not count and `SET ROLE`
+  still reaches.
+  `fa_archiver` adds a backup no host
   owns (item 0f's principle): it holds SELECT on a view
   without the two fenced secrets columns, cannot log in,
   exports through `COPY`, and restores onto any Postgres
@@ -1302,8 +1151,8 @@ Off the critical path; each with its oracle.
   hashes'), and a hash nothing recomputes proves
   nothing
   (`docs/superpowers/specs/2026-08-24-etag-is-the-pair-id-design.md`).
-  Item 0h's full check is the first reader; signing is
-  what remains after it.
+  Item 6's full check will be the first reader; signing
+  is what remains after it.
 - A pure-TypeScript scrypt would retire the last
   product-process `node:` import
   (`server/scrypt-hash.ts`). Measured at
@@ -2350,29 +2199,71 @@ Off the critical path; each with its oracle.
 - SP-6 sign-up (`web-app/auth/index.ts:642-655`)
 - Billing (`web-app/billing/`)
 - Table migrations — wait on their trigger: the ledger
-  store holds the table's DDL final, and item 0h ships
-  everything a change to the fence needs. Activates on the
-  first change to the table once a tenant's data exists
-  and a wipe is no longer possible. Item 0h builds the
-  pieces (measured): a migration is the genesis of
-  its own document in `/migrations/`, named for what it
-  does behind a four-digit order after the root,
-  landed by `migrate` with its SQL the `request` and
-  its digest the `response`; names order migrations and
-  the succession index refuses a second runner, with no lock
-  and no migrations table of its own; and the DDL and the
-  genesis commit or roll back together. What is missing
-  is only the table steps themselves, and whether a
-  rollback lands as the migration's DELETE head or as a
-  migration of its own — never a rewind. Named limits: a
-  large index
-  cannot ride the one-transaction step and needs two,
-  build then record; boot's strict equality needs a
-  declared set of digests once item 13 runs two processes;
-  and pairs are hashed and never rewritten, so a new
+  store holds the table's DDL final, and wipe and reseed
+  stays the only upgrade until this lands (the
+  operator's ruling, 2026-11-21). Activates on the first
+  change to the table or the fence once a tenant's data
+  exists and a wipe is no longer possible. Each migration
+  is a document in `/migrations/` like any other —
+  canonical form, hash tree, succession index, head
+  read — named for what it does behind a four-digit
+  order after `0000-root` (`api/ledger-root.ts`),
+  starting with `0001-bootstrap`, the whole definition.
+  A migration is a name and an ordered list of steps,
+  and one runner both executes the steps and forms the
+  receipt (the steps' texts joined as `POSTGRES_SCHEMA`
+  joins), so the receipt cannot drift from what ran;
+  seed and `ensureTable` run every step through it. The
+  request is a genesis PUT `fa_owner` writes — the nil
+  latch, `if-none-match: *`, `content-type:
+  application/sql` (RFC 6922), `user-agent:
+  fusion-angle/<sha>` (item 0g's `userAgentOf`) — with
+  the receipt as body; the response is the root's 201
+  shape with `sha256` hex of the receipt (the root's is
+  the digest of zero bytes). Nothing executes SQL read
+  from the ledger. The seed runs every migration's
+  steps, its data, the full check, then each genesis, in
+  one transaction; `migrate` applies the missing suffix
+  of the binary's list in one owner transaction checked
+  against the binary's final definition (identical to
+  per-migration transactions when one behind;
+  per-migration expected definitions are the later
+  option), refuses a gap, an unknown head, a changed
+  digest, or a missing bootstrap, and treats any outcome
+  but `land` — 23505 or `stale` — as a refusal: the
+  loser exits 1, a rerun exits 0. Item 0f's insert
+  policy narrows so `fa_api` cannot insert at
+  `/migrations/`. Boot compares the `/migrations/`
+  heads' names and digests with the binary's, refusing
+  on any difference. The full check item 6 builds, with
+  its `check` verb, gains `seed` and `migrate` as
+  callers; it compares the live catalog (columns,
+  constraint, index, function, and view definitions, row
+  policies, `fa_` product roles that cannot log in, ACLs
+  entry by entry through `aclexplode` minus owner
+  entries and grantors, with the schema name normalized
+  and `search_path` pinned per owner transaction) with
+  an expected literal beside the DDL; walks every
+  successor for a missing predecessor or a stamp not
+  later than it; and recomputes every leaf and
+  `pair_hash`. Drift rides one error, `ledger drift: …`.
+  A memory test pins each landed migration's digest as a
+  literal. The expected text is Postgres's normalized
+  output, version sensitive: compose runs 18.7, Render
+  18.4. The long-form design is in the history of
+  `docs/superpowers/specs/ledger-migrations-design.md`,
+  at the commit "Settle migrate's one transaction and
+  owner jobs".
+  Still open: whether a rollback lands as the
+  migration's DELETE head or as a migration of its own —
+  never a rewind. Named limits: a large index cannot
+  ride the one-transaction step and needs two, build
+  then record; boot's strict equality needs a declared
+  set of digests once item 13 runs two processes; and
+  pairs are hashed and never rewritten, so a new
   envelope column sits outside every old `pair_hash`.
-  Never a route that executes a body's SQL (item 0h). The
-  scripture names this gap among its unwritten scrolls.
+  The scripture names this gap among its unwritten
+  scrolls.
   Oracle: a Postgres test starts two runners on one
   migration and finds one document, one set of changes,
   and the loser's DDL gone; a second applies a table step
@@ -3719,18 +3610,22 @@ Off the critical path; each with its oracle.
   → 6, 9, 11, 13 (its findings are their oracles).
 - 0d is shipped: an organization's admin stops at its
   own identities. 0i remains the wipe
-- 0h → 0i, one deploy, on the `fa_` names
+- 0i, one deploy, on the `fa_` names
   (docs/superpowers/specs/fa-prefix-design.md) and
   the fence (docs/superpowers/specs/ledger-fence-design.md):
   names first, so
   operators rename once and item 0f's verbs read
   `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`
-  (shipped); the migrations; then the wipe and
-  reseed that land them together
+  (shipped); the marker retired and boot's gates
+  (shipped); then the wipe and reseed that land them
+  together
 - 6 → 13 (item 4 shipped: health, then per process)
-- 0h, 0i → 14 (the member kinds move storage, so item
-  0h's migrations carry it and item 0i's wipe and
-  reseed have already landed)
+- 0i → 14 (the member kinds move storage, and item 0i's
+  wipe and reseed have already landed the ledger store
+  that move rides; a storage move after a tenant's data
+  exists waits on "Table migrations")
+- 6 → Table migrations (item 6 builds the full check
+  that "Table migrations" reuses)
 - 7 → 11, 12 (the designer roster and AI seats read the
   profile)
 - 9 → 10 → 11 → 11a → 12 (the bell, then chats, then

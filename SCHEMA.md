@@ -64,10 +64,15 @@ same rows in an in-process Map keyed by table name.
 6. **The CHECK constraints** — Postgres as the
    storage-edge validator, named `fa_message_pairs_*`
    in `api/schema-postgres.ts`.
-7. **`schema_marker` stays** — `POSTGRES_SCHEMA_MARKER_TABLE`.
-   The seed's one transaction writes it last, after the DDL,
-   the root, and every pair, so a failed seed leaves no
-   table (`./bin/postgres-seed`).
+7. **The root row is the seed's proof** —
+   `/migrations/0000-root`. The seed's one transaction
+   lands the DDL, the root, and every pair, so a failed
+   seed leaves no table, and the root exists when a seed
+   committed, or in a test database whose lifecycle
+   (`ensureTable`) landed one. Boot reads it as the
+   serving login (`assertLedgerRoot`); `schema_marker` is
+   gone, and boot and the seed refuse it as a legacy
+   table.
 8. **Tenancy rides `path`, and a membership's name.**
    The store is global. The fence enforces
    organization. A membership's name is
@@ -183,11 +188,15 @@ Two roles read and write the table; ARCHITECTURE.md
 everything below and is exempt from the policies.
 Beside CONNECT on the database and USAGE on schema
 `public`, which seed grants it, and what PUBLIC keeps,
-`fa_api` holds on the ledger's objects only INSERT, and
-SELECT on twelve readable columns: `id`, `operation_id`, `path`, `name`,
+`fa_api` holds on the ledger's objects only INSERT on
+`fa_message_pairs`; SELECT on its twelve readable
+columns, `id`, `operation_id`, `path`, `name`,
 `supersedes`, `requester_identity_id`, `method`,
 `response_at`, `request_hash`, `response`,
-`response_salt`, and `response_hash`. The seven fenced
+`response_salt`, and `response_hash`; SELECT on the
+view `fa_pii_deletes`; and EXECUTE on eight functions,
+the DDL's five and the fence's three below
+(`FA_FUNCTIONS`, `api/schema-postgres.ts`). The seven fenced
 columns — `request`, `request_salt`, `request_secrets`,
 `request_secrets_hash`, `response_secrets`,
 `response_secrets_hash`, and `pair_hash` — it never
@@ -215,9 +224,10 @@ whole by every seed:
   `fa_api` does not hold; `fa_credential_secrets`
   answers a live credential's response secrets, its
   verifier line, for sign-in.
-- Every right on the table, the view, `schema_marker`,
-  and each `fa_` function revoked from PUBLIC, then
-  granted back to `fa_api` as above.
+- Every right on the table, the view, and each `fa_`
+  function revoked from PUBLIC and `fa_api`, then
+  granted to `fa_api`: exactly the rights the first
+  paragraph names.
 
 The memory backend projects every read to the same
 twelve fields and hides the same PII pairs in
@@ -245,7 +255,7 @@ member of `fa_owner`. It rehearses the seed on scratch
 memory, then, in one owner transaction, creates the absent
 `fa_` roles, takes CONNECT, TEMPORARY, and the schema from
 PUBLIC (refusing if PUBLIC still holds one), and lands the
-DDL, the fence, the root, every pair, and `schema_marker`;
+DDL, the fence, the root, and every pair;
 a failed seed leaves no role, no revoke, and no table. Seed
 refuses a database whose `fa_message_pairs` exists.
 `./bin/postgres-wipe` is the public-schema reset
@@ -255,8 +265,9 @@ schema is `CREATE TABLE IF NOT EXISTS` and never
 alters a column, so the deploy that carries the one
 `timestamptz` stamp lands only on a database that was wiped
 (`./bin/postgres-wipe`) and reseeded after it; an unwiped
-database keeps `text` columns and every pair read and write
-then fails.
+database of that era holds `message_pairs` and
+`schema_marker`, which boot and the seed refuse as legacy
+tables, saying to wipe.
 
 ## How we got here
 

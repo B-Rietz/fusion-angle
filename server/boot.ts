@@ -1,6 +1,6 @@
 // Fail-fast boot. Argv → build → env → pool → UTF8 →
-// marker → listen. No DDL; seed with
-// ./bin/postgres-seed.
+// legacy → ledger root → privileges → listen. No DDL;
+// seed with ./bin/postgres-seed.
 // One mint process: do not run two of these.
 
 import { fromFileUrl } from '@std/path';
@@ -15,9 +15,7 @@ import {
     POOL_ACQUIRE_TIMEOUT_MS,
     NO_ARGUMENTS,
     requiredEnvBy,
-    assertUtf8,
-    assertNoLegacyMessageTables,
-    assertSchemaMarker,
+    assertBootable,
     bootErrorMessage,
 } from './postgres-gate.ts';
 import {
@@ -29,6 +27,7 @@ import {
     scryptDerive,
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
 import {
     type BuildFields,
     buildMismatchFields,
@@ -44,11 +43,11 @@ export {
     STATEMENT_TIMEOUT_MS,
     POOL_ACQUIRE_TIMEOUT_MS,
     UTF8_REQUIRED,
-    MISSING_MARKER,
+    LEDGER_ROOT_ABSENT,
     NO_ARGUMENTS,
     assertUtf8,
-    hasSchemaMarker,
-    assertSchemaMarker,
+    assertLedgerRoot,
+    assertBootable,
     bootErrorMessage,
 } from './postgres-gate.ts';
 
@@ -125,33 +124,38 @@ export async function boot(
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
         acquireTimeoutMs: POOL_ACQUIRE_TIMEOUT_MS,
     });
-    await assertUtf8(sql);
-    await assertNoLegacyMessageTables(sql);
-    await assertSchemaMarker(sql);
-    const adapter = new BackedDbAdapter(
-        new PostgresBackend(sql),
-        async () => {},
-        () => {},
-    );
-    const listener = await listenHttp({
-        adapter,
-        staticRoot,
-        port: listenEnv.port,
-        ...(listenEnv.trustedProxyHops !== undefined
-            ? {
-                trustedProxyHops:
-                    listenEnv.trustedProxyHops,
-            }
-            : {}),
-        commit: build,
-    });
-    return {
-        port: listener.port,
-        close: async () => {
-            await listener.close();
-            await sql.end();
-        },
-    };
+    // A refused gate or a failed listen releases the pool
+    // and rethrows; a listening server holds it until close.
+    try {
+        await assertBootable(sql);
+        const adapter = new BackedDbAdapter(
+            new PostgresBackend(sql),
+            async () => {},
+            () => {},
+        );
+        const listener = await listenHttp({
+            adapter,
+            staticRoot,
+            port: listenEnv.port,
+            ...(listenEnv.trustedProxyHops !== undefined
+                ? {
+                    trustedProxyHops:
+                        listenEnv.trustedProxyHops,
+                }
+                : {}),
+            commit: build,
+        });
+        return {
+            port: listener.port,
+            close: async () => {
+                await listener.close();
+                await sql.end();
+            },
+        };
+    } catch (error: unknown) {
+        await sql.end();
+        throw error;
+    }
 }
 
 function installSigterm(
@@ -211,17 +215,24 @@ async function runServe(
 
 // bootErrorMessage collapses anything off the allowlist to
 // 'boot failed', so FA_POSTGRES_URL cannot ride a raw
-// message into the logs.
+// message into the logs. The fault's code rides only a
+// masked failure: a safe message already says what went
+// wrong.
 function writeBootFailure(
     error: unknown,
     build: BuildFields,
 ): void {
+    const message = bootErrorMessage(error);
+    const code = errorCodeOf(error);
     Deno.stderr.writeSync(enc.encode(
         JSON.stringify({
             at: logStampUtc(),
             level: 'error',
-            message: bootErrorMessage(error),
+            message,
             ...build,
+            ...(message === 'boot failed' && code !== undefined
+                ? { code }
+                : {}),
         }) + '\n',
     ));
 }

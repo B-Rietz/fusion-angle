@@ -120,6 +120,13 @@ export const VISIBLE_PAIR_COLUMNS = [
 ] as const;
 export type VisiblePairColumn =
     typeof VISIBLE_PAIR_COLUMNS[number];
+// The seven columns the fence keeps from the api role, in
+// table order; boot refuses a serving login that reads one.
+export const FENCED_PAIR_COLUMNS = [
+    'request', 'request_salt', 'request_secrets',
+    'request_secrets_hash', 'response_secrets',
+    'response_secrets_hash', 'pair_hash',
+] as const;
 // The pair as the api role sees it: what every read
 // returns. MessagePairEntity stays the write row.
 export type VisiblePair =
@@ -261,9 +268,9 @@ export interface StorageBackend {
         mode: TxMode,
         fn: (tx: Tx) => Promise<R>,
     ): Promise<R>;
-    // The seed's one transaction: the schema first, `fn`,
-    // then the marker. A throw rolls back all three, so a
-    // failed seed leaves no table.
+    // The seed's one transaction: the schema, then `fn`. A
+    // throw rolls back both, so a failed seed leaves no
+    // table.
     seedTransaction<R>(
         fn: (tx: Tx) => Promise<R>,
     ): Promise<R>;
@@ -274,9 +281,8 @@ export interface StorageBackend {
         now: string | undefined,
         tx: Tx | undefined,
     ): Promise<StatementAnswer[]>;
-    // Schema lifecycle — each backend signals
-    // 'schema exists' its own way: memory by table
-    // existence, Postgres by the `schema_marker` row.
+    // Schema lifecycle — both backends signal 'schema
+    // exists' by table existence.
     hasSchema(): Promise<boolean>;
     postSchemaCreation(): Promise<void>;
     deleteSchema(): Promise<void>;

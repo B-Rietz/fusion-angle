@@ -38,6 +38,32 @@ Deno.test(
     },
 );
 
+// The root is the nil row at its address, as boot's gate
+// reads it; another row there is not the root.
+Deno.test(
+    'ensureTable lands the nil root beside a row at its address',
+    async () => {
+        const backend = new MemoryStorageBackend();
+        const impostor = await placedPair({
+            id: generateIdentifier(),
+            path: '/migrations/',
+            name: '0000-root',
+            response_at: AT,
+        });
+        await backend.seedTransaction(
+            tx => tx.append(impostor),
+        );
+        await backend.ensureTable();
+        const rows = await backend.transaction('readonly',
+            tx => tx.getAll(),
+        );
+        assertStrictEquals(
+            rows.some((row) => row.id === NIL_IDENTIFIER),
+            true,
+        );
+    },
+);
+
 Deno.test(
     'ensureTable leaves an existing table intact',
     async () => {
