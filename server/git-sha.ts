@@ -11,8 +11,8 @@ import type {
     Commit,
     RunningCommit,
 } from '../shared/system-status.ts';
+import { parseGitSha } from '../shared/git-sha.ts';
 
-const GIT_SHA = /^[0-9a-f]{40}$/;
 const COMMIT_LINE = /^([0-9a-f]{40}) ([0-9]{1,12}) ?(.*)$/;
 const SECOND_MS = 1_000;
 
@@ -20,14 +20,6 @@ export const HISTORY_SHOWN = 10;
 
 // The shell twin is commit_log in bin/build-lib.
 const LOG_FORMAT = '--format=%H %ct %s';
-
-export function parseGitSha(
-    text: string,
-): string | undefined {
-    const sha = text.trim();
-    if (!GIT_SHA.test(sha)) return undefined;
-    return sha;
-}
 
 export function parseGitSubject(
     text: string,

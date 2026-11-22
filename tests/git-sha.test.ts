@@ -8,10 +8,10 @@ import {
     embeddedCommit,
     envCommit,
     HISTORY_SHOWN,
-    parseGitSha,
     parseGitSubject,
     runningCommitFor,
 } from '../server/git-sha.ts';
+import { parseGitSha } from '../shared/git-sha.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const SECONDS = 1_795_240_408;
