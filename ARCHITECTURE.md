@@ -384,9 +384,9 @@ at build; the start command runs with `--cached-only`,
 so the job never asks a registry, and holds no `$` and
 no secret.
 The job reads three variables of OWNER:
-`FA_HOST_POSTGRES_URL`, Render's internal URL for
+`FA_POSTGRES_HOST_URL`, Render's internal URL for
 `fusion_angle`; `FA_POSTGRES_URL`, the owner login's;
-and `FA_API_POSTGRES_URL`, WEB's `FA_POSTGRES_URL`
+and `FA_POSTGRES_API_URL`, WEB's `FA_POSTGRES_URL`
 value. The first and last are on OWNER for this job
 alone, and the operator deletes them after it. The
 owner and api logins' names and passwords come from

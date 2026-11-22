@@ -33,9 +33,9 @@ export type HostStepArgs = {
     readonly database: string;
 };
 
-const HOST_URL = 'FA_HOST_POSTGRES_URL';
+const HOST_URL = 'FA_POSTGRES_HOST_URL';
 const OWNER_URL = 'FA_POSTGRES_URL';
-const API_URL = 'FA_API_POSTGRES_URL';
+const API_URL = 'FA_POSTGRES_API_URL';
 const VARIABLES = [HOST_URL, OWNER_URL, API_URL] as const;
 
 const LOGIN_PATTERN = /^fa_[a-z0-9_]+$/;

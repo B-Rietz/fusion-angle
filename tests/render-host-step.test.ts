@@ -30,9 +30,9 @@ import {
 // generated per run and never printed; every URL names an
 // .invalid host.
 
-const HOST = 'FA_HOST_POSTGRES_URL';
+const HOST = 'FA_POSTGRES_HOST_URL';
 const OWNER = 'FA_POSTGRES_URL';
-const API = 'FA_API_POSTGRES_URL';
+const API = 'FA_POSTGRES_API_URL';
 
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
