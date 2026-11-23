@@ -283,11 +283,32 @@ not repeat the note in every case.
   right-edge midpoint, then emits add-node, one over a
   node adds nothing. Record BLOCKED naming that.
   Every Shift key event, down and up, carries `key`
-  `Shift`, code `ShiftLeft`, vk 16 (modifiers 8 down,
-  0 up): the page ignores a key event whose `key` is
-  not `Shift`, so a dropped keyUp leaves Shift held
-  until a later Shift keyUp or a reload.
-  Layer 1 and Layer 2 pins decide add-edge. F23 starts
+  `Shift`, code `ShiftLeft`, vk 16, modifiers 0, as
+  the Layer 2 pins send it (a keydown's modifiers do
+  not matter to the page; a keyUp must carry 0,
+  because the page reads that event's `shiftKey`):
+  the page ignores a key event whose `key` is not
+  `Shift`, so a dropped keyUp leaves Shift held until
+  a later Shift keyUp or a reload.
+  Layer 1 and Layer 2 pins decide add-edge. One
+  sequence that delivers under the CDP driver is the
+  one 'Shift held mid port-drag commits an edge and
+  adds no node (F23)' sends: `mousePressed` on the
+  port, one or more `mouseMoved` with `buttons: 1`,
+  Shift `rawKeyDown`, then `mouseMoved` and
+  `mouseReleased` over the target node, each with
+  modifiers 8. A real user who holds Shift from the
+  press gets the edge too: the Layer 2 pin 'a shift
+  drag from a port onto a node commits an edge'
+  (`tests/browser/canvas-gestures.test.ts`) holds
+  Shift from the press — `rawKeyDown` Shift,
+  `mousePressed` with modifiers 8, eight `mouseMoved`
+  with `buttons: 1` and modifiers 8, `mouseReleased`
+  with modifiers 8 — and is green. A Shift-first
+  drive that leaves a degenerate preview and no edge
+  is the driver's: record BLOCKED with its event
+  list, and drive the press-first sequence as the
+  second attempt. F23 starts
   from a reload, and a preview read of it that is not
   what its case says is FAIL if its listener's record
   up to it is exactly the inputs sent, in order, and
@@ -340,6 +361,10 @@ not repeat the note in every case.
   PASSed on the second 09-02 walk — the driver *can*
   drag lists; a miss on D36 or K6 is still BLOCKED
   this walk, not a missing product.
+- C2b: the shell half reads a seeded password and runs
+  curls; an agent's permission classifier may refuse it.
+  One attempt; on refusal score BLOCKED naming the
+  classifier — the guided-start pins decide the lines.
 - D37: drive with two or more compositor
   `pointermove`s across a neighbour midpoint during a
   D36-style ideas-list drag. The drop indicator is an
@@ -526,7 +551,7 @@ limit that note already names.
 | AA. Data Entry Workflow | 46 |
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
-| D. Core: Ideas Workflow | 38 |
+| D. Core: Ideas Workflow | 39 |
 | E. Core: Projects | 12 |
 | F. Tools | 73 |
 | F2. Workbox | 39 |
@@ -538,7 +563,7 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **401** |
+| **Total** | **402** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -546,7 +571,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 401 distinct
+The per-section table above counts 402 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -754,7 +779,7 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
        hops to landing'; tests/root-redirect.test.ts
        'apex hops via the destination helper';
        exploratory — the live single-hop navigation
-- [ ] **A5** Open DevTools Console on that load. PASS: no 501; no JSON parse crash. An anonymous `POST /api/authentication/token` refresh 401 is acceptable.
+- [ ] **A5** Open DevTools Console on that load. PASS: no 501; no JSON parse crash. An anonymous `POST /api/authentication/token` refresh 401 is acceptable. A `GET /favicon.ico` 404 from the root redirect document is acceptable (TODO.md, "Give the root redirect page an icon").
   Pin: tests/apex-destination.test.ts
        'probeRefreshSession treats 401 as unsigned';
        exploratory — the DevTools console shows no
@@ -800,7 +825,9 @@ the second organization.
   for every later section to trip over. Instead, with
   Human selected, fill the form for a new person, e.g.
   "Jordan Rivera" (`jordan.rivera@company.com`, Title:
-  QA Lead, Department: Quality), and click Create.
+  QA Lead, Department: Operations — the select offers
+  Engineering, Product, Design, Sales, Operations,
+  Analytics), and click Create.
   PASS: toast confirms creation; the person writes as
   one POST `organizations/:id/memberships/`.
   It does not write a seat. The
@@ -1345,8 +1372,9 @@ the second organization.
        brand-new node
 - [ ] **AA29** Edit the state name in the properties
   panel to "Data Capture". PASS: the node label updates
-  on the canvas immediately (auto-saves via 800ms
-  debounce).
+  on the canvas when the 800 ms debounced save commits,
+  about 0.8 s after the last keystroke — not per
+  keystroke.
   Pin: tests/flow-designer-actions.test.ts
        'applyUpdateNode patches matching id' (decides a
        name patch lands on the matching node);
@@ -1356,7 +1384,7 @@ the second organization.
        the flow's own name and node/edge counts — not a
        node's own name, which no test asserts
        post-reread; see Unpinned but pinnable);
-       exploratory — the live immediate canvas-label
+       exploratory — the live debounced canvas-label
        update and the 800ms debounce timing
 - [ ] **AA30** Double-click the edge between start and
   "Data Capture". PASS: no properties panel opens — the
@@ -1763,9 +1791,9 @@ the second organization.
        exploratory — the live single bounce and the
        absence of a console error storm
 
-### Sidebar Sign-out
+### Header Sign-out
 
-- [ ] **B23** On any gated page (e.g. dashboard), click "Sign out" in the sidebar. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`), a revocation row is recorded, and the page navigates to `auth`; pressing Back to the protected page bounces again to `auth?return=`.
+- [ ] **B23** On any gated page (e.g. dashboard), click "Sign out", the last control in the header at top right (the mobile header's, below the mobile breakpoint); the sidebar, whose member chip names the person, carries none. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`), a revocation row is recorded, and the page navigates to `auth`; pressing Back to the protected page bounces again to `auth?return=`.
   Pin: tests/api-identity-token-revocations-self.test.ts
        'logout-everywhere success clears the refresh
        cookie' (the self-revoke PUT sign-out triggers
@@ -1774,7 +1802,11 @@ the second organization.
        tests/adapters-session-logout.test.ts 'logout
        revokes this identity and clears credentials'
        (decides a revocation row lands for the
-       signed-out identity); exploratory — the live
+       signed-out identity);
+       tests/account-chrome-placement.test.ts 'Sign out
+       is the last control in both headers' and 'Sign
+       out leaves both sidebars' (decide where the
+       control sits); exploratory — the live
        navigation to `auth` and the Back-bounce
 - [ ] **B24** Open the app in two tabs (both signed in). Click "Sign out" in tab A, then trigger a fetch in tab B (navigate within it). PASS: tab B's next request 401s against the shared revocation ledger and bounces to `auth` — eventual cross-tab convergence, no corruption.
   Pin: tests/browser/two-jars.test.ts 'two tabs share
@@ -1798,7 +1830,7 @@ the second organization.
 
 > Setup for B25–B29: these exercise the boot/login org gate that lands a ZERO-membership identity on its pending invitations (accepting one grants the first membership and unblocks every org-scoped route). The mock seed provides that identity: Riley Okafor, `riley.okafor@example.net` — login-capable (its `username<TAB>password` line prints on crank stdout with the other demo sign-ins), holder of ZERO membership rows, with one seeded PENDING invitation from Stark Industries. Sign in as Riley with the stdout credentials to enter the zero-membership state. Member detail's Remove, `postMembershipRemoval`, puts an accepted membership to `removed` but not the last accepted admin, so a zero-membership identity can also be MADE: remove a seeded member's accepted membership, then sign in as them. Do NOT accept (or decline) the pending invitation while B25–B29 are in flight — accepting grants the first membership and breaks B26/B29 on the same pass — and leave it pending for the rest of the walk (V8). `getOrganizations` is fenced to the derived membership ledger, so an identity that truly reaches no org lands here regardless of how it got there.
 
-- [ ] **B25** From the zero-membership state, click "Sign out", then sign in again with that member's credentials. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`) — sign-out is not org-fenced; a zero-membership identity must still revoke. Lands directly on `invitations/index.html` — NOT the `?return=` target and NOT the dashboard "Something went wrong" card; no flash of the dashboard shell (the auth-page short-circuit decides before the first navigation). Sidebar renders the member chip from token claims with NO org switcher. Navigating Back after sign-out does not boot into the account.
+- [ ] **B25** From the zero-membership state (Riley Okafor before B28; Marcus Johnson after it — either drives the same gate), click "Sign out", then sign in again with that member's credentials. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`) — sign-out is not org-fenced; a zero-membership identity must still revoke. Lands directly on `invitations/index.html` — NOT the `?return=` target and NOT the dashboard "Something went wrong" card; no flash of the dashboard shell (the auth-page short-circuit decides before the first navigation). Sidebar renders the member chip from token claims with NO org switcher. Navigating Back after sign-out does not boot into the account.
   Pin: tests/api-identity-token-revocations-self.test.ts
        'org-less self-revoke PUT 201s and clears the
        refresh cookie' (a zero-reachable-org identity's
@@ -1812,7 +1844,7 @@ the second organization.
        `invitations` before the return target ever
        loads); exploratory — the live landing, the chip
        with no switcher, and the Back-navigation guard
-- [ ] **B26** From the zero-membership state while signed in, open `dashboard/index.html` (or any org-gated page) directly and reload (Cmd-R). PASS: redirected to `invitations/index.html` by the boot org gate — no dashboard error card, no retry loop (the returning-user path, not just fresh login).
+- [ ] **B26** From the zero-membership state (Riley Okafor before B28; Marcus Johnson after it — either drives the same gate) while signed in, open `dashboard/index.html` (or any org-gated page) directly and reload (Cmd-R). PASS: redirected to `invitations/index.html` by the boot org gate — no dashboard error card, no retry loop (the returning-user path, not just fresh login).
   Pin: tests/boot-organization-gate.test.ts
        'invitations page keeps an empty organization
        list' (its `resolveOrganizationGate([],
@@ -1844,7 +1876,7 @@ the second organization.
        pending';
        exploratory — the live stay and the rendered
        seeded card
-- [ ] **B28** As the demo admin, open a seeded member's detail page (one accepted membership, one no later case names), click Remove, confirm in the alertdialog (its copy says access ends at the next token refresh). PASS: a "Member removed" toast, the roster no longer lists them. The write is `postMembershipRemoval`: the held membership, `accepted` → `removed`. Sign in as that member. PASS: lands on `invitations/index.html` — the gate fires for a made orphan exactly as for the seeded one. Then sign in as an untouched seeded member (e.g. the demo admin) and load a gated page. PASS: lands on the `?return=` target / dashboard as before — the org gate does not fire for an identity that reaches an org (B16/B18 unaffected). Also confirm the demo admin's own detail page shows no Remove — it is Stark's only accepted admin. After PASS, sign back in as Riley for B29.
+- [ ] **B28** As the demo admin, open Marcus Johnson's detail page (`marcus@acmecorp.com` — a seeded single-seat Stark member no later case needs; remove no one else), click Remove, confirm in the alertdialog (its copy says access ends at the next token refresh). PASS: a "Member removed" toast, the roster no longer lists them. The write is `postMembershipRemoval`: the held membership, `accepted` → `removed`. Sign in as that member. PASS: lands on `invitations/index.html` — the gate fires for a made orphan exactly as for the seeded one. Then sign in as an untouched seeded member (e.g. the demo admin) and load a gated page. PASS: lands on the `?return=` target / dashboard as before — the org gate does not fire for an identity that reaches an org (B16/B18 unaffected). Also confirm the demo admin's own detail page shows no Remove — it is Stark's only accepted admin. After PASS, sign back in as Riley for B29.
   Pin: tests/api-organization-member-seat.test.ts
        'the last admin seat refuses removal' (decides
        the guard) and 'an admin seat beside another
@@ -1959,21 +1991,26 @@ the second organization.
        exploratory — the copied lines and calls,
        pasted, sign in against a real origin
 - [ ] **C3** Header shows search bar and company
-  stats as structured tiles (org name as a
-  `header-stat-label`, then per-stat value +
+  stats as structured tiles (the organization control,
+  then per-stat value +
   Ideas / Projects / Flows labels separated by
   `header-stat-divider` dividers — the counts track
   the current working data and change as you create
   or convert, so don't assert exact numbers).
-  PASS: elements visible and styled. The old
-  "Good {morning/afternoon/
-  evening}, {name}" greeting and the top-bar org
-  `<select>` have both been REMOVED; the top bar
-  shows neither. (The org switcher moved to the
-  sidebar footer — see G36; the pending-invitations
-  bell may appear at the top bar — see V3.)
-  Pin: exploratory — the rendered header and the
-       absence of the retired greeting and select
+  PASS: elements visible and styled. The old "Good
+  {morning/afternoon/evening}, {name}" greeting is gone.
+  The stat strip (`#header-stats`) leads with the
+  organization control: for a member of two or more
+  organizations the `<select class="org-switcher">`
+  (G36), otherwise the one organization's name as a
+  `header-stat-label`. The pending-invitations bell may
+  appear at the top bar — see V3.
+  Pin: tests/header-organization.test.ts 'two
+       organizations render the switcher';
+       tests/header-organization.test.ts 'one
+       organization renders the name as text';
+       exploratory — the rendered header and the
+       absence of the retired greeting
 - [ ] **C4** Dashboard renders 4 surfaces in order: three
   visually-equivalent arc-gauge cards (Time and Cost are
   ratio arc-gauges — dual concentric semicircles: outer
@@ -2336,7 +2373,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
 - [ ] **D16** Convert is on the list card
   (`data-idea-convert`) and on detail
   (`#idea-convert-btn`). Select Wayne
-  Enterprises in the sidebar footer
+  Enterprises in the header's stat strip
   `.org-switcher` (G36) and open Automated
   Report Generation (`WurwPqXxGtLhRAoCEcPzfQ`),
   Wayne's `approved` idea — Wayne is untouched
@@ -3410,8 +3447,8 @@ rather than looking for the reminders here.
        disappearing
 - [ ] **F24** Double-click a node, edit its name in
   the properties panel. PASS: the node label
-  updates on the SVG canvas immediately (changes
-  auto-save after 800ms debounce), and
+  updates on the SVG canvas when the 800 ms debounced
+  save commits — not per keystroke — and
   `#prop-node-name` still holds focus a second
   after the last keystroke.
   Pin: tests/flow-designer-actions.test.ts
@@ -3426,7 +3463,7 @@ rather than looking for the reminders here.
        panel field goes on after its save' (decides a
        second burst of typing reaches the field, at its
        caret, once the first has saved); exploratory
-       — the immediate canvas repaint and the 800 ms
+       — the debounced canvas repaint and the 800 ms
        debounce
 - [ ] **F25** On Customer Onboarding, double-click the
   **Review** node — the seed binds Review to Company Name,
@@ -3954,10 +3991,10 @@ that the canvas re-renders after each step.)
   same flow. Click Undo. PASS: after the list
   round-trip, Undo must revert the rename the
   same way (wait for the canvas name/graph to
-  change, not merely HTTP 201). The undo history
-  survived navigation because it is the flow's
-  own message-pair history, persisted to the
-  schema, not held in memory. Unlike before
+  change, not merely the undo POST's 200). The
+  undo history survived navigation because it is
+  the flow's own message-pair history, persisted
+  to the schema, not held in memory. Unlike before
   Phase 14, this persistence has no 10-edit
   bound (see F45). Graph and name are undo
   content; Locked, Auto Layout, and Auto Fit
@@ -3972,7 +4009,11 @@ that the canvas re-renders after each step.)
        and its flag value is carried forward, never
        restored); tests/flow-designer-open.test.ts 'opening
        a flow does not append pairs' (decides opening
-       writes nothing); exploratory — the
+       writes nothing); tests/api-flow-document.test.ts
+       'e2e: POST organizations/:id/flows/:id/undo forms a
+       document message pair with graph matching the
+       post-undo reassembly' (decides the undo POST
+       answers 200); exploratory — the
        navigate-away/back round-trip and the live canvas
        revert
 
@@ -5022,10 +5063,14 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   transition: Review has two outgoing edges, and its
   `approve` edge archives the WO — exactly the transition
   WB14 still needs to drive later (value-bearing, with
-  Reviewer Notes), so do not pre-empt it here. A
-  **pure move** (no set/clear, no If-Match) does not
-  advance the instance etag; a Save with the held etag is
-  200, not a FAIL.
+  Reviewer Notes), so do not pre-empt it here. Open the
+  instance Edit form on record detail BEFORE the
+  transition and keep it open: a record detail in reading
+  state reloads on the data broadcast, and an Edit opened
+  after the transition reads the fresh head, so that Save
+  is 200 — not a FAIL. A **pure move** (no set/clear,
+  no If-Match) does not advance the instance etag; a
+  Save with the held etag is 200, not a FAIL.
   Pin: tests/adapters-work-orders.test.ts
        'postWorkOrderTransition 412s when the snapshot etag
        is stale against a concurrent PATCH' (decides the
@@ -5048,8 +5093,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 - [ ] **WB14** Drive WB14 only after WB19a and WB19b
   have scored lines in the checkpoint: this case
   archives their subject. If either has no line yet,
-  drive it now, then come back. Transition a work
-  order to the completion
+  drive it now, then come back. If the work order is
+  not claimed-by-me, first turn its claim switch on
+  (WB13a): without a live claim its transition buttons
+  are disabled (WB10b). Transition it to the completion
   (Archive) node (its `isArchive` is true) — on Review
   fill Reviewer Notes and click `approve`. PASS: an
   archive node is no one's step, so the box moves on to
@@ -5492,11 +5539,12 @@ FSM, unlike `flows/detail`).
        and the filter chips
 - [ ] **G12** Click the sidebar member chip (lower-left:
   name/avatar in the sidebar footer). PASS: navigates to
-  the current human member's `member-detail` page
-  (`?memberId=<id>`). (The old header greeting that also
-  linked to the profile has been removed — the sidebar
-  member chip is now the only "click → profile"
-  affordance. Source: `web-app/app/sidebar-member.ts`.)
+  the signed-in identity's identity-detail page
+  (`identities/detail.html?identityId=<id>`). (The old
+  header greeting that also linked to the profile has
+  been removed — the sidebar member chip is now the only
+  "click → profile" affordance. Source:
+  `web-app/app/sidebar-member.ts`.)
   Pin: tests/browser/sign-in.test.ts 'sign-in lands on
        the dashboard as the seeded admin' (decides the
        chip renders the signed-in member's name —
@@ -5504,16 +5552,21 @@ FSM, unlike `flows/detail`).
        tests/browser/two-jars.test.ts 'two contexts hold
        two identities on one origin' (decides the chip
        renders the correct name per signed-in identity
-       across two contexts); exploratory — the live chip
-       click and navigation to `member-detail` (the
-       click handler itself, in
-       `web-app/app/sidebar-member.ts`, carries no CLI
-       or browser test — only its rendered name is
-       pinned above)
+       across two contexts);
+       tests/sidebar-member.test.ts 'the identity chip
+       opens identity-detail';
+       tests/sidebar-member.test.ts 'the chip no longer
+       opens member-detail'; exploratory — the live chip
+       click
 - [ ] **G13** Type in the search input. PASS: filters the
-  list in real-time — human members match on name, email,
-  title, or department; AI and service members match on
-  name or description (not provider/model). Click the
+  list in real-time — the members QUERY matches each word
+  as a substring or within its typo tolerance (one edit
+  up to four letters, two beyond) — humans on name,
+  email, and (for an organization admin) title and
+  department; AI members on name, description, skill
+  focus, and model id; services on name and description.
+  A near word matches: "OpenAI" finds Grok 4.3 through
+  "open-ended". Click the
   Humans filter chip. PASS: only the YOU and HUMANS
   groups are visible (the AIs and SERVICES groups are
   hidden — `#buildSelfSection` only hides itself under
@@ -5531,7 +5584,12 @@ FSM, unlike `flows/detail`).
        'kind=service filter shows only SERVICES' (together
        decide the Humans/AIs/Services/All chip behavior —
        the second test is also why the corrected Humans-chip PASS line above
-       names YOU explicitly); exploratory — the live
+       names YOU explicitly);
+       tests/api-memberships-query.test.ts 'matches a
+       human by a typo in the name';
+       tests/api-memberships-query.test.ts 'matches an AI
+       by description'; tests/api-memberships-query.test.ts
+       'ranks exact above typo'; exploratory — the live
        keystroke-by-keystroke filtering and the
        name/email/title/department match fields (Layer-1
        pinnable via `HumanMember.matchesSearch`; see
@@ -5550,7 +5608,7 @@ FSM, unlike `flows/detail`).
   Rodriguez, Sarah Chen, Lisa Wang, Marcus Johnson, Tony
   Stark, and Jessica Park. Jordan Rivera is added if
   AA5's create held, and any seat an earlier case
-  removed drops out (B28 removes Lisa Wang). Riley
+  removed drops out (B28 removes Marcus Johnson). Riley
   Okafor holds no membership and the Wayne-only members
   hold no Stark seat, so the identity fence lists
   neither, and no "Identity without PII" row stands in
@@ -5736,7 +5794,7 @@ FSM, unlike `flows/detail`).
   (the roster is the accepted view, and this
   membership is still `pending`), and the inviting
   organization is NOT reachable by the invitee — it
-  does not appear in their sidebar organization
+  does not appear in their header organization
   `<select>` and boot will not scope a token to it (a
   pending membership grants no role). Do not Accept —
   V4 owns the accepted half. PASS: pending means not
@@ -5746,7 +5804,7 @@ FSM, unlike `flows/detail`).
        invite writes no membership';
        tests/api-invitations-fence.test.ts 'a pending
        invitee is absent from the roster'; exploratory —
-       the live sidebar org `<select>` reachability check
+       the live header org `<select>` reachability check
 - [ ] **V3 — Top-bar pending-invitations bell →
   invitations page** As the V1 invitee (David Martinez,
   signed in with ≥1 pending invitation), confirm the top
@@ -5788,8 +5846,9 @@ FSM, unlike `flows/detail`).
   membership is now `accepted` in the invitation's
   organization (Stark). It does not write a seat.
   David Martinez becomes multi-organization: reload
-  any sidebar-layout page and the sidebar footer now
-  shows the organization `<select>` (G36) listing both
+  any sidebar-layout page and the header's stat strip
+  now leads with the organization `<select>` (G36),
+  listing both
   Wayne and Stark. A second accept latched on the
   accepted head is 409 and stores nothing. Source:
   `postInvitationAcceptance`,
@@ -5859,7 +5918,7 @@ FSM, unlike `flows/detail`).
   Pending is pressed on load. The list (`#sent-
   invitations-list`) shows one row per invitation in
   that state — invitee name and email when PII is
-  live, the absence marker (`—`) when it is erased,
+  live, the absence marker (`—`) when it is removed,
   an "Invited {calendar date} · expires in N days"
   sub-line on a pending row, a state badge,
   and, on a pending row, a Revoke button. Expired
@@ -6200,7 +6259,7 @@ FSM, unlike `flows/detail`).
   sign in as `sarah.chen@company.com` later in the walk,
   and login resolves that email to her identity by
   scanning the live `identity_pii` rows
-  (`identityByEmail`, `api/authentication.ts`); erasing
+  (`identityByEmail`, `api/authentication.ts`); removing
   her PII would remove that row and strand all three
   later cases unable to sign her in), click "Remove PII"
   (`#identity-remove-btn`) to open the native `<dialog
@@ -6214,9 +6273,9 @@ FSM, unlike `flows/detail`).
   place — the name becomes "Identity without PII"
   (`IDENTITY_WITHOUT_PII_NAME`) and Email/Phone/Bio all
   read "—" (`DISPLAY_ABSENT`); the identity row still
-  exists in the roster (erasure splices `identity_pii`
-  only, leaving the identity and every `member_id`
-  reference intact). The surviving pair at the document is
+  exists in the roster (removal writes a DELETE head at
+  `identities/:id/pii` only, leaving the identity and
+  every `member_id` reference intact). The surviving pair at the document is
   the bodyless DELETE tombstone (head). The removed name
   remains in superseded pairs in the owner-only ledger;
   derived reads and login show none. Cancel/Escape
@@ -6225,12 +6284,18 @@ FSM, unlike `flows/detail`).
   (`performRemove` → `deleteIdentityPii`). Drive the
   native `<dialog>` directly — no `window.confirm` stub
   needed.
-  Pin: tests/adapters-identities.test.ts 'getMemberPii is
-       present, then erased after delete';
-       tests/adapters-identities.test.ts 'erasing PII keeps
-       identity and person kind' (together decide the erase
-       call blanks PII while the identity and its kind
-       survive); tests/presenter-identity-detail.test.ts
+  Pin: tests/api-identities.test.ts 'deleting pii on
+       the subtree leaves the identity' (decides the PII
+       read answers 410 while the identity survives);
+       tests/api-pii-tombstone.test.ts 'PUT-DELETE leaves
+       a bodyless DELETE head and an absent derive'
+       (decides the tombstone head);
+       tests/api-pii-tombstone.test.ts 'deleted PII
+       remains in superseded pairs; login is 401'
+       (decides the superseded pairs keep the name and
+       login shows none);
+       tests/head-reads-identity.test.ts 'a deleted PII
+       answers 410'; tests/presenter-identity-detail.test.ts
        'deleted person shows IDENTITY_WITHOUT_PII_NAME and
        the absent marker for the blanked fields' (decides
        the name fallback and that AT LEAST ONE "—" absent
@@ -6245,8 +6310,11 @@ FSM, unlike `flows/detail`).
        body, and confirm label and both toasts' wording);
        exploratory — the live
        native `<dialog>` confirm/cancel interaction, the
-       toast, the in-place re-render, and whether
-       Email/Phone/Bio each independently read "—"
+       toast, the in-place re-render, whether
+       Email/Phone/Bio each independently read "—", and
+       `getMemberPii`'s mapping of 404, 410, and 403 to
+       `{ deleted: true }` (`client/identities.ts`),
+       which no Layer 1 test pins
 - [ ] **G47** On the members page (organization admin
   session), add a new Service member "CI bot" as in
   G14b, open its detail, follow
@@ -6309,14 +6377,14 @@ FSM, unlike `flows/detail`).
   `Parent token <jti>` for a rotated one), an
   `issued`/`rotated`/`revoked` badge, and a LOCAL-time
   stamp; an identity with no tokens shows "No tokens."
-  The `Parent token` line is HEAD-only: the tokens
-  collection returns one row per jti — its latest
-  event — so a successor's parent jti shows while that
-  successor is live and reverts to `Parent token —`
-  once the successor is itself rotated, because the
-  `issued` row the parent line pairs against is no
-  longer that jti's head (spec 2026-09-15 exact-read
-  folds § 6). The presenter consumes the adapter's
+  The tokens collection returns one row per jti —
+  its head — and every version of a jti keeps the
+  `parent_jti` it was issued with (`parentOf`,
+  `shared/identity-tokens.ts`), so a successor's
+  `Parent token <jti>` line stays after it is itself
+  rotated or revoked; only a chain's root reads
+  `Parent token —` (spec 2026-09-25 state-by-put § 6).
+  The presenter consumes the adapter's
   camelCase `TokenEvent` domain shape (`jti`,
   `parentJti`, `action`, `at`) — a snake_case storage
   leak would render `Parent token undefined` instead of
@@ -6329,7 +6397,7 @@ FSM, unlike `flows/detail`).
   lands below the sticky header, not under it; a
   parent absent from the page stays plain text.
   Source: `GET identities/:id/tokens` via
-  `web-app/app/adapters/identity-tokens.ts` (`TokenEvent`),
+  `client/identity-tokens.ts` (`TokenEvent`),
   `web-app/app/presenters/identity-tokens.ts`.
   Pin: tests/presenter-identity-tokens.test.ts 'renders a
        card per chain with each jti event' (decides the
@@ -6353,11 +6421,18 @@ FSM, unlike `flows/detail`).
        jump target); tests/presenter-identity-tokens.test.ts
        'an anchored row clears the sticky header' and 'a
        token row keeps a header-high scroll margin'
-       (decide the landing below the header); exploratory —
-       the live page title/subtitle, the local-time stamp,
-       the HEAD-only reversion to `Parent token —`, the
-       live jump, and the non-canonical/absent identityId
-       route-gate behavior
+       (decide the landing below the header);
+       tests/api-identity-token-rotation.test.ts 'a
+       rotated token\'s head keeps its parent' and
+       tests/identity-tokens-reduce.test.ts 'a rotation
+       plan carries the parent forward' (decide that a
+       rotated head keeps its parent; no pin decides a
+       revoked head's, which `revocationAppends` carries);
+       exploratory — the live page title/subtitle, the
+       local-time stamp, a rotated or revoked successor
+       keeping its parent line, the live jump, and the
+       non-canonical/absent identityId route-gate
+       behavior
 - [ ] **G26** From the same detail, click its
   "Providers" link (`data-identity-link="providers"`).
   PASS: the page title is "Identity Providers" with
@@ -6371,7 +6446,7 @@ FSM, unlike `flows/detail`).
   adapter's camelCase `ProviderEvent` shape (`provider`,
   `providerSubject`, `action`, `at`). Source: `GET
   identities/:id/providers` via
-  `web-app/app/adapters/identity-providers.ts`
+  `client/identity-providers.ts`
   (`ProviderEvent`),
   `web-app/app/presenters/identity-providers.ts`.
   Pin: tests/presenter-identity-providers.test.ts 'renders
@@ -6387,27 +6462,32 @@ FSM, unlike `flows/detail`).
        providers."); tests/adapters-identity-roster.test.ts
        'getProviderEvents returns one identity\'s link log'
        (decides events are scoped to the target identity —
-       the mechanism behind Tony's empty list); exploratory
-       — the live page title/subtitle, the local-time stamp
-       rendering, and a `linked` badge distinct from
-       `unlinked` (see Unpinned but pinnable)
+       the mechanism behind Tony's empty list);
+       tests/presenter-identity-providers.test.ts 'a
+       linked event wears the success badge' and 'an
+       unlinked event wears the default badge' (decide
+       the `linked` badge distinct from `unlinked`, each
+       by its exact `<span class="badge …">` — the walk
+       cannot drive it: no seeded provider event and no
+       linking UI, so the `linked` badge is pin-decided);
+       exploratory — the live page title/subtitle and the
+       local-time stamp rendering
 
-### Sidebar org-switcher
+### Header org-switcher
 
-- [ ] **G36 — Sidebar org-switcher (multi-org user)**
+- [ ] **G36 — Header org-switcher (multi-org user)**
   The mock seed gives Tony Stark two organizations
-  (Stark, Wayne). Sign in as Tony. The SIDEBAR FOOTER
-  (not the top bar) shows an inline native org
-  `<select>` (`.org-switcher`, inside
-  `#sidebar-org-switcher` /
-  `#mobile-sidebar-org-switcher`) next to the member
-  chip — it appears ONLY because the user can reach ≥2
-  orgs (`shouldShowOrganizationSwitcher`). PASS: the
-  select lists "Stark Industries" and "Wayne
-  Enterprises" with Stark active, alongside a "Set as
-  default" control (`.org-set-default`); the chip names
-  only the signed-in person — its org-name line is
-  cleared so the org is not named twice. Note the Ideas
+  (Stark, Wayne). Sign in as Tony. The top bar's stat
+  strip (`#header-stats`; under the mobile header,
+  `#mobile-header-organization`) leads with an inline
+  native `<select class="org-switcher"
+  aria-label="Switch organization">` — it appears ONLY
+  because the user can reach ≥2 orgs
+  (`shouldShowOrganizationSwitcher`). PASS: the select
+  lists "Stark Industries" and "Wayne Enterprises" with
+  Stark active; there is no "Set as default" control
+  (the default lives on identity detail — G48); the
+  sidebar chip names only the signed-in person. Note the Ideas
   and Members lists for Stark. Select "Wayne
   Enterprises" → the page lands on Wayne's
   Dashboard; open Ideas and Members: Ideas shows Wayne's ideas and Members shows
@@ -6421,25 +6501,26 @@ FSM, unlike `flows/detail`).
   is stored under `fusion-angle:active-organization-id`
   and boot re-exchanges a scoped token from it). A
   Wayne-only member, such as
-  `mike.thompson@company.com`, sees NO `<select>` in
-  the sidebar — just "Wayne Enterprises" as PLAIN TEXT
-  in the chip under their name. The top bar carries
-  neither the switcher nor a greeting, yet it still
-  names the active org as a read-only stat: the first
-  label of its stat strip (`#header-stats`), beside the
-  pending-invitations bell (V3). Source of truth:
+  `mike.thompson@company.com`, sees NO `<select>`: the
+  strip's first `header-stat-label` reads "Wayne
+  Enterprises" as plain text, beside the
+  pending-invitations bell (V3). No greeting renders.
+  Source of truth:
   `web-app/app/organization-switcher.ts`,
   `web-app/app/sidebar-member.ts`,
   `web-app/app/header-info.ts`,
-  `web-app/app/adapters/organization-session.ts`,
+  `client/organization-session.ts`,
   `web-app/app/app-boot.ts::scopeBootToActiveOrganization`.
   Pin: tests/adapters-organization-session-exchange.test.ts
        'shouldShowOrganizationSwitcher only at two or
        more orgs' (decides the ≥2-orgs visibility gate);
+       tests/organization-switcher.test.ts 'the switcher
+       module does not set a default';
+       tests/header-organization.test.ts 'two
+       organizations render the switcher';
+       tests/header-organization.test.ts 'one
+       organization renders the name as text';
        tests/organization-switcher.test.ts
-       'organizationSwitcherHtml renders a set-as-default
-       control' (decides the "Set as default" control
-       renders); tests/organization-switcher.test.ts
        'organizationSwitcherHtml renders an option per
        org'; tests/organization-switcher.test.ts
        'organizationSwitcherHtml is empty below two
@@ -6459,21 +6540,34 @@ FSM, unlike `flows/detail`).
        wins mechanism behind the reload-persistence
        clause); exploratory — the live full-page reload,
        the plain-text-vs-select rendering for a
-       Wayne-only member, and the top bar carrying
-       neither switcher nor greeting while its stat strip
-       names the org read-only
+       Wayne-only member, and the top bar carrying no
+       greeting
 - [ ] **G48** As Tony Stark, switch the default
-  organization from Stark to Wayne: select "Wayne
-  Enterprises" in the sidebar `<select>`, then click
-  "Set as default" (`.org-set-default`). Sign out and
-  sign back in. PASS: the next login lands in Wayne.
+  organization from Stark to Wayne: open your identity
+  detail (the sidebar chip, G12) and choose "Wayne
+  Enterprises" in the Default organization select
+  (`#default-organization`). PASS:
+  `PUT identities/:id/default-organization` answers 200
+  and the toast reads `Set as your default
+  organization.` Remove
+  `fusion-angle:active-organization-id` from
+  localStorage — a persisted header choice outranks the
+  default — then sign out and sign back in. PASS: the
+  next login lands in Wayne.
   Pin: tests/api-identity-default-organization.test.ts
        'a default organization naming another one lands'
        (decides that a default-organization PUT naming
        another organization lands, 200 with a new etag,
-       and the GET reads it back); exploratory — the
-       "Set as default" toast and the login landing in
-       Wayne
+       and the GET reads it back);
+       tests/identity-detail-default-organization.test.ts
+       'identity detail reads and commits the default';
+       tests/adapters-organization-session-exchange.test.ts
+       'resolveActiveOrganization prefers a reachable
+       persisted choice';
+       tests/adapters-organization-session-exchange.test.ts
+       'resolveActiveOrganization prefers a reachable
+       identity default'; exploratory — the toast and the
+       login landing in Wayne
 - [ ] **G41** Person and agent writes land on the message
   plane. On a human detail page, click Edit, change
   Title or Bio, and Save. PASS: `PUT /identities/:id`
@@ -6501,9 +6595,16 @@ FSM, unlike `flows/detail`).
        updates the agent document' (decides a Skill
        Focus edit persists via
        `PUT organizations/:id/ai-agents/:id`);
-       exploratory — the live reload showing the new
-       values (no test asserts the absence of a 3-pair
-       composing POST)
+       tests/adapters-members.test.ts 'a member save
+       latches its identity read and its held PII' and
+       tests/adapters-ai-members.test.ts 'an AI member
+       save latches its read and answers the new head'
+       (record every request a save sends and find
+       exactly `[['PUT', identity etag], ['PUT', PII
+       etag]]` and `[['PUT', held etag]]` — together they
+       decide no composing POST and the AI `If-Match`
+       latch); exploratory — the live reload showing the
+       new values
 
 ### Billing (`billing/`) — STUB
 
@@ -6859,8 +6960,8 @@ layout.
 
 ## K. Objectives & Scoring
 
-Select Stark Industries in the sidebar `.org-switcher`
-before K1: G36 leaves another organization active and
+Select Stark Industries in the header's stat strip
+`.org-switcher` before K1: G36 leaves another organization active and
 G40 renames it, so no leftover name identifies it. Every
 case below assumes the active organization is Stark
 Industries. K8 is the master's: it wipes and reseeds after
@@ -7301,8 +7402,10 @@ NPS", and "Improve employee morale" are not.
     and use green tones
   - For a net-negative portfolio, value arcs sweep left
     and use red tones
-  - The "actual" tick is visually distinct from the
-    baseline area (thinner / different opacity)
+  - Baseline and Actual are two concentric arcs of equal
+    width on the muted track — Baseline the outer,
+    Actual the inner — told apart by radius and by the
+    legend's Baseline / Actual dots
   Pin: tests/adapters-dashboard-mock-seed.test.ts 'mock
        seed produces portfolio Impact baseline +50'
        (establishes the live portfolio is net-positive,
@@ -7314,8 +7417,8 @@ NPS", and "Improve employee morale" are not.
        'GaugePresenter bipolar at negative draws the LEFT
        half only' (same scoping, the net-negative half a
        healthy live seed cannot show); exploratory — the
-       always-visible muted track, the actual-tick's
-       visual distinctness, AND the green-for-positive /
+       always-visible muted track, the two arcs' radii
+       and legend, AND the green-for-positive /
        red-for-negative tone binding itself ('GaugePresenter
        bipolar declares the red-amber-green tri-gradient
        stops' only asserts that all three stop-colors
@@ -8035,17 +8138,17 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | A | 5 | | | | | |
 | AA | 46 | | | | | |
 | B | 30 | | | | | |
-| C | 7 | | | | | |
-| D | 38 | | | | | |
+| C | 9 | | | | | |
+| D | 39 | | | | | |
 | E | 12 | | | | | |
-| F | 80 | | | | | |
-| F2 | 31 | | | | | |
+| F | 73 | | | | | |
+| F2 | 39 | | | | | |
 | FS | 9 | | | | | |
-| G | 38 | | | | | |
+| G | 41 | | | | | |
 | H | 2 | | | | | |
 | I | 24 | | | | | |
 | K | 29 (skip K8) | | | | | |
-| R | 25 | | | | | |
+| R | 26 | | | | | |
 | SV | 9 (A3=SV1) | | | | | |
 | K8 | 1 | | | | | |
 | J | 3 | | | | | |
