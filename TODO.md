@@ -3491,6 +3491,53 @@ Off the critical path; each with its oracle.
   page, so per-route budgets need a key space it lacks.
   Oracle: `--visualize` draws the three charts; `--check`
   gates per-route p90 against `measurements/budgets.json`.
+- The slowest pages' content fetches. In the recorded full
+  run at `3869450` (25 runs, median ms, 28 pages,
+  `measurements/history.jsonl`'s last line) the three
+  slowest pages are `flow-stats` (readyMs 69.3),
+  `workbox` (56.6), and `record-detail` (55.2). Their
+  content fetches: `flow-stats` `fetch:flow-stats` 43.3;
+  `workbox` `fetch:work-order-lists` 30.3, beside
+  `boot:sidebar-chrome` 25.6 where every other page reads
+  6.5 to 11.8; `record-detail` `fetch:page-root` 29.3.
+  For comparison: `projects` `fetch:projects-list` 25.6,
+  `dashboard` `fetch:gauge-container` 25.6, `members`
+  `fetch:member-list` 16.3, `organization`
+  `fetch:organization-content` 13.6, `records`
+  `fetch:records-list` 9.1. The run before it, at
+  `9b059fd`, read `record-detail` `fetch:page-root` 58.9,
+  `flow-stats` `fetch:flow-stats` 60.2, and `workbox`
+  `fetch:available-list` 56.0 and `fetch:claimed-list`
+  56.2 with `boot:sidebar-chrome` 51.5: all three fell,
+  by 29.6, 16.9, and about 26 ms. Not recorded in
+  history: a `--check` repeat of the full run on the same
+  commit passed its budgets and read `flow-stats` 69.6,
+  `workbox` 55.3, and `record-detail` 55.0. One earlier
+  full run of the same product code read `record-detail`
+  79.7, `workbox` 64.3, `records` 42.4, `member-detail`
+  47.2, and `project-detail` 42.2, where the recorded run
+  reads 55.2, 56.6, 34.7, 40.1, and 35.2: up to 24 ms
+  apart on five pages, with `dashboard` and `flow-stats`
+  unmoved. Budgets are the mean plus 1.5 σ of one run, so
+  a run like that one fails `--check`. `./bin/measure
+  --profile --pages record-detail,records,member-detail`
+  counted 19 API requests for `record-detail` (four each
+  of `organizations/:id/flows/:id/records/` and
+  `organizations/:id/flows/:id/work-orders/`), 13 for
+  `records`, and 10 for `member-detail`. No cause is
+  established for any of it. Find which requests
+  `flow-stats`'s fetch makes and where its time goes (the
+  server's derive, the query, or the round trips); why
+  `workbox`'s `boot:sidebar-chrome` reads two to four
+  times any other page's; whether `record-detail`'s
+  per-flow requests run in series; and what made one full
+  run read five pages so much higher than the next, so
+  that `--check` can be trusted, with `./bin/measure
+  --profile --pages flow-stats,workbox,record-detail`.
+  Oracle: a recorded finding per question, and then
+  either a fix with its red test and a tighter budget in
+  `measurements/budgets.json`, or a stated reason the
+  figure cannot be lower.
 - Filtering other collections by a body field. The
   partial index `fa_message_pairs_body` reaches
   `path = '/invitations/'` only
