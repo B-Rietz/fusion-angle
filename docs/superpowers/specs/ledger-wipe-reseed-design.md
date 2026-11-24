@@ -1183,3 +1183,176 @@ output is the record.
    maintenance database, or an `fa_owner` grant of
    CONNECT to the host login — a design decision outside
    this item. Raise it before the live host step.
+
+## Integration onto master
+
+The chain, items 0e to 0i and the fixes its review,
+rehearsal, and walks found, was built on `c36020172`.
+Master then gained the faster suites, the SHA result
+cache, the duration alarm, the clean tree at every door
+with every script under `bin/`, and the workbox on one
+page: sixty-one commits, ending at `0d011eb6a`. The chain
+was rebased onto that, the review of the rebase was
+answered, and the history was then folded so that no
+commit that lands fails a test: a design commit and a
+feature commit for each item, each pure rename or move
+alone, the change that follows two of the renames in a
+commit of its own, and the document commits after them.
+Every fix lands in the feature or document commit it
+belongs to; the two walk fixes to master's own harness
+and presenter test ride in 0i, whose walks found them.
+The chain's measurement run is not carried,
+nor the TODO bullet that cited its figures: they
+measured a tree that no longer exists, so `measurements/`
+is master's.
+
+What the integration decided and changed, and why:
+
+- **The scripts' paths.** Every script, test, living
+  document, and spec of the chain names `./bin/deploy`
+  and `./bin/test`. The plans keep their text.
+- **Master's own names take the prefix.** Item 0e's rule
+  reaches what master added: `FA_SHA_RESULT_CACHE_ROOT`,
+  `FA_TOOL_DURATIONS_PATH`, `FA_BROWSER_SEED`, and the
+  seven stand-in variables of
+  `tests/sha-result-cache.test.ts`. A shell that still
+  exports an old name is ignored; an agent's sandbox
+  exports the cache root under its new name. Four
+  dictated names join the platform edge of
+  `tests/fa-prefix.test.ts`: `DENO_JOBS` and `NO_COLOR`,
+  deno's, and `GIT_DIR` and `GIT_CEILING_DIRECTORIES`,
+  git's. Master's pins that the retired validate stamp's
+  names are gone stand as master wrote them.
+- **A door at the deploy and at the host step.** Every
+  form of `./bin/deploy`, `--render` and `--auto-deploy`
+  included, asks `bin/clean-tree-lib` once its arguments
+  are read, before `compose-lib` and before any Render
+  call. `./bin/render-host-step` asks the same after its
+  argument checks, before `assert_render_cli`, `git
+  ls-remote`, and any Render call. Master's rule is that
+  a script that reaches production refuses a dirty tree,
+  and the host step drives production once and cannot be
+  undone after the first seed; the rehearsed flow had
+  neither door. The guns, `bin/postgres-seed` and
+  `bin/postgres-wipe`, keep master's ruling and run on
+  any tree: they are operator verbs on a database
+  (`clean-tree-bin-scripts-design.md`), and
+  `./bin/deploy --local`, which runs them, has asked
+  before it does.
+- **Past the doors, the Render path is the rehearsed
+  text.** Against the rehearsed chain, `bin/deploy`
+  differs in its move, the path in its usage and in the
+  three lines its exit trap prints, and the door;
+  `bin/render-host-step` in the door alone;
+  `bin/postgres-lib` in two comment lines. The host
+  step's program, `bin/compose-lib`, the guns,
+  `bin/serve`, and the `Dockerfile` are byte for byte the
+  rehearsed ones. `bin/build` is master's, with
+  `FA_GIT_SHA` in the compile grant and the build record
+  written inside its build function, before the ZIP.
+- **Under the fail-closed tools the door is a table
+  entry.** Their `git` is a stub, so a test that runs
+  `./bin/deploy` or `./bin/render-host-step` past its
+  arguments answers `git status --porcelain
+  --untracked-files=normal` from its own table, and its
+  call log begins with that call: the door is each
+  script's first call, recorded.
+- **Isolation follows the deploy's one spawner.**
+  Master's isolation pin held the spawn
+  `tests/deploy-cli.test.ts` made by the script's own
+  path. The chain forbids that spawn, so the pin follows
+  it to `tests/fixtures/fail-closed-tools.ts`, which
+  hands every child `/dev/null` for the cache's root, the
+  timer's ledger, and `GIT_DIR`. The shells master's
+  tests spawn are spelled as literals where they stand,
+  as the fail-closed oracle wants, and the isolation pin
+  holds any shell spawned from `tests/fixtures/`.
+- **The fail-closed oracle sees through a fixture.**
+  `tests/fail-closed-spawn.test.ts` counts a file a
+  spawner when it calls a program or imports, at any
+  depth, a module under `tests/` that does; importing the
+  fail-closed tools is the sanctioned route and is left
+  out. A spawner may hold no literal that names a script
+  that reaches Render. Master's
+  `tests/clean-tree-cli.test.ts` runs a copy of
+  `bin/deploy` in a repository of its own through
+  `tests/fixtures/script-replica.ts`, with real git, as
+  master's spec wants the refusal proven. It is the one
+  named exception, and it holds only while the file
+  spawns nothing of its own, calls `runInReplica` once,
+  and declares `the deploy scene reaches no real tool`.
+  That pin probes the scene: `render`, `curl`, `docker`,
+  `deno`, and `chrome` resolve to stand-ins that exit 97,
+  a status it holds non-zero; `FA_CHROME` is the
+  stand-in; and the env is exactly the names the scene
+  hands over, with no `HOME` and no Render token.
+  AGENTS.md's fixtures entry names the exception. What
+  the oracle still cannot read is later work in TODO.md.
+- **The executable pins have a file of their own.**
+  Master's `every executable script is timed or says why
+  not` and `every executable script lives under bin/`
+  moved, as a pure move, from
+  `tests/tool-duration-cli.test.ts` to
+  `tests/executable-scripts.test.ts`, and 0i has them ask
+  git through the replica fixture's `git`. That import
+  makes the file a spawner, so the four scripts it names
+  as text, `bin/deploy`, `bin/postgres-seed`,
+  `bin/postgres-wipe`, and `bin/render-host-step`, are
+  text-only entries in the oracle, each with its reason,
+  and `the script pins take only git from a module that
+  spawns` holds the file to that one import and no spawn
+  of its own, so the entries cannot hide one.
+  `bin/render-host-step` joins the untimed list with its
+  reason. One text-only entry went: the migrate ban in
+  `tests/server-main.test.ts` reads `bin/` whole and
+  names no `deploy`.
+- **The run seed is whole rows.** Master's browser run
+  lands one seed and each file rebuilds its backend from
+  the rows. A read through the fence answers the visible
+  columns of the visible rows, so the seed file holds the
+  owner's view, `storedRowsOf` in
+  `tests/browser/fixtures.ts`: every column of every
+  stored row in the order it landed, gated as whole rows
+  on the way back in.
+- **The Postgres suite is a function.** The root URL,
+  the owner's seed, `compose_api_login`, and the two new
+  files stand inside master's `postgres_suite`, so a
+  replay runs none of them. The pins that anchored on a
+  line's start follow its indentation.
+- **The memory run reaches no database.** It unsets the
+  three login URLs. Master's rule that
+  `FA_POSTGRES_URL` set leaves the memory step unasked
+  of the cache stands, with a comment that says why now.
+  The test of the unset runs the script in a repository
+  of its own, as master's rule for a refusing script
+  requires.
+- **TEST-PLAN.md.** Where master changed the product,
+  the workbox on one page and WB18, master's case text
+  stands: the walks' edits to WB11, WB12, WB13, WB13a,
+  and WB18 are dropped, and WB14's added step turns the
+  claim switch on where it dragged a row. AT2 and AT4
+  keep master's wording, with the fourteen files and the
+  three login URLs. Both count tables say 402.
+- **TODO.md.** The walk finding about a stale claim
+  drop is retired: master removed list dragging, and the
+  box's switch re-reads to the holder's name. One bullet
+  joins later work: the fail-closed oracle reads a
+  file's literals, not what its spawns are handed.
+
+How it was verified, as this was written: every commit
+of the chain passes `./bin/test validate`, run for real
+on each, and `./bin/test postgres` and `./bin/test
+browser` pass on each commit that changes code. The
+browser suite failed once, on `Rename the erase action
+to remove`, in `tests/browser/two-jars.test.ts`'s `two
+tabs share the cookie; sign-out in one bounces the
+other`, and passed on three reruns there; that commit
+touches nothing the test reads. `./bin/deploy --local
+8080 --postgres mock-data` stood the stack up on the
+rebased chain, its `/status` naming its commit, and took
+it down on the interrupt. Since then only tests,
+documents, and `bin/render-host-step`, which it never
+runs, have changed. The product is the walked one
+plus exactly master's product changes. The Render
+rehearsal and the walks ran on the chain before the
+rebase.
