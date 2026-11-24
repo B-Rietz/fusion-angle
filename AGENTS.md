@@ -295,10 +295,11 @@ as it began and one and a half as it ended. A second
 slow run in a row prints `DURATION REGRESSION:`. It
 gates nothing: no exit status changes, and a run on a
 loaded machine is recorded but never compared.
-`tests/tool-duration-cli.test.ts` fails when a tracked
+`tests/executable-scripts.test.ts` fails when a tracked
 executable or symbolic link sits anywhere but directly
-under `bin/`, when one there neither calls `timed` nor is
-named in the test with its reason, when
+under `bin/`, and when one there neither calls `timed`
+nor is named in the test with its reason.
+`tests/tool-duration-cli.test.ts` fails when
 `./bin/test` runs a step outside a timed call, and when it
 `exec`s a script that does not time its own work.
 
