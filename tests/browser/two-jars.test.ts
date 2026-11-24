@@ -194,3 +194,60 @@ async () => {
         await origin.close();
     }
 });
+
+// The test above, with A's animations slowed so the view
+// transition the login's location.assign opens (base.css
+// @view-transition) outlasts the B steps by seconds. While
+// it runs Chrome hit-tests every pointer event to <html>,
+// so a press sent then would never reach Sign out.
+const SLOWED_PLAYBACK_RATE = 0.05;
+
+Deno.test('sign-out pressed inside a view transition bounces'
+    + ' both tabs',
+async () => {
+    // One try per acquisition, as above.
+    const origin = await startOrigin({ commit: TEST_COMMIT });
+    try {
+        const a = await browser.get().newPage();
+        try {
+            await a.session.send('Animation.enable');
+            await a.session.send('Animation.setPlaybackRate',
+                { playbackRate: SLOWED_PLAYBACK_RATE });
+            const b = await browser.get()
+                .newPageIn(a.contextId);
+            await signIn(a, origin, ADMIN_EMAIL);
+            assertStrictEquals(
+                await a.evaluate<boolean>(
+                    '!!document.activeViewTransition',
+                ),
+                true,
+                'no view transition live after sign-in',
+            );
+            await b.navigate(
+                registryUrl(origin.baseUrl, 'dashboard'),
+            );
+            await b.ready('dashboard');
+            assertStrictEquals(
+                await b.until<string>(MEMBER_NAME, 'chip'),
+                'Tony Stark',
+            );
+            await a.click('[data-signout]');
+            await a.until(
+                `location.pathname.includes('/auth/')`,
+                'A on auth',
+            );
+            await b.navigate(
+                registryUrl(origin.baseUrl, 'dashboard'),
+            );
+            await b.until(
+                `location.pathname.includes('/auth/')`,
+                'B bounced',
+            );
+        } finally {
+            await browser.get()
+                .disposeContext(a.contextId);
+        }
+    } finally {
+        await origin.close();
+    }
+});
