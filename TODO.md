@@ -521,9 +521,14 @@ Off the critical path; each with its oracle.
   not query a hysteresis flip. Oracle: the
   `drag-reorder` drop indicator has a class the walk
   can query (name `.list-drop-indicator` unless a
-  later brainstorm picks another); a Layer 1 pin
-  asserts that class; a later walk can witness D37's
-  live flip.
+  later brainstorm picks another) whose rule in CSS
+  carries its height, color, radius, margin, and
+  `pointer-events`;
+  `buildIndicator` writes no `el.style` (AGENTS.md:
+  no inline styles — the CSP does not catch a CSSOM
+  write); a Layer 1 pin asserts the class and an
+  empty `style` attribute; a later walk can witness
+  D37's live flip.
 - Seed one bound Data Capture work order. A live
   create binds, but the one seeded bound work order,
   WO01, is Archive, so R14/WB11 have no seeded bound
@@ -992,6 +997,29 @@ Off the critical path; each with its oracle.
   Oracle: a Layer 1 case that an unauthenticated page
   script cannot mint a live access token from the
   cookie alone
+- Rotate the owner and api logins' passwords after the
+  first seed. The trigger is a password that must change
+  once the ledger is live: a leak, or an operator's
+  rotation. The host step (`bin/render-host-step.ts`)
+  sets both passwords on every run, so it is rerunnable
+  only before the first seed. Afterwards the host login,
+  `fusion_angle`, cannot connect to the app database: it
+  owns it no longer, its `fa_owner` membership inherits
+  nothing, and the seed revokes CONNECT from PUBLIC
+  (`postDatabaseReduction`, `api/backend-postgres.ts`).
+  So the step is refused at connect
+  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
+  Decision 12 and "Open for the operator" item 3). The
+  0i local rehearsal measured that `fusion_angle` keeps
+  ADMIN on the owner login it created and can still
+  reach the `postgres` maintenance database, so a
+  rotation route exists from there; ADMIN on the api
+  login is `fa_owner`'s, which created it. Closes KNOWN
+  seam "No route rotates a Render login's password
+  after the first seed". Oracle: after a seed, a
+  rotation leaves each login signing in with its new
+  password and refused with its old one, and the
+  seeded ledger unchanged
 - An admin seats an identity without its consent. The
   direct seat — an admin's membership PUT naming an
   identity — lands a membership the identity never
@@ -1555,6 +1583,21 @@ Off the critical path; each with its oracle.
   the adapter each driver fault class with a known
   password in the URL and finds the password in no
   message
+- Serve's build proof swallows git's failures and
+  waits on git forever. `readWorktreeCommit`
+  (`server/git-sha.ts:162-178`) catches every error
+  and answers `undefined`, and `gitLog` (`:148-158`)
+  runs `git` with no timeout. `undefined` is "no log",
+  so `resolveRunningCommit` (`:68-75`) runs serve on
+  `FA_GIT_SHA` alone, unproven: a `git` that cannot
+  run, or a permission refused, passes as a build
+  with no worktree, and a `git` that hangs stalls boot
+  before its first line. Catch only what means no
+  worktree log; bound each `git` call. Oracle: a
+  `git` that never exits fails boot within its bound,
+  naming the timeout; a `git` that fails otherwise
+  reaches boot's error line; a checkout with no `git`
+  still serves on `FA_GIT_SHA` alone.
 - The top-bar bell keeps its invitation count after a
   refused accept until the next navigation: notifying
   would re-run the page's pending-only refresh and drop
@@ -2012,14 +2055,6 @@ Off the critical path; each with its oracle.
     `at`, never an event's `action` or `at` value, and
     the presenter test that renders `parentJti`
     hand-builds its fixture
-  - A `linked` provider badge distinct from `unlinked`
-    (G26) — Layer 1, a scoped assertion in
-    `presenter-identity-providers.test.ts`; `/linked/` is
-    satisfied by the substring inside `'unlinked'`
-  - The absence of a 3-pair composing POST on a human or
-    AI edit (G41) — Layer 1, a spy on `ctx.POST` during
-    `putHumanMember`/`putAIMember`; the cited tests prove
-    the PUT lands, never that POST stays silent
   - The Remove PII button absent for a service (G45) —
     Layer 1; `presenter-identity-detail.test.ts` asserts
     its presence for a person ('a person with PII offers
@@ -2479,6 +2514,32 @@ Off the critical path; each with its oracle.
   occurrence count, a destructured or aliased `append` is
   an offender, and a scratch second `tx.append` in
   `store-history-entity.ts` turns the pin red
+- The fail-closed oracle reads a file's literals, not
+  what its spawns are handed. 'scripts that reach Render
+  spawn only through the fail-closed tools'
+  (`tests/fail-closed-spawn.test.ts:229-238`) holds a file
+  that spawns, itself or through an imported fixture, to
+  no literal that begins with a guarded script
+  (`REACHES_RENDER_LITERAL`, `:39-47`; the rule,
+  `:206-217`), and holds a command to a literal only
+  where the file calls the program itself (`:198-201`).
+  Three shapes pass it, each reproduced in a scratch
+  copy: the script's name kept as a constant in a module
+  that spawns nothing and handed by name to a spawning
+  fixture's runner (`runInReplica(repository, DEPLOY,
+  …)`); a name built from a listing of `bin/` (`'bin/' +
+  entry.name`); and a guarded name inside a shell snippet
+  the runner is handed (`['-c', 'cd x && ./bin/deploy
+  …']`), since a literal is read from its opening quote
+  only. A test of any of the three runs a script that can
+  reach Render with whatever env and `PATH` the test
+  hands it, outside the fail-closed tools and outside the
+  one pinned scene. Oracle: a spawning fixture's runner
+  is held to a script the walk can read, as a spawn is to
+  its command; a guarded script named anywhere in a
+  string of a file that spawns is an offender; and a
+  sentinel source of each of the three shapes turns the
+  pin red
 - The genesis tolerance trusts any organization PUT.
   `ownOrganizationDocumentsOf`
   (`api/organization-hold.ts:93-112`) names every
@@ -2831,6 +2892,22 @@ Off the critical path; each with its oracle.
   challenge. Oracle: every 401
   carries `WWW-Authenticate`, Bearer on the
   resource door.
+- The not-found page answers 200. A document
+  navigation to a path no file serves gets
+  `not-found/index.html` through `serveStatic`, whose
+  status is 200 (`serveMiss`,
+  `server/http-server.ts:598-614`), and the pin 'a
+  document navigation to a leftover path serves
+  not-found HTML'
+  (`tests/http-static-directory-index.test.ts:213-228`)
+  asserts the 200. RFC 9110 §15.5.5 says the origin
+  found no representation for the target: 404, with
+  the page as its body. A crawler or monitor reads the
+  200 as a live page. A served status changes in its
+  own unit, never inside a deploy. Oracle: a red test
+  first asserts the navigation answers 404 with the
+  page as its HTML body; the pin above then flips to
+  the new truth.
 - One strong `etag` serves projections that
   differ by reader. The stored line quotes the
   pair id (`api/message-pair.ts:322-323`) and
@@ -3092,6 +3169,20 @@ Off the critical path; each with its oracle.
   `measure-viz.ts:1052`, whose `|| ''` is itself the
   default-value sin. Oracle: a row with no `cpuModel`
   key renders without the separator.
+- The seed landing probe has drifted from the ledger,
+  and no gate sees it. `measurements/probes/seed/landing.ts:112`
+  binds `row.secret`, a field `StatementBind` no longer
+  has (`deno check` TS2339): the secrets work split it
+  into `requestSecrets` and `responseSecrets`
+  (`shared/ledger-statement.ts:24-37`), so the probe's
+  live run binds a field that is no longer there.
+  `measurements/`
+  is outside `deno check`'s roots (`run_check`,
+  `test`), so no gate sees probe drift. Oracle: the
+  probe binds the statement's current parameters and
+  its live run lands its rows; `measurements/probes`
+  joins a check root, and `./bin/test check` is red on a
+  probe that reads a field the ledger no longer has.
 - TEST-PLAN.md's Pin lines lag their pins. R4's says
   `RecordDetailEditPresenter` carries no CLI test
   (`:7185`) and R6's omits 'a select attribute renders
@@ -3565,6 +3656,141 @@ Off the critical path; each with its oracle.
   count addends do not sum to 2553. Oracle: the ops
   refuse a missing pair, and the addends sum to
   `EXPECTED_MESSAGE_PAIR_COUNT`.
+- Create a new record instance at its first Save.
+  "New instance" on record detail sends the creating
+  PATCH (`putRecordInstance`) on the click
+  (`handleNewInstance`,
+  `web-app/records/detail.ts:537-571`), and Cancel
+  only returns to reading (`:445-447`), so a cancelled
+  instance stays stored, written without the person
+  asking to keep it. Mint the id on the click and send
+  the creating PATCH on the first Save; TEST-PLAN R17
+  and R18 move the 201 to the Save. Oracle: a Layer 1
+  pin, 'a cancelled new instance writes nothing',
+  counts no request with
+  `tests/fixtures/recording-fetch.ts`.
+- Offer Remove PII only while the PII exists. Identity
+  detail offers the button on `isPerson()` alone
+  (`web-app/app/presenters/identity-detail.ts:298-305`),
+  ignoring `view.pii.deleted`, so a removed person
+  still shows it; a second click answers 204, appends
+  nothing, and toasts "Personal information removed"
+  again. TEST-PLAN G46 then gains "and the Remove PII
+  button is gone". Oracle: a red presenter test,
+  'a person whose PII is deleted is offered no Remove
+  PII', in `tests/presenter-identity-detail.test.ts`,
+  renders `pii: { deleted: true }` and finds no
+  `data-identity-action="remove"`.
+- Inline the API elevation without its style block.
+  The page inlines the generated elevation SVG
+  (`setHtml`, `web-app/api-documentation/index.ts:133`),
+  whose `<defs><style>` block the CSP's `style-src
+  'self'` refuses (`server/http-server.ts:77`), so
+  every load logs a violation; nothing renders
+  unstyled, since each paint and font is also a
+  presentation attribute. `elevationTsOf`
+  (`web-app/app/generate-api-documentation.ts:792`)
+  strips the block from the inlined copy only; API.svg
+  keeps it. Oracle: 'the inlined elevation carries no
+  style element' asserts `API_ELEVATION_SVG` holds no
+  `<style`.
+- Render a sent invitation's invited date in local
+  time. `sentInviteeSub`
+  (`web-app/app/presenters/invitation-list.ts:95-97`)
+  formats `invitedAt`, an instant (the event's `at`,
+  `client/invitations.ts:112`), with
+  `formatCalendarDate`, which pins UTC for zone-free
+  calendar dates (`web-app/app/format.ts:39-51`); the
+  invitee's own card uses `formatDate`
+  (`web-app/app/presenters/invitation-list.ts:53`). West
+  of UTC the two disagree by a day for the same
+  invitation (Riley's seeded row: Organization page
+  "Invited Jan 1, 2026", Invitations page "Dec 31,
+  2025" in Pacific time). b9e3d9440 swapped the
+  formatter. Use `formatDate`; TEST-PLAN V8's
+  "Invited {calendar date}" becomes "Invited {local
+  date}". Oracle: a red `tests/tz/` pin under
+  `TZ=Pacific/Honolulu`, 'a sent invitation's invited
+  date is local', renders
+  `invitedAt: '2026-01-01T00:00:00.000000Z'` and finds
+  "Invited Dec 31, 2025".
+- Give the root redirect page an icon. `web-app/
+  index.html` (the `/` document that runs
+  `root-redirect.js`) links no `rel="icon"`, so
+  Chrome requests `/favicon.ico` on every cold load
+  of `/`, the server answers a JSON 404 (`serveMiss`,
+  `server/http-server.ts:598-614`), and the console
+  logs it (walk A5). Every composed page, landing,
+  auth, and not-found already link `assets/
+  favicon.svg` and `assets/favicon.ico`. Add the same
+  two links (root-relative `assets/`). Oracle: a
+  Layer 1 pin, 'every page document links the
+  favicon', reads each `web-app/**/*.html` that
+  opens `<html>` and finds `rel="icon"`; it is red on
+  `web-app/index.html` today.
+- Word a page's load failure for a person, not the
+  wire. `loadInto` (`web-app/app/loading-states.ts:
+  250-283`) paints the rejected fetch's
+  `err.message`, which the facade composes as the
+  API's `error` text plus the request URL
+  (`client/http-facade.ts:134-138`), so
+  `flows/detail.html?flowId=nonexistent` reads "id
+  must be a 22-character identifier
+  (http://…/flows/nonexistent)" (walk F31; ideas,
+  members, identities, records, and workbox detail
+  alike), while projects/detail and ideas/convert
+  say "Failed to load … may not exist". Give
+  `LoadIntoConfig` a required failure message (a
+  404 or 400 "This flow could not be found", else
+  "Failed to load …") and keep `err` for the log.
+  Oracle: a red Layer 1 pin in
+  `tests/loading-states.test.ts`, 'a rejected fetch
+  paints the page's failure copy, never the error
+  text', rejects with a `RequestError` whose message
+  holds a URL and finds neither the message nor the
+  URL in the container.
+- Offer the organization's Edit only to its
+  organization admins.
+  `OrganizationPresenter.buildPage`
+  (`web-app/app/presenters/organization.ts:294-306`)
+  always draws `#org-edit-btn`, and since c07f9a962
+  put `GET /organizations/:id` on the member tier a
+  plain member reaches the page, opens Edit, and
+  Save answers 403 (`'/organizations/:id'` is
+  `['GET', 'QUERY']` for members,
+  `api/authorization.ts:153`) behind a generic
+  "Failed to save organization". The 403 branch's
+  "admin-only" comment (`web-app/organization/
+  index.ts:350`) is stale. Read the role from the
+  session's claim roles and draw Edit only for an
+  organization admin; Add objective stays, since
+  members write objectives. TEST-PLAN V9 gains "no
+  Edit button". Oracle: a red presenter pin, 'a
+  member sees no organization Edit', in
+  `tests/presenter-projects-organization.test.ts`,
+  renders the page for a member and finds no
+  `data-org-action="edit"`; the admin render keeps
+  it.
+- Scope the saved active organization to the identity
+  that chose it. `fusion-angle:active-organization-id`
+  is one key per browser profile; boot prefers it
+  over the signing-in identity's stored default when
+  that identity is a member there
+  (`resolveActiveOrganization`,
+  `client/organization-session.ts:66-80`;
+  `web-app/app/app-boot.ts:168-176`), and sign-out
+  leaves it, so after a Wayne member signs out, Tony
+  Stark (default Stark) lands in Wayne (walk 2 V6 and
+  G48). A key naming an organization the
+  identity is not in is already discarded (the 403
+  retry, `app-boot.ts:265-273`). Store the identity id
+  beside the organization id (or name the key per
+  identity) and ignore a choice another identity
+  saved. Oracle: a red Layer 1 pin, 'a persisted
+  choice another identity saved does not outrank the
+  default', resolves the active organization for
+  identity B with a key A wrote and lands on B's
+  default; A's own key still wins for A.
 - A mouse-focused `select.input` glows at 0.3, not
   0.2. The dark-only fold moved the dark 0.3 glow
   from `.input:focus-visible` onto `.input:focus`
@@ -3644,8 +3870,9 @@ Off the critical path; each with its oracle.
 - 9 → 10 → 11 → 11a → 12 (the bell, then chats, then
   processes, then the assigned workbox pool, then
   the worker)
-- Items 6, 9, and 13, and the later-work XSS and
-  physical-erasure bullets, close KNOWN seams (the
+- Items 6, 9, and 13, and the later-work XSS,
+  password-rotation, and physical-erasure bullets,
+  close KNOWN seams (the
   erasure bullet "Removed PII persists as superseded
   pairs in the owner-only ledger") — the closer removes
   the ARCHITECTURE.md bullet and this file's line in one
