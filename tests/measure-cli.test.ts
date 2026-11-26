@@ -206,7 +206,7 @@ async () => {
         ],
         signal: AbortSignal.timeout(15_000),
         env: {
-            FA_POSTGRES_URL: '',
+            FA_POSTGRES_API_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             FA_MEASURE_PASSWORD: '',
             FA_CHROME: '',
@@ -241,7 +241,7 @@ Deno.test(
     );
     assertNotMatch(
         src,
-        /(FA_)?MEASURE_PASSWORD,FA_POSTGRES_URL/,
+        /(FA_)?MEASURE_PASSWORD,FA_POSTGRES_API_URL/,
     );
 });
 

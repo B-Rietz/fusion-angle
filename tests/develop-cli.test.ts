@@ -194,11 +194,12 @@ async function runDevelop(
             dir,
             'deno',
             '#!/bin/bash\n'
-                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
-                + '    "${FA_POSTGRES_URL-}" \\\n'
+                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
+                + '    "${FA_POSTGRES_OWNER_URL-}" \\\n'
                 + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
                 + '    "${FA_JWT_HMAC_SIGNING_KEY-}" \\\n'
                 + '    "${FA_PORT-}" "$*" "${FA_GIT_SHA-}" \\\n'
+                + '    "${FA_POSTGRES_API_URL-}" \\\n'
                 + `    >> "${log}"\n`
                 + 'prev=""\n'
                 + 'for arg in "$@"; do\n'
@@ -246,7 +247,8 @@ async function runDevelop(
         // checkout.
         const env = {
             PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
-            FA_POSTGRES_URL: AMBIENT,
+            FA_POSTGRES_OWNER_URL: AMBIENT,
+            FA_POSTGRES_API_URL: AMBIENT,
             FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
             FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
             FA_PORT: AMBIENT,
@@ -426,6 +428,13 @@ function dockerCalls(
     return run.calls.filter((call) => call[0] === 'docker');
 }
 
+// The names a logged deno call's --allow-env grants.
+function grantedEnv(call: readonly string[]): readonly string[] {
+    const list = /--allow-env=(\S+)/.exec(call[5] ?? '');
+    assert(list !== null, 'no --allow-env list');
+    return list[1]!.split(',');
+}
+
 function denoArgs(run: DevelopRun): readonly string[] {
     return run.calls
         .filter((call) => call[0] === 'deno')
@@ -526,7 +535,7 @@ Deno.test(
             (call[5] ?? '').includes('develop-main.ts'));
         assert(served !== undefined);
         assertMatch(
-            served[1] ?? '',
+            served[7] ?? '',
             /^postgres:\/\/fa_api_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,
         );
         const seed = run.calls.find((call) =>
@@ -545,6 +554,11 @@ Deno.test(
         const head = headSha();
         assertStrictEquals(seed[6], head);
         assertStrictEquals(served[6], head);
+        // Each child is granted its own login's URL alone.
+        assert(grantedEnv(seed).includes('FA_POSTGRES_OWNER_URL'));
+        assert(!grantedEnv(seed).includes('FA_POSTGRES_API_URL'));
+        assert(grantedEnv(served).includes('FA_POSTGRES_API_URL'));
+        assert(!grantedEnv(served).includes('FA_POSTGRES_OWNER_URL'));
         const args = denoArgs(run);
         assert(args.some((line) =>
             line.includes('server/develop-main.ts')));
@@ -689,7 +703,7 @@ async function runMain(
         ],
         signal: AbortSignal.timeout(30_000),
         env: {
-            FA_POSTGRES_URL: '',
+            FA_POSTGRES_API_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             FA_PORT: '',
             FA_GIT_SHA: TEST_GIT_SHA,
@@ -803,7 +817,7 @@ Deno.test(
 );
 
 Deno.test(
-    'develop-main reports a missing FA_POSTGRES_URL',
+    'develop-main reports a missing FA_POSTGRES_API_URL',
     async () => {
         const dir = Deno.makeTempDirSync({
             prefix: 'fa-develop-site-',
@@ -813,7 +827,7 @@ Deno.test(
             assertStrictEquals(run.code, 1);
             assertMatch(
                 run.stderr,
-                /missing required env FA_POSTGRES_URL/,
+                /missing required env FA_POSTGRES_API_URL/,
             );
         } finally {
             Deno.removeSync(dir, { recursive: true });

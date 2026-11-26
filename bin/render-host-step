@@ -15,7 +15,7 @@ deploys the owner cron job service at SHA, then runs
 bin/render-host-step.ts as a one-off job on it, and
 prints the job's lines. SHA must be origin/master.
 
-The job reads FA_POSTGRES_HOST_URL, FA_POSTGRES_URL,
+The job reads FA_POSTGRES_HOST_URL, FA_POSTGRES_OWNER_URL,
 and FA_POSTGRES_API_URL from the owner service's
 environment and sends SCRAM verifiers, never a
 password. The start command holds no secret.
@@ -42,7 +42,7 @@ HOST_STEP_START='deno run --frozen --cached-only'
 HOST_STEP_START+=' --config ./host/deno.json'
 HOST_STEP_START+=' --allow-net'
 HOST_STEP_START+=' --allow-env=FA_POSTGRES_HOST_URL'
-HOST_STEP_START+=',FA_POSTGRES_URL,FA_POSTGRES_API_URL'
+HOST_STEP_START+=',FA_POSTGRES_OWNER_URL,FA_POSTGRES_API_URL'
 HOST_STEP_START+=',PGPORT,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT'
 HOST_STEP_START+=',PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE'
 HOST_STEP_START+=',PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG'

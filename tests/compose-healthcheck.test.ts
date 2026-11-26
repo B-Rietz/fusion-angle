@@ -37,9 +37,9 @@ function anchoredScalars(): Map<string, string> {
     return scalars;
 }
 
-// The FA_POSTGRES_URL a service's process reads.
-function postgresUrlOf(service: string): string {
-    const key = 'FA_POSTGRES_URL: ';
+// The URL a service's process reads under name.
+function postgresUrlOf(service: string, name: string): string {
+    const key = `${name}: `;
     const value = serviceLines(service)
         .find((line) => line.startsWith(key))
         ?.slice(key.length);
@@ -47,6 +47,12 @@ function postgresUrlOf(service: string): string {
     return value.startsWith('*')
         ? anchoredScalars().get(value.slice(1)) ?? ''
         : value;
+}
+
+// Whether a service's environment names a variable at all.
+function holds(service: string, name: string): boolean {
+    return serviceLines(service)
+        .some((line) => line.startsWith(`${name}: `));
 }
 
 const OWNER_URL = 'postgres://fa_owner_compose:'
@@ -122,12 +128,22 @@ Deno.test('compose postgres is ready as fa_root on fa_ledger',
 });
 
 Deno.test('compose serves as the api login', () => {
-    assertEquals(postgresUrlOf('server'), API_URL);
+    assertEquals(
+        postgresUrlOf('server', 'FA_POSTGRES_API_URL'), API_URL,
+    );
+    assertEquals(holds('server', 'FA_POSTGRES_OWNER_URL'), false);
 });
 
 Deno.test('compose seeds and wipes as the owner', () => {
     for (const service of ['seed', 'wipe']) {
-        assertEquals(postgresUrlOf(service), OWNER_URL, service);
+        assertEquals(
+            postgresUrlOf(service, 'FA_POSTGRES_OWNER_URL'),
+            OWNER_URL,
+            service,
+        );
+        assertEquals(
+            holds(service, 'FA_POSTGRES_API_URL'), false, service,
+        );
     }
 });
 

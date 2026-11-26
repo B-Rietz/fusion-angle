@@ -95,7 +95,7 @@ async function runSeed(
         setPasswordHasher(scryptHash);
         setScryptDerive(scryptDerive);
         const postgresUrl = requiredEnvBy(
-            'FA_POSTGRES_URL',
+            'FA_POSTGRES_OWNER_URL',
             (name) => Deno.env.get(name),
         );
         const sql: SqlClient = connectPostgres(

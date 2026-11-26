@@ -3935,7 +3935,9 @@ Off the critical path; each with its oracle.
   the fence (docs/superpowers/specs/ledger-fence-design.md):
   names first, so
   operators rename once and item 0f's verbs read
-  `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`
+  `FA_POSTGRES_API_URL` (serve) and
+  `FA_POSTGRES_OWNER_URL` (seed, wipe); the fence;
+  `FA_GIT_SHA`
   (shipped); the marker retired and boot's gates
   (shipped); then the wipe and reseed that land them
   together

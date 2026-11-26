@@ -292,6 +292,12 @@ run_api_docs() {
     ./bin/generate-api-documentation --check
 }
 
+login_url_set() {
+    [ -n "${FA_POSTGRES_ROOT_URL:-}" ] \
+        || [ -n "${FA_POSTGRES_OWNER_URL:-}" ] \
+        || [ -n "${FA_POSTGRES_API_URL:-}" ]
+}
+
 # A step that passed on this SHA replays instead of
 # running again (bin/sha-result-cache-lib), so a validated
 # SHA validates again at once. check and schema repeat in
@@ -299,10 +305,10 @@ run_api_docs() {
 # suites ask at their own doors, in the scripts this one
 # execs.
 #
-# With FA_POSTGRES_URL set the memory step is not asked:
-# the name says a database is at hand, and no SHA names a
-# database. The suite's own Postgres files read the three
-# login URLs, which the memory step unsets.
+# With any of the three login URLs set the memory step is
+# not asked: the name says a database is at hand, and no
+# SHA names a database. The suite's own Postgres files read
+# those URLs, which the memory step unsets.
 #
 # Every step is timed where it really runs
 # (bin/duration-lib). The timer goes inside the ask,
@@ -310,7 +316,7 @@ run_api_docs() {
 # and schema are never asked, so each is timed as it
 # stands.
 replay_or_run_memory() {
-    if [ -n "${FA_POSTGRES_URL:-}" ]; then
+    if login_url_set; then
         timed './bin/test memory' run_memory
     else
         replay_or_run memory -- timed './bin/test memory' run_memory

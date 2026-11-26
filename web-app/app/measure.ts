@@ -655,7 +655,7 @@ async function main(): Promise<void> {
                     // Named overlay, not a spread; see
                     // the seed above.
                     env: {
-                        FA_POSTGRES_URL:
+                        FA_POSTGRES_API_URL:
                             localServe.postgresUrl,
                         FA_JWT_HMAC_SIGNING_KEY:
                             localServe.jwtHmacSigningKey,

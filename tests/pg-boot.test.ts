@@ -149,32 +149,32 @@ Deno.test('readListenEnv requires the three secrets', () => {
             FA_JWT_HMAC_SIGNING_KEY: 'k',
             FA_PORT: '8080',
         }[name])),
-        Error, 'missing required env FA_POSTGRES_URL',
+        Error, 'missing required env FA_POSTGRES_API_URL',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            FA_POSTGRES_URL: 'postgres://x',
+            FA_POSTGRES_API_URL: 'postgres://x',
             FA_PORT: '8080',
         }[name])),
         Error, 'missing required env FA_JWT_HMAC_SIGNING_KEY',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            FA_POSTGRES_URL: 'postgres://x',
+            FA_POSTGRES_API_URL: 'postgres://x',
             FA_JWT_HMAC_SIGNING_KEY: 'k',
         }[name])),
         Error, 'missing required env FA_PORT',
     );
     assertThrows(
         () => readListenEnv((name) => ({
-            FA_POSTGRES_URL: 'postgres://x',
+            FA_POSTGRES_API_URL: 'postgres://x',
             FA_JWT_HMAC_SIGNING_KEY: 'k',
             FA_PORT: 'nope',
         }[name])),
         Error, 'FA_PORT must be an integer',
     );
     const env = readListenEnv((name) => ({
-        FA_POSTGRES_URL: 'postgres://x',
+        FA_POSTGRES_API_URL: 'postgres://x',
         FA_JWT_HMAC_SIGNING_KEY: 'k',
         FA_PORT: '8080',
         FA_TRUSTED_PROXY_HOPS: '10.0.0.1',
@@ -188,7 +188,7 @@ Deno.test('readListenEnv reads by name, never the bag', () => {
     const read = (name: string): string | undefined => {
         seen.push(name);
         return {
-            FA_POSTGRES_URL: 'postgres://u@h/d',
+            FA_POSTGRES_API_URL: 'postgres://u@h/d',
             FA_JWT_HMAC_SIGNING_KEY: 'k',
             FA_PORT: '8080',
         }[name];
@@ -199,7 +199,7 @@ Deno.test('readListenEnv reads by name, never the bag', () => {
     assertEquals(seen.sort(), [
         'FA_JWT_HMAC_SIGNING_KEY',
         'FA_PORT',
-        'FA_POSTGRES_URL',
+        'FA_POSTGRES_API_URL',
         'FA_TRUSTED_PROXY_HOPS',
     ]);
 });
@@ -383,7 +383,7 @@ Deno.test('boot refuses argv before connecting', async () => {
     const error = await assertRejects(
         () => resolveBuild(
             (name) => ({
-                FA_POSTGRES_URL: 'postgres://user:pw@h/db',
+                FA_POSTGRES_API_URL: 'postgres://user:pw@h/db',
                 FA_JWT_HMAC_SIGNING_KEY: 'k',
                 FA_PORT: '8080',
             }[name]),
@@ -407,7 +407,7 @@ async () => {
     const error = await assertRejects(
         () => resolveBuild(
             (name) => ({
-                FA_POSTGRES_URL: 'postgres://user:pw@127.0.0.1:1/db',
+                FA_POSTGRES_API_URL: 'postgres://user:pw@127.0.0.1:1/db',
                 FA_JWT_HMAC_SIGNING_KEY: 'k',
                 FA_PORT: '8080',
                 FA_GIT_SHA: TEST_GIT_SHA,
@@ -525,7 +525,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
         async () => {
             await withSeededSchema('_boot', async (postgresUrl) => {
                 const env: Record<string, string> = {
-                    FA_POSTGRES_URL: postgresUrl,
+                    FA_POSTGRES_API_URL: postgresUrl,
                     FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
                     FA_PORT: String(vacantPort()),
                     FA_GIT_SHA: TEST_GIT_SHA,
@@ -569,7 +569,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 const held = Deno.listen({ port: 0 });
                 try {
                     const env: Record<string, string> = {
-                        FA_POSTGRES_URL: named.href,
+                        FA_POSTGRES_API_URL: named.href,
                         FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
                         FA_PORT: String(held.addr.port),
                         FA_GIT_SHA: TEST_GIT_SHA,
@@ -616,7 +616,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                     clearEnv: true,
                     env: {
                         ...toolchainEnv(),
-                        FA_POSTGRES_URL: postgresUrl,
+                        FA_POSTGRES_API_URL: postgresUrl,
                         FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
                         FA_PORT: String(vacantPort()),
                         FA_GIT_SHA: TEST_GIT_SHA,
@@ -922,7 +922,7 @@ if (OWNER_URL === undefined || OWNER_URL === '') {
                 clearEnv: true,
                 env: {
                     ...toolchainEnv(),
-                    FA_POSTGRES_URL: postgresUrl,
+                    FA_POSTGRES_API_URL: postgresUrl,
                     FA_JWT_HMAC_SIGNING_KEY: 'k'.repeat(64),
                     FA_PORT: String(vacantPort()),
                     FA_GIT_SHA: TEST_GIT_SHA,

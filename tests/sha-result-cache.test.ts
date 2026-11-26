@@ -1123,6 +1123,13 @@ async function withReplica(
     });
 }
 
+// The login URLs whose presence says a database is at hand.
+const LOGIN_URLS = [
+    'FA_POSTGRES_ROOT_URL',
+    'FA_POSTGRES_OWNER_URL',
+    'FA_POSTGRES_API_URL',
+];
+
 const BOTH_PASSES = [
     'deno test TZ=UTC',
     'deno test TZ=Pacific/Honolulu',
@@ -1144,15 +1151,18 @@ async () => {
         );
         assertEquals(calls(), BOTH_PASSES);
 
-        // With FA_POSTGRES_URL set the suite also runs its
-        // Postgres files against that database, and no
-        // SHA names a database.
-        const named = await run(
-            [], { FA_POSTGRES_URL: 'postgres://stand-in' },
-        );
-        assertStrictEquals(named.status, 0);
-        assertNotMatch(named.stderr, REPLAYING);
-        assertEquals(calls(), [...BOTH_PASSES, ...BOTH_PASSES]);
+        // With any login URL set the step is not asked: the
+        // name says a database is at hand, and no SHA names
+        // a database.
+        for (const name of LOGIN_URLS) {
+            const named = await run(
+                [], { [name]: 'postgres://stand-in' },
+            );
+            assertStrictEquals(named.status, 0, name);
+            assertNotMatch(named.stderr, REPLAYING, name);
+        }
+        const unasked = LOGIN_URLS.flatMap(() => BOTH_PASSES);
+        assertEquals(calls(), [...BOTH_PASSES, ...unasked]);
 
         const checked = await run(['api-docs'], {});
         const again = await run(['api-docs'], {});
@@ -1166,7 +1176,7 @@ async () => {
             /^sha-result-cache: replaying api-docs, /m,
         );
         assertEquals(calls(), [
-            ...BOTH_PASSES, ...BOTH_PASSES, 'generator --check',
+            ...BOTH_PASSES, ...unasked, 'generator --check',
         ]);
     });
 });
@@ -1182,17 +1192,21 @@ async () => {
         assertStrictEquals(red.status, 1);
         assertEquals(calls(), ['deno test TZ=UTC']);
         assertEquals(entries(scene), []);
-        // And where the cache is not asked at all: with
-        // FA_POSTGRES_URL set no SHA names the run. The script
+        // And where the cache is not asked at all: with any
+        // login URL set no SHA names the run. The script
         // refuses a dirty tree at its door, so a dirty one
         // no longer reaches the step.
-        const unasked = await run([], {
-            UTC_PASS_STATUS: '1',
-            FA_POSTGRES_URL: 'postgres://stand-in',
-        });
-        assertStrictEquals(unasked.status, 1);
+        for (const name of LOGIN_URLS) {
+            const unasked = await run([], {
+                UTC_PASS_STATUS: '1',
+                [name]: 'postgres://stand-in',
+            });
+            assertStrictEquals(unasked.status, 1, name);
+        }
         assertEquals(
-            calls(), ['deno test TZ=UTC', 'deno test TZ=UTC'],
+            calls(),
+            ['deno test TZ=UTC', ...LOGIN_URLS.map(() =>
+                'deno test TZ=UTC')],
         );
         assertEquals(entries(scene), []);
     });

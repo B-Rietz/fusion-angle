@@ -659,7 +659,7 @@ three verbs, `serve`, `seed`, and `wipe`
 upgrade path; table migrations are the "Table
 migrations" bullet of TODO.md's later work.
 
-Seed reads `FA_POSTGRES_URL`, which must name an
+Seed reads `FA_POSTGRES_OWNER_URL`, which must name an
 `fa_owner` member, and runs one owner transaction:
 
 1. `SET LOCAL ROLE fa_owner`.
@@ -756,21 +756,28 @@ table.
 
 ### 12. Environment names (item 0e coordination)
 
-Each verb reads `FA_POSTGRES_URL` from its own
-environment, and only the value differs:
+One name per database login, everywhere. Each verb
+reads the URL of the login it runs as, by that login's
+name:
 
-- `serve` gets an `fa_api` member.
-- `seed` and `wipe` get an `fa_owner` member, and so
-  will item 6's `check`.
+- `serve` reads `FA_POSTGRES_API_URL`, an `fa_api`
+  member.
+- `seed` and `wipe` read `FA_POSTGRES_OWNER_URL`, an
+  `fa_owner` member, and so will item 6's `check`.
 
-The scripts hold three values. Each child gets one of
-them as `FA_POSTGRES_URL`:
+`FA_POSTGRES_ROOT_URL` names the compose superuser and
+`FA_POSTGRES_HOST_URL` the host's first login; neither
+is a verb's. The scripts, the Postgres tests, compose,
+and both Render services hold each URL under its own
+name, and no script renames one for a child.
 
-- `FA_POSTGRES_ROOT_URL`
-- `FA_POSTGRES_OWNER_URL`
-- `FA_POSTGRES_API_URL`
-
-Postgres tests read the three by those names.
+This reverses the first form of this decision, in which
+every verb read one name and only the value differed:
+that name meant the api login on the web service and the
+owner login on the owner service. The operator's ruling
+of 2026-11-25 gives each login one name in every place,
+so a variable says which credential it holds wherever it
+is read.
 
 `mint_compose_env` mints three passwords:
 
@@ -932,12 +939,12 @@ What follows from those measurements:
   - If Render later shows another host login refused,
     adding it to that host step is the fix.
 - **Two services on one image.**
-  - The web service's `FA_POSTGRES_URL` names an
+  - The web service's `FA_POSTGRES_API_URL` names an
     `fa_api` login and nothing else.
   - The owner verbs (`seed` and `wipe`, and later
     item 6's `check`) run as one-off jobs on a
     dedicated Render owner service. It runs the same
-    image, and its `FA_POSTGRES_URL` names an
+    image, and its `FA_POSTGRES_OWNER_URL` names an
     `fa_owner` member.
   - The owner credential therefore never enters the
     serving process.

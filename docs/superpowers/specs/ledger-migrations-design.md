@@ -265,8 +265,9 @@ the names and locations written here.
 **Item 0e (`fa-prefix`, committed)** — its bullet's
 "`schema_marker`, which item 0h retires" stays true.
 
-- E1. Boot and the seed read `FA_POSTGRES_URL`
-  (`server/boot.ts:68`, `server/postgres-seed.ts:107`).
+- E1. Boot reads `FA_POSTGRES_API_URL` and the seed
+  `FA_POSTGRES_OWNER_URL` (`server/boot.ts:68`,
+  `server/postgres-seed.ts:107`).
 - E2. 0e leaves `schema_marker` for this item; its oracle
   `tests/fa-prefix.test.ts` excepts it until this item
   removes the table (the text quoted above).

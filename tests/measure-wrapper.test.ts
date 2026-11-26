@@ -36,7 +36,7 @@ async function runMeasureWrapper(
             join(dir, 'deno'),
             '#!/bin/bash\n'
             + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\'\\\n'
-            + '    "${FA_POSTGRES_URL-}" \\\n'
+            + '    "${FA_POSTGRES_OWNER_URL-}" \\\n'
             + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
             + '    "${FA_JWT_HMAC_SIGNING_KEY-}" "${FA_PORT-}" \\\n'
             + '    "${COMPOSE_PROJECT_NAME-}" \\\n'
@@ -61,7 +61,7 @@ async function runMeasureWrapper(
             signal: AbortSignal.timeout(10_000),
             env: {
                 PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
-                FA_POSTGRES_URL: AMBIENT,
+                FA_POSTGRES_OWNER_URL: AMBIENT,
                 FA_POSTGRES_API_URL: AMBIENT,
                 FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
                 FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
@@ -93,13 +93,16 @@ async () => {
     const [, project, upArgs] = up!;
     assertMatch(project!, /^fa-measure-[0-9]+$/);
     assertStrictEquals(upArgs, 'compose up -d --wait postgres');
-    const [, url, , key, port, , apiUrl, sweepArgs] = sweep!;
+    const [, ownerUrl, , key, port, , apiUrl, sweepArgs] = sweep!;
     assertMatch(sweepArgs!, /measure\.ts --runs 1$/);
     assertMatch(
         sweepArgs!,
         /--allow-env=FA_CHROME,FA_JWT_HMAC_SIGNING_KEY,FA_POSTGRES_API_URL/,
     );
-    assertStrictEquals(url, AMBIENT);
+    assertMatch(
+        ownerUrl!,
+        /^postgres:\/\/fa_owner_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,
+    );
     assertMatch(
         apiUrl!,
         /^postgres:\/\/fa_api_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,

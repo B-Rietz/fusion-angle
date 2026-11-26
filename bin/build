@@ -156,12 +156,15 @@ Deno.exit(await dispatch(
 ));
 ENTRY
 
+    # One binary holds serve, seed, and wipe, so it is granted
+    # both logins' URLs; each verb reads its own.
     deno compile --frozen --exclude-unused-npm \
         --config "$ROOT/deno.json" \
         --include "$BUILD_DIR/site" \
         --allow-net \
-        --allow-env=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
-PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,\
+        --allow-env=FA_POSTGRES_API_URL,FA_POSTGRES_OWNER_URL,\
+PGPORT,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,\
+PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,\
 PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,\
 PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS,\
 PGSSLMODE,PGCHANNELBINDING,PGCHANNEL_BINDING,PGMIN,\

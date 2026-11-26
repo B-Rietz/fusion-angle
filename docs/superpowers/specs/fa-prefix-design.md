@@ -19,7 +19,7 @@ Postgres role, database, and table we own; `docker ps |
 grep fa-` lists every container a script of ours starts.
 A name someone else dictates stays at a named edge, and
 nothing translates between our name and theirs inside
-the product: the app reads `FA_POSTGRES_URL` directly.
+the product: the app reads `FA_POSTGRES_API_URL` directly.
 
 The ledger's deploy already changes what operators
 configure, so the renames ride it and operators rename
@@ -327,7 +327,7 @@ is `fa` or `fa-*`. Items 0f and 0h add DDL under that
 pin, so their roles, views, and policies inherit it.
 
 `env | grep FA_` is the operator's half of the oracle:
-on a deployment, it lists `FA_POSTGRES_URL`,
+on a deployment, it lists `FA_POSTGRES_API_URL`,
 `FA_JWT_HMAC_SIGNING_KEY`, `FA_PORT`, and, behind a
 proxy, `FA_TRUSTED_PROXY_HOPS`, which is every
 variable the server needs.
@@ -394,7 +394,7 @@ protocol and repoints the three cites of "item 0e"
 1. **Render's environment and the cutover.** Nothing
    reads both names, so the running binary needs the
    old names and the ledger's binary the new. At the
-   ledger's deploy, add `FA_POSTGRES_URL`,
+   ledger's deploy, add `FA_POSTGRES_API_URL`,
    `FA_JWT_HMAC_SIGNING_KEY`, `FA_PORT` (the port Render
    routes, 10000 by default), and
    `FA_TRUSTED_PROXY_HOPS` if set, beside the old names;

@@ -489,14 +489,30 @@ function units(
         .map((root) => unitOf(root, files));
 }
 
-function grantedThrough(text: string, variable: string): string[] {
+// A list grants its own names and those of each list it
+// expands ("$LIST,NAME"), so a child's list built on a
+// shared one grants both.
+function grantedThrough(
+    text: string,
+    variable: string,
+    followed: ReadonlySet<string>,
+): string[] {
     const assignment = globalPattern(
         String.raw`(?:^|[\s;&|(])${variable}=`
         + String.raw`("[^"\n]*"|'[^'\n]*'|[^\s;]*)`,
     );
+    const seen = new Set([...followed, variable]);
     return captures(text, assignment)
         .flatMap((value) => value.replace(/["']/g, '').split(','))
-        .filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name));
+        .flatMap((item) => {
+            const list = /^\$\{?([A-Za-z_]\w*)\}?$/.exec(item);
+            if (list !== null) {
+                return seen.has(list[1]!)
+                    ? []
+                    : grantedThrough(text, list[1]!, seen);
+            }
+            return /^[A-Z][A-Z0-9_]*$/.test(item) ? [item] : [];
+        });
 }
 
 // A default or bare expansion reads the environment when
@@ -541,7 +557,7 @@ function shellHits(
                 ...hitsOf(path, 'grantVariable', captures(
                     text, VARIABLE_GRANT,
                 ).flatMap((variable) =>
-                    grantedThrough(text, variable)
+                    grantedThrough(text, variable, new Set())
                 )),
             ];
         }),
@@ -633,7 +649,12 @@ const PINS: readonly Hit[] = [
     {
         shape: 'requiredEnvBy',
         file: 'server/boot.ts',
-        name: 'FA_POSTGRES_URL',
+        name: 'FA_POSTGRES_API_URL',
+    },
+    {
+        shape: 'requiredEnvBy',
+        file: 'server/postgres-seed.ts',
+        name: 'FA_POSTGRES_OWNER_URL',
     },
     {
         shape: 'processEnv',
@@ -657,16 +678,28 @@ const PINS: readonly Hit[] = [
         name: 'FA_DEVELOP_DIR',
     },
     // The compiled binary throws NotCapable on a read its
-    // grant misses, and memory tests run --allow-all.
+    // grant misses, and memory tests run --allow-all. One
+    // binary holds serve, seed, and wipe, so it is granted
+    // both logins; each develop child is granted its own.
     {
         shape: 'grant',
         file: 'bin/build',
-        name: 'FA_POSTGRES_URL',
+        name: 'FA_POSTGRES_API_URL',
+    },
+    {
+        shape: 'grant',
+        file: 'bin/build',
+        name: 'FA_POSTGRES_OWNER_URL',
     },
     {
         shape: 'grantVariable',
         file: 'bin/develop',
-        name: 'FA_POSTGRES_URL',
+        name: 'FA_POSTGRES_API_URL',
+    },
+    {
+        shape: 'grantVariable',
+        file: 'bin/develop',
+        name: 'FA_POSTGRES_OWNER_URL',
     },
     {
         shape: 'grant',

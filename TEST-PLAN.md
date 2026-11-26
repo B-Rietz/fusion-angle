@@ -22,8 +22,9 @@ ruling is not evidence; the red test is.
 ### Invocation
 
 Use a fresh local Postgres via Docker. Do not set
-`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, or
-`FA_PORT` by hand — `./bin/deploy --local` mints them.
+`FA_POSTGRES_OWNER_URL`, `FA_POSTGRES_API_URL`,
+`FA_JWT_HMAC_SIGNING_KEY`, or `FA_PORT` by hand —
+`./bin/deploy --local` mints them.
 
 The walk runs in the checkout under test. If another
 checkout holds 8080, deploy on a free port; every

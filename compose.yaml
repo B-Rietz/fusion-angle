@@ -59,7 +59,7 @@ services:
                 condition: service_healthy
         environment:
             FA_PORT: ${FA_PORT:?required}
-            FA_POSTGRES_URL: *api-url
+            FA_POSTGRES_API_URL: *api-url
             FA_JWT_HMAC_SIGNING_KEY: ${FA_JWT_HMAC_SIGNING_KEY:?required}
             FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
@@ -96,7 +96,7 @@ services:
             postgres:
                 condition: service_healthy
         environment:
-            FA_POSTGRES_URL: *owner-url
+            FA_POSTGRES_OWNER_URL: *owner-url
             FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle
@@ -114,7 +114,7 @@ services:
             postgres:
                 condition: service_healthy
         environment:
-            FA_POSTGRES_URL: *owner-url
+            FA_POSTGRES_OWNER_URL: *owner-url
             FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle

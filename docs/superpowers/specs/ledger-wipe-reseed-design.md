@@ -152,10 +152,11 @@ Three facts break it.
    ruling): there is no `migrate` verb.
 2. **A job has its base service's environment and
    build.** Under 0f, `serve` connects as an `fa_api`
-   member and every owner verb as an `fa_owner` member,
-   each through `FA_POSTGRES_URL`. A job on the web
-   service holds the api login, and runs whatever build
-   the web service last made.
+   member through `FA_POSTGRES_API_URL`, and every owner
+   verb as an `fa_owner` member through
+   `FA_POSTGRES_OWNER_URL`. A job on the web service
+   holds the api login, and runs whatever build the web
+   service last made.
 3. **The outside door is closed.** Owner verbs cannot
    run from the operator's machine (0f's recommendation)
    against the external URL.
@@ -211,7 +212,9 @@ landed beneath this branch; each item below is marked
 met, changed, or void against the code that proves it.
 
 1. **0e — met; one sentence changed.**
-   `FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`,
+   `FA_POSTGRES_API_URL`, `FA_POSTGRES_OWNER_URL` (one
+   name per login, operator ruling, 2026-11-25),
+   `FA_JWT_HMAC_SIGNING_KEY`,
    `FA_PORT`, `FA_TRUSTED_PROXY_HOPS`; edges
    `RENDER_API_KEY`, `RENDER_GIT_COMMIT`, and
    `RENDER_GIT_REPO_SLUG` (`tests/fa-prefix.test.ts`).
@@ -300,10 +303,11 @@ met, changed, or void against the code that proves it.
    the web service never holds it. A job on it runs the
    owner service's latest successful build, so the
    command deploys the owner service at SHA first.
-2. **Jobs on the web service with an owner entry script
-   that moves a second variable into `FA_POSTGRES_URL`.**
-   Rejected: the owner credential would sit in the web
-   service's environment.
+2. **Jobs on the web service, with
+   `FA_POSTGRES_OWNER_URL` beside its
+   `FA_POSTGRES_API_URL`.** Rejected: the owner
+   credential would sit in the web service's
+   environment.
 3. **The operator's machine over the external URL
    (0f's recommendation).** Rejected: the operator
    closed the outside door.
@@ -577,10 +581,10 @@ branch, in the Postgres instance's region:
 - The smallest cron plan.
 - **Auto-Deploy** Off in the creation form; the one
   command turns it on with WEB after the probes pass.
-- Environment: `FA_POSTGRES_URL`, the internal URL with
-  `fa_owner_render` and its password. No signing key, no
-  port. For the host step's one job it also holds, then
-  loses, `FA_POSTGRES_HOST_URL` and
+- Environment: `FA_POSTGRES_OWNER_URL`, the internal URL
+  with `fa_owner_render` and its password. No signing
+  key, no port. For the host step's one job it also
+  holds, then loses, `FA_POSTGRES_HOST_URL` and
   `FA_POSTGRES_API_URL` (The host step).
 - Name: the operator's (the repository names none).
 
@@ -624,10 +628,10 @@ variables of the owner service:
 
 - `FA_POSTGRES_HOST_URL` — Render's internal database
   URL for `fusion_angle`, present only for this job;
-- `FA_POSTGRES_URL` — the owner login's URL, which the
-  owner service keeps;
-- `FA_POSTGRES_API_URL` — the same value as WEB's
-  `FA_POSTGRES_URL`, present only for this job.
+- `FA_POSTGRES_OWNER_URL` — the owner login's URL,
+  which the owner service keeps;
+- `FA_POSTGRES_API_URL` — the same name and value as
+  WEB's, present only for this job.
 
 Each login's name and password come from its URL, so
 each password is typed once per service and the job can
@@ -779,11 +783,11 @@ recorded seam (0f decision 14).
    - Create the owner service (The owner service),
      Auto-Deploy Off. Its first build is the current
      `master`; nothing runs it. Its environment:
-     `FA_POSTGRES_URL` (the `fa_owner_render` URL), and
-     for the host step `FA_POSTGRES_HOST_URL` (Render's
-     internal database URL) and `FA_POSTGRES_API_URL`
-     (the `fa_api_render` URL, which step 2 saves as
-     WEB's `FA_POSTGRES_URL`).
+     `FA_POSTGRES_OWNER_URL` (the `fa_owner_render`
+     URL), and for the host step `FA_POSTGRES_HOST_URL`
+     (Render's internal database URL) and
+     `FA_POSTGRES_API_URL` (the `fa_api_render` URL,
+     which step 2 saves on WEB under the same name).
    - Read its creation deploy's final status in its
      dashboard Events (or `render deploys list <OWNER
      id> -o json`). It must read `live`: every OWNER
@@ -799,8 +803,9 @@ recorded seam (0f decision 14).
      untouched. Delete the owner service and raise it;
      the design needs a change before step 2.
 2. In the dashboard, WEB → Environment, **Save only**:
-   `FA_POSTGRES_URL`
-   (the `fa_api_render` URL from step 1), a fresh
+   `FA_POSTGRES_API_URL` (the `fa_api_render` URL from
+   step 1: the same name and value the owner service
+   holds for the host step's one job), a fresh
    `FA_JWT_HMAC_SIGNING_KEY`, `FA_PORT` (`PORT`'s
    value, 10000 by default), `FA_TRUSTED_PROXY_HOPS` if
    `TRUSTED_PROXY_HOPS` is set. Keep the old names: the
@@ -870,6 +875,11 @@ recorded seam (0f decision 14).
 6. In the dashboard, owner service → Environment,
    **Save only**: delete
    `FA_POSTGRES_HOST_URL` and `FA_POSTGRES_API_URL`.
+   Then read both services' variables by name: the owner
+   service keeps `FA_POSTGRES_OWNER_URL`, and WEB holds
+   `FA_POSTGRES_API_URL` (step 2). After this step, no
+   command reads either service's variables before the
+   wipe job.
 
 Where production stands if the operator stops early:
 
@@ -968,7 +978,13 @@ off, the last line names `./bin/deploy --render TOKEN
   Leave auto-deploy off (master holds the ledger build)
   and raise it: Render does not set
   `RENDER_GIT_COMMIT` in the owner service's jobs, which
-  step 1's `printenv` check is there to catch.
+  step 1's `printenv` check is there to catch. When the
+  log reads `missing required env FA_POSTGRES_OWNER_URL`
+  instead, the database is untouched in the same way,
+  and the cause is the owner service's environment: it
+  has lost that variable, which step 6 keeps. Put it
+  there again, with step 1's `fa_owner_render` URL and
+  **Save only**, then rerun the same command.
 - **The seed job succeeded but its log lacks the root
   line or could not be read** (`Error: seed job <id>
   succeeded and may have committed`, with no root-line
@@ -1240,16 +1256,31 @@ What the integration decided and changed, and why:
   `./bin/deploy --local`, which runs them, has asked
   before it does.
 - **Past the doors, the Render path is the rehearsed
-  text.** Against the rehearsed chain, `bin/deploy`
-  differs in its move, the path in its usage and in the
-  three lines its exit trap prints, and the door;
-  `bin/render-host-step` in the door alone;
-  `bin/postgres-lib` in two comment lines. The host
-  step's program, `bin/compose-lib`, the guns,
-  `bin/serve`, and the `Dockerfile` are byte for byte the
+  text but for one name.** Against the rehearsed chain,
+  `bin/deploy` differs in its move, the path in its
+  usage and in the three lines its exit trap prints, and
+  the door; `bin/postgres-lib` in two comment lines. The
+  guns and the `Dockerfile` are byte for byte the
   rehearsed ones. `bin/build` is master's, with
   `FA_GIT_SHA` in the compile grant and the build record
   written inside its build function, before the ZIP.
+  The operator's ruling of 2026-11-25, one name for each
+  login's URL (`ledger-fence-design.md`, decision 12),
+  landed after the rehearsal and reaches five of these
+  files. `bin/render-host-step` differs in the door and
+  in the owner URL's name, in its usage and in the start
+  command's `--allow-env` list; the host step's program
+  in that name alone; `bin/serve` in the name it
+  requires; `bin/compose-lib` in a comment; and
+  `bin/build`'s compile `--allow-env` list names the two
+  login URLs.
+  No Render rehearsal ran under the new names.
+  `tests/render-host-step.test.ts` runs the program
+  under the start command's own list as far as its
+  connect, so each of its three reads is allowed, and
+  pins the job's start command to that text;
+  `./bin/deploy --local` ran the compiled binary's
+  `wipe`, `seed`, and `serve` under them.
 - **Under the fail-closed tools the door is a table
   entry.** Their `git` is a stub, so a test that runs
   `./bin/deploy` or `./bin/render-host-step` past its
@@ -1320,9 +1351,11 @@ What the integration decided and changed, and why:
   replay runs none of them. The pins that anchored on a
   line's start follow its indentation.
 - **The memory run reaches no database.** It unsets the
-  three login URLs. Master's rule that
-  `FA_POSTGRES_URL` set leaves the memory step unasked
-  of the cache stands, with a comment that says why now.
+  three login URLs. Master's rule that a database URL
+  set leaves the memory step unasked of the cache
+  stands, with a comment that says why now; since the
+  operator's ruling of 2026-11-25 it reads those three
+  login URLs.
   The test of the unset runs the script in a repository
   of its own, as master's rule for a refusing script
   requires.
@@ -1350,9 +1383,17 @@ other`, and passed on three reruns there; that commit
 touches nothing the test reads. `./bin/deploy --local
 8080 --postgres mock-data` stood the stack up on the
 rebased chain, its `/status` naming its commit, and took
-it down on the interrupt. Since then only tests,
+it down on the interrupt. After that only tests,
 documents, and `bin/render-host-step`, which it never
-runs, have changed. The product is the walked one
-plus exactly master's product changes. The Render
-rehearsal and the walks ran on the chain before the
-rebase.
+runs, changed, until the operator's ruling of
+2026-11-25 gave each login's URL one name. That change
+reaches `server/boot.ts`, `server/postgres-seed.ts`,
+`server/postgres-wipe.ts`, `web-app/app/measure.ts`,
+`compose.yaml`, and the scripts that hand a child its
+URL. With it in place, `./bin/deploy --local 8080
+--postgres mock-data` ran the three suites green and
+stood the stack up again, the seed's line and `/status`
+naming its commit, and took it down when stopped. The
+product is the walked one plus master's product changes
+and that rename. The Render rehearsal and the walks ran
+on the chain before the rebase, under the old name.

@@ -100,7 +100,7 @@ commit per feature and run `./bin/test validate` before the
 operator's merge. Run `./bin/test validate browser` before a
 build, a deploy, or a walk.
 
-`./bin/serve` needs `FA_POSTGRES_URL`, naming an
+`./bin/serve` needs `FA_POSTGRES_API_URL`, naming an
 `fa_api` login, and `FA_JWT_HMAC_SIGNING_KEY` already
 set; `./bin/serve dir/ port` sets `FA_PORT` from `port`
 and exports `FA_GIT_SHA` from the build's `FA_GIT_SHA`
@@ -264,7 +264,8 @@ replays both streams between two lines on stderr,
 <time> on <sha>` and `sha-result-cache: replayed <step>;
 nothing ran`. Red never replays. A tree that turns dirty
 under a run neither reads nor writes the cache, and
-neither does `./bin/test` with `FA_POSTGRES_URL` set. A replay
+neither does `./bin/test` with `FA_POSTGRES_ROOT_URL`,
+`FA_POSTGRES_OWNER_URL`, or `FA_POSTGRES_API_URL` set. A replay
 runs nothing, so it
 reads no `DENO_JOBS` and refuses none. `check` and
 `schema` repeat in
@@ -723,7 +724,7 @@ its files still import `node:test`.
 
 The `fusion-angle` executable has three verbs: `serve`,
 `seed`, and `wipe`; there is no `migrate`. `seed` and
-`wipe` read `FA_POSTGRES_URL` naming an `fa_owner`
+`wipe` read `FA_POSTGRES_OWNER_URL` naming an `fa_owner`
 member, and each runs as `fa_owner` (`SET LOCAL ROLE
 fa_owner`) in one transaction. Seed runs in-process on
 an empty database and refuses a non-empty one. It
@@ -836,7 +837,8 @@ as a `--preload`, not an import.
 
 ### Required env is never logged
 
-`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, and
+`FA_POSTGRES_API_URL` (serve), `FA_POSTGRES_OWNER_URL`
+(seed and wipe), `FA_JWT_HMAC_SIGNING_KEY`, and
 `FA_PORT` are required. Never log them, nor the
 compose passwords and URLs `bin/compose-lib` mints.
 `FA_GIT_SHA` is required too — 40 lowercase hex, never

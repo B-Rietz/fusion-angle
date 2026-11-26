@@ -34,7 +34,7 @@ export type HostStepArgs = {
 };
 
 const HOST_URL = 'FA_POSTGRES_HOST_URL';
-const OWNER_URL = 'FA_POSTGRES_URL';
+const OWNER_URL = 'FA_POSTGRES_OWNER_URL';
 const API_URL = 'FA_POSTGRES_API_URL';
 const VARIABLES = [HOST_URL, OWNER_URL, API_URL] as const;
 

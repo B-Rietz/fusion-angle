@@ -99,7 +99,7 @@ export async function wipeMain(
 async function runWipe(build: RunningCommit): Promise<number> {
     try {
         const postgresUrl = requiredEnvBy(
-            'FA_POSTGRES_URL',
+            'FA_POSTGRES_OWNER_URL',
             (name) => Deno.env.get(name),
         );
         const sql = connectPostgres(

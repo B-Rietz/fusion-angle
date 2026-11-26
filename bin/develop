@@ -55,7 +55,7 @@ source "$BIN/build-lib"
 # shellcheck source=compose-lib
 source "$BIN/compose-lib"
 
-ALLOW_ENV=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION
+ALLOW_ENV=PGPORT,PGSSL,PGSSLNEGOTIATION
 ALLOW_ENV="$ALLOW_ENV,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT"
 ALLOW_ENV="$ALLOW_ENV,PGMAX_LIFETIME,PGMAX_PIPELINE"
 ALLOW_ENV="$ALLOW_ENV,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE"
@@ -72,6 +72,9 @@ ALLOW_ENV="$ALLOW_ENV,FA_JWT_HMAC_SIGNING_KEY,FA_PORT"
 ALLOW_ENV="$ALLOW_ENV,FA_TRUSTED_PROXY_HOPS"
 ALLOW_ENV="$ALLOW_ENV,FA_GIT_COMMIT_LOG"
 ALLOW_ENV="$ALLOW_ENV,FA_GIT_SHA"
+# Each child is granted its own login's URL and no other.
+SERVE_ALLOW_ENV="FA_POSTGRES_API_URL,$ALLOW_ENV"
+SEED_ALLOW_ENV="FA_POSTGRES_OWNER_URL,$ALLOW_ENV"
 
 CLEANED=''
 LOOP_PID=''
@@ -142,10 +145,9 @@ start_server() {
     # The sha is the log's own head, so a commit between
     # two reads of git cannot split them.
     export FA_GIT_SHA="${FA_GIT_COMMIT_LOG%% *}"
-    FA_POSTGRES_URL="$FA_POSTGRES_API_URL" \
     deno run --frozen --allow-net \
         --allow-read="$SITE" \
-        --allow-env="$ALLOW_ENV" \
+        --allow-env="$SERVE_ALLOW_ENV" \
         server/develop-main.ts "${SITE}/" \
         >> "$REQUEST_LOG" &
     SERVER_PID=$!
@@ -279,9 +281,8 @@ docker compose down --remove-orphans
 docker compose up -d --wait postgres
 SEED_TEXT=''
 if ! SEED_TEXT="$(
-    FA_POSTGRES_URL="$FA_POSTGRES_OWNER_URL" \
     deno run --frozen --allow-net \
-        --allow-env="$ALLOW_ENV" \
+        --allow-env="$SEED_ALLOW_ENV" \
         server/postgres-seed.ts "--$MODE"
 )"
 then

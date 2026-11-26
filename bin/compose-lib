@@ -16,12 +16,12 @@ compose_postgres_url() {
 # fa_owner_compose, an fa_owner member; and fa_api_compose,
 # an fa_api member. The root password is exported for
 # compose's postgres service alone, and its URL is
-# ./bin/test-postgres's to build. Each child is handed its
-# URL as FA_POSTGRES_URL by the script that starts it; none
-# inherits one. An ambient FA_POSTGRES_URL is never read: it
-# could name a database compose does not run. Compose
-# parses every service, so FA_PORT is required even where
-# nothing binds it. The host's commit log rides along
+# ./bin/test-postgres's to build. Each child reads its own
+# login's URL by name, FA_POSTGRES_OWNER_URL or
+# FA_POSTGRES_API_URL. The minted URLs replace ambient
+# ones, which could name a database compose does not run.
+# Compose parses every service, so FA_PORT is required
+# even where nothing binds it. The host's commit log rides along
 # for the image builds, whose .git may be a worktree's
 # pointer to a directory the image lacks. FA_GIT_SHA names
 # HEAD, the build every binary service and host verb runs:

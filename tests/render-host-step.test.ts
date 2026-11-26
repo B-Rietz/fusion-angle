@@ -31,7 +31,7 @@ import {
 // .invalid host.
 
 const HOST = 'FA_POSTGRES_HOST_URL';
-const OWNER = 'FA_POSTGRES_URL';
+const OWNER = 'FA_POSTGRES_OWNER_URL';
 const API = 'FA_POSTGRES_API_URL';
 
 const SALT_BYTES = 16;
