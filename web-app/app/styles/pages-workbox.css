@@ -296,6 +296,30 @@
     flex-basis: 12rem;
 }
 
+/* The work order's views, the shown one underlined. */
+.work-order-tabs {
+    display: flex;
+    gap: var(--space-6);
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.work-order-tab {
+    padding: var(--space-2) 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    cursor: pointer;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: hsl(var(--muted-foreground));
+}
+
+.work-order-tab.active {
+    border-bottom-color: hsl(var(--primary));
+    color: hsl(var(--foreground));
+}
+
 /* With nothing open: the box's one muted line. */
 .workbox-work-order-empty {
     display: flex;

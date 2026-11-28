@@ -842,7 +842,7 @@ async function createWorkOrderForFlow(
     showToast(
         'Work order created', 'success',
     );
-    box.open(workOrderId);
+    box.openNew(workOrderId);
 }
 
 async function initCreateDropdown(

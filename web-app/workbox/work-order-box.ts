@@ -11,7 +11,9 @@ import {
     buildWorkOrderBoxFailed,
     buildWorkOrderBoxLoading,
     type WorkOrderBinding,
+    type WorkOrderTab,
 } from '../app/presenters/index.ts';
+import { initTabs } from '../app/dialog.ts';
 import {
     INSTANCE_CONFLICT_NOTICE,
 } from '../app/presenters/record-detail.ts';
@@ -110,6 +112,9 @@ export class WorkOrderBox {
     // writes latch. Null while it loads or after it failed.
     #read: WorkOrderRead | null = null;
     #conflictNotice: string | null = null;
+    // The view showing, kept from one work order to the
+    // next.
+    #tab: WorkOrderTab = 'review';
     // Bumped by every open, close, read, and claim: a read
     // that lands under an older number paints nothing.
     #sequence = 0;
@@ -163,6 +168,12 @@ export class WorkOrderBox {
         void this.#show(id, by);
     }
 
+    // A new work order is there to be worked.
+    openNew(id: string): void {
+        this.open(id);
+        this.#tab = 'review';
+    }
+
     close(by: Mover): void {
         this.#sequence += 1;
         this.#movingOn = false;
@@ -170,6 +181,7 @@ export class WorkOrderBox {
         this.#read = null;
         this.#conflictNotice = null;
         const held = this.#el.contains(document.activeElement);
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxEmpty());
         // Focus the box held went with the content: it moves
         // to the box, which no repaint replaces. Focus the
@@ -232,6 +244,7 @@ export class WorkOrderBox {
         this.#sequence += 1;
         const sequence = this.#sequence;
         const held = this.#el.contains(document.activeElement);
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxLoading());
         // Focus the box held stays in it while it loads.
         if (held) {
@@ -326,13 +339,34 @@ export class WorkOrderBox {
     // so a gesture never latches a read it could not show.
     #paint(read: WorkOrderRead, page: SafeHtml): void {
         this.#read = read;
+        const focused = document.activeElement;
+        const heldTab = focused instanceof HTMLElement
+            && this.#el.contains(focused)
+            ? focused.dataset['tab']
+            : undefined;
         setHtml(this.#el, page);
+        initTabs('[data-tab]', '.tab-panel', 'active');
+        if (heldTab !== undefined) {
+            $(`[data-tab="${heldTab}"]`, this.#el)
+                ?.focus({ preventScroll: true });
+        }
+    }
+
+    // The tab the person left showing: read off the page
+    // before it is replaced.
+    #rememberTab(): void {
+        const shown = $('[data-tab].active', this.#el)
+            ?.dataset['tab'];
+        if (shown === 'review' || shown === 'history') {
+            this.#tab = shown;
+        }
     }
 
     // The presenter refuses a head its graph does not hold
     // and a history naming a node or an attribute it lacks.
     #pageOf(read: WorkOrderRead): SafeHtml {
-        return this.#presenterOf(read).buildPage();
+        this.#rememberTab();
+        return this.#presenterOf(read).buildPage(this.#tab);
     }
 
     #presenterOf(read: WorkOrderRead): WorkboxDetailPresenter {
@@ -554,6 +588,7 @@ export class WorkOrderBox {
         this.#sequence += 1;
         this.#read = null;
         this.#movingOn = true;
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxLoading());
         this.#events.sentOn(id);
     }

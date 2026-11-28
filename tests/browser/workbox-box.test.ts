@@ -1047,3 +1047,64 @@ Deno.test('on a phone a claim leaves the title its width', async () => {
     });
 });
 
+const SHOWN_PANEL = `[...document.querySelectorAll(`
+    + `'#work-order-box .tab-panel:not(.hidden)')]`
+    + `.map(p => p.id).join()`;
+
+function untilShown(page: Page, panel: string): Promise<unknown> {
+    return page.until(
+        `${SHOWN_PANEL} === ${JSON.stringify(panel)}`,
+        panel + ' shown',
+    );
+}
+
+Deno.test(
+    'the History tab keeps typed values and stays through'
+    + ' rows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openWorkbox(page, origin);
+            await openRow(page, DATA_CAPTURE);
+            await page.click('#work-order-claim-btn');
+            const input = `document.querySelector(`
+                + `'[data-attribute-id="${COMPANY_NAME_ID}"]')`;
+            await page.until(
+                `${input}?.disabled === false`, 'the field',
+            );
+            await page.evaluate(`${input}.value = 'Typed Co'`);
+            await page.click('[data-tab="history"]');
+            await untilShown(page, 'tab-history');
+            await page.click('[data-tab="review"]');
+            await untilShown(page, 'tab-review');
+            assertStrictEquals(
+                await page.evaluate<string>(`${input}.value`),
+                'Typed Co',
+            );
+            await page.click('[data-tab="history"]');
+            const other = await page.evaluate<string>(
+                `[...document.querySelectorAll(`
+                + `'#available-list [data-work-order-card]')]`
+                + `[0].dataset.workOrderCard`,
+            );
+            await openRow(page, other);
+            await untilShown(page, 'tab-history');
+            // A repaint keeps the view and its focus.
+            await page.evaluate(
+                `(() => { const t = document.querySelector(`
+                + `'[data-tab="history"]'); t.focus();`
+                + ` t.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            assert(await page.until<boolean>(
+                `(() => { const t = document.querySelector(`
+                + `'[data-tab="history"]');`
+                + ` return t !== null`
+                + ` && t.dataset.painted === undefined`
+                + ` && document.activeElement === t; })()`,
+                'the repainted tab focused',
+            ));
+            await untilShown(page, 'tab-history');
+        });
+    },
+);
+

@@ -148,6 +148,7 @@ export {
     buildWorkOrderBoxLoading,
     WorkboxDetailPresenter,
     type WorkOrderBinding,
+    type WorkOrderTab,
 } from './workbox-detail.ts';
 export {
     FlowStatsPresenter,
