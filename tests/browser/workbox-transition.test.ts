@@ -43,7 +43,7 @@ const REVIEWER_NOTES_ID =
 // A seeded Customer Onboarding work order at Data Capture,
 // available to the admin, its last move long past.
 const DATA_CAPTURE = 'gButmqAicxcpsNuiTYQNKA';
-const EMPTY_BOX = 'Select a work order to open it here';
+const EMPTY_BOX = 'No work order is open';
 
 async function adminContext(
     origin: Origin,
@@ -249,7 +249,12 @@ Deno.test(
                 + ` !== null`,
                 'the pills',
             ));
-            assert(await page.evaluate<boolean>(BOX_EMPTY));
+            await page.until(
+                `document.querySelector(`
+                + `'[data-work-order-card][aria-current]')`
+                + ` !== null`,
+                'a row open on arrival',
+            );
             const sub = await page.evaluate<string>(
                 `document.querySelector('.page-header p')`
                 + `?.textContent ?? ''`,
@@ -510,12 +515,6 @@ function openOn(id: string): string {
         + `.join() === ${JSON.stringify(id)}`;
 }
 
-const CLOSED = `${BOX_EMPTY}`
-    + ` && new URLSearchParams(location.search)`
-    + `.get('id') === null`
-    + ` && document.querySelector(`
-    + `'[data-work-order-card][aria-current]') === null`;
-
 // Reviewer Notes, which leaving Review requires.
 async function fillReviewerNotes(page: Page): Promise<void> {
     const notes = `#wo-attr-${REVIEWER_NOTES_ID}`;
@@ -584,33 +583,6 @@ Deno.test(
             );
             assert(await page.evaluate<boolean>(openOn(other)));
             await stays(page, openOn(other), SETTLE_MS);
-        });
-    },
-);
-
-Deno.test(
-    'closing the box while a transition is in flight keeps'
-    + ' it closed',
-    async () => {
-        await withAdminPage(browser.get(), async (page, origin) => {
-            await openClaimedReview(page, origin);
-            await fillReviewerNotes(page);
-            await holdTransitions(page, async (hold) => {
-                // Back to Data Capture, which lists me: the
-                // answer would re-read and repaint the box.
-                await clickEdge(page, REVISION_EDGE_ID);
-                const revise = await hold.next();
-                await page.evaluate(
-                    `document.getElementById('work-order-close')`
-                    + `.scrollIntoView({ block: 'center' })`,
-                );
-                await page.click('#work-order-close');
-                await page.until(BOX_EMPTY, 'the box closed');
-                await hold.release(revise);
-                await untilToast(page, 'Transition complete');
-            });
-            assert(await page.evaluate<boolean>(CLOSED));
-            await stays(page, CLOSED, SETTLE_MS);
         });
     },
 );

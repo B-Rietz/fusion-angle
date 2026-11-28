@@ -4554,8 +4554,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   orders" holds "Claimed by Me", "Archived by Me", a
   thin divider, then one pill per flow by name. The left
   box lists "Work Orders claimed by me" above "Work
-  Orders available to me"; the right box reads "Work
-  Order" and "Select a work order to open it here".
+  Orders available to me"; the right box holds the
+  first row's work order.
   There is no Active / Archived by Me segmented control.
   The user-facing word is the past participle Archived,
   never Archive.
@@ -4565,8 +4565,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-pills.test.ts 'the pills
        run Claimed by Me, Archived by Me, a divider, then
        flows by name';
-       tests/presenter-workbox-detail.test.ts 'an
-       unopened box says how to open a work order';
+       tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
        tests/browser/workbox-transition.test.ts 'the
        workbox shows the pills and the claimed list above
        the available list'
@@ -4585,8 +4585,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   is dimmed; the left box holds one list, "Work Orders
   archived by me", most recently archived first, in
   place of the other two. Press it again. PASS: both
-  lists return and no pill is dimmed. The right box
-  does not change.
+  lists return and no pill is dimmed. The right box moves
+  only if the pill takes its row away (WB35).
   Pin: tests/presenter-workbox-inbox.test.ts 'Archived
        by Me draws one list in place of the two';
        tests/workbox-inbox.test.ts 'this member's archive
@@ -4729,11 +4729,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 
 - [ ] **WB6** Open a work order. PASS: the right box
   shows a title row — the flow name, then at its right
-  end the claim place and an icon-only close control
-  named "Close work order" — then the work order id
+  end the claim place — then the work order id
   badge, the current state badge, and attributes
   rendered from the current node's attribute
-  references. There is no back button.
+  references. There is no close or back button.
   Pin: tests/presenter-workbox-detail.test.ts
        'WorkboxDetailPresenter exposes id and flow name
        from the work order';
@@ -4742,7 +4741,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        and buildPage renders a labeled input per required
        attribute with a marker';
        tests/presenter-workbox-detail.test.ts 'the box has
-       a close control and no back button'; exploratory —
+       no close or back control'; exploratory —
        the live state badge
 - [ ] **WB7** Attribute types render correctly: text
   inputs, selects, number inputs, date inputs,
@@ -4816,22 +4815,18 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        values and disabled transitions';
        tests/presenter-workbox-detail.test.ts 'an
        unclaimed work order offers Claim'
-- [ ] **WB27 — Open, close, and the address.** Click an
+- [ ] **WB27 — Open and the address.** Click an
   available row. PASS: its work order fills the right
   box, the row is outlined (`aria-current="true"`), the
   address gains `?id=<id>` beside `organization=`, and
-  the page does not navigate. Press "Close work order".
-  PASS: the box returns to "Select a work order to open
-  it here", the outline goes, and `id` leaves the
-  address. Reload with `?id=<id>`. PASS: that work order
-  opens. Cmd/Ctrl-click a row's title. PASS: a new tab
-  opens `workbox/index.html?id=<id>` with it open. From
+  the page does not navigate. Reload with `?id=<id>`.
+  PASS: that work order opens. Cmd/Ctrl-click a row's
+  title. PASS: a new tab opens
+  `workbox/index.html?id=<id>` with it open. From
   Customer Profile's record detail, click a work order
   link. PASS: the workbox opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
-       tests/browser/workbox-box.test.ts 'the close
-       control empties the box and clears the id';
        tests/browser/workbox-box.test.ts 'loading the page
        with an id opens that work order';
        tests/browser/workbox-box.test.ts 'the Records
@@ -4841,6 +4836,34 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-inbox.test.ts 'a row's
        title links to the workbox with its id';
        exploratory — the modified click's new tab
+- [ ] **WB35 — One row stays open.** Navigate to
+  `workbox/`. PASS: the first row's work order is open
+  and outlined, and the address names none. Open an
+  available row, then press "Claimed by Me" while holding
+  a claim. PASS: the box moves to the first claim. Search
+  for text nothing matches. PASS: the box reads "No work
+  order is open"; clear the search and a row opens. Under
+  "Claimed by Me" press "Release". PASS: the next claim
+  opens. Claim a work order, type a value, and search it
+  away. PASS: the box keeps it and the value. Open a row,
+  and let another member claim it. PASS: the box keeps it
+  and names them.
+  Pin: tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
+       tests/browser/workbox-box.test.ts 'a pill that takes
+       the open row opens the first one drawn';
+       tests/browser/workbox-box.test.ts 'a search with no
+       match empties the box until a row is back';
+       tests/browser/workbox-box.test.ts 'releasing under
+       Claimed by Me opens the next claim';
+       tests/browser/workbox-box.test.ts 'typed values keep
+       their work order through a search';
+       tests/browser/workbox-box.test.ts 'a claim another
+       member took leaves no button';
+       tests/workbox-next.test.ts 'the first drawn row that
+       opens is the box's';
+       tests/workbox-next.test.ts 'a first row that was
+       sent on is passed over'
 - [ ] **WB28 — The claim place.** Open, in turn, an
   unclaimed work order, one I claim, one another member
   claims, and an archived one. PASS: a "Claim" button;
@@ -4857,17 +4880,16 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        work order has no claim place'
 - [ ] **WB29 — Phones.** At 375×800, open a row. PASS:
   the page scrolls the box into view below the mobile
-  header. Close it. PASS: the page scrolls back to the
-  lists. At 1280×800 with a long list, scroll the
+  header; arriving, before any tap, it stays at the top.
+  At 1280×800 with a long list, scroll the
   lists. PASS: the open work order stays in view. At
   375×800 claim the open work order. PASS: the flow name
-  keeps its line, the claim and close controls below it.
-  Pin: tests/browser/workbox-box.test.ts 'on a phone
-       opening scrolls to the box and closing scrolls
-       back'; tests/browser/workbox-box.test.ts 'on a
-       phone a claim leaves the title its width';
-       exploratory — the sticky box at desktop
-       width
+  keeps its line, the claim controls below it.
+  Pin: tests/browser/workbox-box.test.ts 'on a phone only
+       the person's open scrolls to the box';
+       tests/browser/workbox-box.test.ts 'on a phone a
+       claim leaves the title its width'; exploratory —
+       the sticky box at desktop width
 
 ### Workbox — Transitions
 
@@ -4896,10 +4918,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   one work order, then submit a Data Capture one. PASS:
   the box opens the topmost claimed work order. (c)
   Press "Claimed by Me" while holding one claim, and
-  submit it. PASS: the box closes — no available list is
+  submit it. PASS: the box empties — no available list is
   drawn to fall back to. (d) Search for one work order's
   id and submit it. PASS: it shows in available-to-me,
-  and the box closes rather than reopen it. The roster
+  and the box empties rather than reopen it. The roster
   decides only where the box goes: the lists still show
   every unclaimed work order (TODO.md item 11a).
   Pin: tests/workbox-next.test.ts 'a step whose roster
@@ -5296,7 +5318,7 @@ all-see-all as the default.
 **Mock-data blast radius:** the mock seed adds ~38 work
 orders to "Customer Onboarding" and ~6 to a second flow,
 plus their flow-work-order join rows and transition
-chains — Workbox cases (WB1–WB34) and dashboard counts
+chains — Workbox cases (WB1–WB35) and dashboard counts
 elsewhere in the walk are lower bounds, not equalities,
 because of this.
 

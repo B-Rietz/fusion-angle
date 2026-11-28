@@ -63,8 +63,11 @@ import { getHref, putAddress } from
     '../app/adapters/location.ts';
 import { workOrderAddress } from
     '../app/workbox-address.ts';
-import { nextWorkOrder } from '../app/workbox-next.ts';
-import { WorkOrderBox } from './work-order-box.ts';
+import {
+    firstWorkOrder,
+    nextWorkOrder,
+} from '../app/workbox-next.ts';
+import { WorkOrderBox, type Mover } from './work-order-box.ts';
 import { QUERY_TEXT_MAX_LENGTH } from
     '../../shared/search-match.ts';
 
@@ -112,6 +115,13 @@ let pressed: PressedPill = NO_PILL;
 // not mine: the next lists read that paints opens the one
 // after it. Any open or close clears it.
 let sentOnId: string | null = null;
+// The person changed which rows the lists draw: the next
+// paint moves the box if that took its row away.
+let listChanged = false;
+// A work order sent on with no other row to go to: the page
+// does not open it again until the person moves the box or
+// the lists.
+let passedOver: string | null = null;
 
 // The page loader runs init once per document; its Try
 // Again reloads the page.
@@ -138,8 +148,8 @@ export async function init(
     currentMemberId = memberId;
     // The box's events reach the page it belongs to.
     const workOrderBox = new WorkOrderBox(boxEl, memberId, {
-        opened: (id) => {
-            onWorkOrderOpened(page, id);
+        opened: (id, by) => {
+            onWorkOrderOpened(page, id, by);
         },
         claimMoved: (moved) => {
             onClaimMoved(page, moved);
@@ -235,6 +245,7 @@ function onSearchInput(
 ): void {
     listsSequence += 1;
     clearTimeout(searchTimer);
+    onListChange();
     if (searchText(searchEl) === '') {
         void refreshInboxLists(searchEl, page, ctx);
         return;
@@ -443,8 +454,15 @@ function paintListsError(
 // One pass over the rows on hand gives the pills their
 // numbers and the lists what the pressed pill draws. The
 // pills are the last full read's flows, so a search moves
-// none of them. The box is not repainted.
-function paintInbox(page: WorkboxPage): void {
+// none of them. One drawn row stays open in the box;
+// releasedAway says a release just took the open one.
+function paintInbox(
+    page: WorkboxPage,
+    releasedAway = false,
+): void {
+    const openId = page.workOrderBox.openId();
+    const wasDrawn = openId !== null
+        && isDrawn(page.lists, openId);
     const full = listsFrom(requireInboxRows());
     const flowNames = pillFlowNamesOf(full);
     pressed = pressedAmong(pressed, flowNames);
@@ -460,7 +478,60 @@ function paintInbox(page: WorkboxPage): void {
         filterOf(inboxView),
         pressed,
     ));
+    const taken = releasedAway || (listChanged && wasDrawn);
+    listChanged = false;
+    keepOneOpen(page, taken, releasedAway);
     markOpenRow(page.lists, page.workOrderBox.openId());
+}
+
+// A pill or a search: the person's own change to the lists.
+function onListChange(): void {
+    listChanged = true;
+    passedOver = null;
+}
+
+function isDrawn(listsEl: HTMLElement, id: string): boolean {
+    return $$('[data-work-order-card]', listsEl).some(
+        (card) =>
+            card.getAttribute('data-work-order-card') === id,
+    );
+}
+
+// One drawn row is always open. An empty box takes the
+// first. A box whose row the person took away moves to
+// the first, or empties when there is none. It stays on
+// typed values (a release drops them anyway), on a row a
+// link opened, and on one another member's move took.
+// After a send-on the page picks.
+function keepOneOpen(
+    page: WorkboxPage,
+    taken: boolean,
+    released: boolean,
+): void {
+    if (sentOnId !== null) return;
+    const box = page.workOrderBox;
+    const openId = box.openId();
+    if (
+        openId !== null
+        && (!taken
+            || isDrawn(page.lists, openId)
+            || (!released && box.holdsEdits()))
+    ) {
+        return;
+    }
+    const first = firstWorkOrder(drawnSections(), passedOver);
+    if (first !== null) {
+        box.open(first, 'page');
+    } else if (openId !== null) {
+        box.close('page');
+    }
+}
+
+// The lists as the left box draws them now.
+function drawnSections() {
+    return inboxSectionsOf(
+        listsOnHand(listsFrom(requireInboxRows())), pressed,
+    );
 }
 
 // The lists the rows on hand give before any pill narrows
@@ -478,22 +549,27 @@ function openAfterSendOn(page: WorkboxPage): void {
     if (sentOnId === null) return;
     const sent = sentOnId;
     sentOnId = null;
-    const drawn = inboxSectionsOf(
-        listsOnHand(listsFrom(requireInboxRows())), pressed,
-    );
-    const next = nextWorkOrder(drawn, sent);
+    const next = nextWorkOrder(drawnSections(), sent);
     if (next.kind === 'open') {
         page.workOrderBox.open(next.id);
     } else {
-        page.workOrderBox.close();
+        closeSentOn(page, sent);
     }
 }
 
 // A refresh that failed has no row to open: the box closes.
 function closeAfterSendOn(page: WorkboxPage): void {
     if (sentOnId === null) return;
+    const sent = sentOnId;
     sentOnId = null;
-    page.workOrderBox.close();
+    closeSentOn(page, sent);
+}
+
+// Closing is the person's transition landing, so a phone
+// returns to the lists.
+function closeSentOn(page: WorkboxPage, sent: string): void {
+    page.workOrderBox.close('person');
+    passedOver = sent;
 }
 
 // A repaint replaces the rows: a row whose link held focus
@@ -554,7 +630,8 @@ function pillOf(el: Element): PressedPill {
 }
 
 // Pressing the pressed pill clears the filter. A pill
-// repaints the pills and the lists, never the box.
+// repaints the pills and the lists; the box moves only if
+// the pill took its row away.
 function onPillClick(
     e: MouseEvent,
     page: WorkboxPage,
@@ -566,6 +643,7 @@ function onPillClick(
     if (!pill) return;
     const next = pillOf(pill);
     pressed = samePill(next, pressed) ? NO_PILL : next;
+    onListChange();
     // A failed read has no rows to narrow: the pill runs
     // it again.
     if (inboxView.kind === 'failed') {
@@ -646,19 +724,26 @@ function isModified(e: MouseEvent | KeyboardEvent): boolean {
     return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
 
-// The open work order rides the address and marks its
-// row; on a phone the page scrolls to the box it opened,
-// or back to the lists it closed to.
+// The open work order marks its row. The address names the
+// one the person opened; on a phone their open scrolls to
+// the box, and their transition's close back to the lists.
 function onWorkOrderOpened(
     page: WorkboxPage,
     id: string | null,
+    by: Mover,
 ): void {
-    // An open or close the person makes while the box
-    // waits to move on is the move: nothing opens after it.
+    // An open the person makes while the box waits to move
+    // on is the move: nothing opens after it.
     sentOnId = null;
-    putAddress(workOrderAddress(getHref(), id));
+    if (by === 'person') passedOver = null;
+    putAddress(workOrderAddress(
+        getHref(), by === 'person' ? id : null,
+    ));
     markOpenRow(page.lists, id);
-    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
+    if (
+        by === 'person'
+        && matchMedia(MOBILE_MEDIA_QUERY).matches
+    ) {
         (id === null ? page.lists : page.box)
             .scrollIntoView({ block: 'start' });
     }
@@ -677,7 +762,12 @@ function onClaimMoved(
     if (inboxRows === null || inboxView.kind === 'failed') {
         return;
     }
-    paintInbox(page);
+    // Claimed by Me draws no released row. The bell's read
+    // may already have repainted without it.
+    const releasedAway = pressed.kind === 'claimed'
+        && !isClaimedAndUnlapsed(moved.claim)
+        && moved.id === page.workOrderBox.openId();
+    paintInbox(page, releasedAway);
 }
 
 function latchMovedWorkOrder(

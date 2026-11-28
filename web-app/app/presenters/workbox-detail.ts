@@ -28,7 +28,6 @@ import type { Id } from '../../../shared/types.ts';
 import {
     ICON_SIZE,
     iconCheck,
-    iconXCircle,
 } from '../icons.ts';
 import {
     buildErrorState,
@@ -160,19 +159,6 @@ export function buildAttributeInputHtml(
         ${titleAttr} />`;
 }
 
-// The box's close control, in every state an opened work
-// order takes: loading, failed, and loaded.
-function buildWorkOrderClose(): SafeHtml {
-    return html`<button
-        type="button"
-        class="btn btn-ghost btn-icon"
-        id="work-order-close"
-        aria-label="Close work order"
-        title="Close work order">
-        ${iconXCircle(ICON_SIZE.xl, '')}
-    </button>`;
-}
-
 // The claim's button, named for what pressing it does:
 // Claim alone, or Release after the words saying who holds
 // the work order.
@@ -193,29 +179,25 @@ function buildClaimButton(heldBy: string | null): SafeHtml {
         }</button></span>`;
 }
 
-// Before anything is opened, and after it is closed.
+// Before the lists land, and when they have no row to open.
 export function buildWorkOrderBoxEmpty(): SafeHtml {
     return html`<h2 class="text-lg font-semibold mb-4"
         >Work Order</h2>
     <div class="workbox-work-order-empty">${
-        mutedEmptyNote('Select a work order to open it here')
+        mutedEmptyNote('No work order is open')
     }</div>`;
 }
 
 // Its read in flight: the skeleton.
 export function buildWorkOrderBoxLoading(): SafeHtml {
-    return html`<div class="flex justify-end mb-2">${
-        buildWorkOrderClose()
-    }</div>${buildSkeleton('detail', 4)}`;
+    return buildSkeleton('detail', 4);
 }
 
 // Its read failed: the page's failed-load state.
 export function buildWorkOrderBoxFailed(
     message: string,
 ): SafeHtml {
-    return html`<div class="flex justify-end mb-2">${
-        buildWorkOrderClose()
-    }</div>${buildErrorState(message, 'Try Again')}`;
+    return buildErrorState(message, 'Try Again');
 }
 
 export class WorkboxDetailPresenter {
@@ -396,11 +378,11 @@ export class WorkboxDetailPresenter {
                 >${this.#conflictNotice}</p>`
             : html``;
 
-        // The title row carries the claim place and the
-        // close control at its right end, on a line below
-        // when the title has no room beside them; the
-        // badges take their own row. Attributes are two columns so
-        // submit stays below them and still in view.
+        // The title row carries the claim place at its right
+        // end, on a line below when the title has no room
+        // beside it; the badges take their own row.
+        // Attributes are two columns so submit stays below
+        // them and still in view.
         return html`<div>
             <div id="work-order-header" class="mb-6">
                 <div class="flex flex-wrap items-center
@@ -411,7 +393,6 @@ export class WorkboxDetailPresenter {
                     }">${this.flowNameText()}</h2>
                     <div class="flex items-center gap-2 ml-auto">
                         ${this.#buildClaimPlace()}
-                        ${buildWorkOrderClose()}
                     </div>
                 </div>
                 <div class="flex

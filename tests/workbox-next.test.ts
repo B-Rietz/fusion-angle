@@ -1,5 +1,6 @@
 import { assertEquals, assertStrictEquals } from '@std/assert';
 import {
+    firstWorkOrder,
     nextWorkOrder,
     stepIsMine,
 } from '../web-app/app/workbox-next.ts';
@@ -213,3 +214,30 @@ Deno.test(
         );
     },
 );
+
+Deno.test('the first drawn row that opens is the box\'s', () => {
+    assertStrictEquals(
+        firstWorkOrder(
+            drawn([unplaced('u-1')], [placed('a-1', 'Billing')]),
+            null,
+        ),
+        'a-1',
+    );
+    assertStrictEquals(
+        firstWorkOrder(
+            inboxSectionsOf(LISTS, { kind: 'archivedByMe' }),
+            null,
+        ),
+        'r-1',
+    );
+    assertStrictEquals(firstWorkOrder(drawn([], []), null), null);
+});
+
+Deno.test('a first row that was sent on is passed over', () => {
+    assertStrictEquals(
+        firstWorkOrder(
+            drawn([], [placed('sent', 'Billing')]), 'sent',
+        ),
+        null,
+    );
+});
