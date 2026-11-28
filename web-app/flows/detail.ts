@@ -976,6 +976,7 @@ async function leaveTo(
 
 function bindBackButton(
     container: HTMLElement,
+    flowId: string,
     signal: AbortSignal,
 ): void {
     $required('#flow-back-btn', container)
@@ -990,7 +991,8 @@ function bindBackButton(
                         { projectId: pid },
                     );
                 } else {
-                    void leaveTo('flows');
+                    // The list reopens on the flow left.
+                    void leaveTo('flows', { id: flowId });
                 }
             },
             { signal },
@@ -1659,7 +1661,7 @@ function onFlowLoaded(
     bindBindingDropdown(
         container, flowId, signal,
     );
-    bindBackButton(container, signal);
+    bindBackButton(container, flowId, signal);
     bindStatsButton(container, flowId, signal);
     bindCanvasInteractions(
         container, presenter,
