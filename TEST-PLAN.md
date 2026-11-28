@@ -4778,17 +4778,28 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   Pressing "Release" releases (WB13).
   Pin: tests/browser/workbox-box.test.ts 'the claim
        button claims and releases'
-- [ ] **WB10** A collapsible History section shows all
-  transitions with from/to state names, user name, and
-  relative timestamp.
+- [ ] **WB10** Open a work order. PASS: below the badges
+  are "Review" and "History" tabs, Review showing the
+  attributes and transitions (an archived work order
+  reads "This work order is complete"). Press History.
+  PASS: all transitions with from/to state names, user
+  name, and relative timestamp. Type a value, look at
+  History, and come back. PASS: the value is still there.
+  Open another row. PASS: the same tab shows. A newly
+  created work order shows Review. Left and Right move
+  between the tabs.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        shows a single Created -> Triage history row for a
        freshly created work order';
        tests/presenter-workbox-detail.test.ts 'buildPage
        history lists transitions newest first with their
-       attribute values'; exploratory — the collapsible
-       interaction and the relative-timestamp formatting
-       live
+       attribute values';
+       tests/presenter-workbox-detail.test.ts 'the box
+       shows one of its two views';
+       tests/browser/workbox-box.test.ts 'the History tab
+       keeps typed values and stays through rows';
+       exploratory — the relative-timestamp formatting, a
+       new work order's tab, and the Left and Right keys
 - [ ] **WB10a — No bind chrome.** Open a work order on a
   flow that has a record-type join. PASS: there is no
   "Bind instance" button, no bind-instance dialog, and

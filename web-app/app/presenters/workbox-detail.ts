@@ -53,6 +53,17 @@ export type WorkOrderBinding = {
     readonly recordTypeId: string;
 };
 
+// The box's two views of a work order.
+export type WorkOrderTab = 'review' | 'history';
+
+const WORK_ORDER_TABS: readonly {
+    readonly id: WorkOrderTab;
+    readonly label: string;
+}[] = [
+    { id: 'review', label: 'Review' },
+    { id: 'history', label: 'History' },
+];
+
 export type InstancePickerItem = {
     readonly id: string;
     readonly fields: readonly {
@@ -351,7 +362,9 @@ export class WorkboxDetailPresenter {
         </div>`;
     }
 
-    buildPage(): SafeHtml {
+    // Both views are in the page, so typed values outlast
+    // a look at the history; initTabs shows one at a time.
+    buildPage(tab: WorkOrderTab = 'review'): SafeHtml {
         const complete = this.isArchive();
 
         const fields = complete
@@ -418,20 +431,21 @@ export class WorkboxDetailPresenter {
             </div>
 
             ${conflict}
-            ${fields}
-            ${violationsSlot}
-            ${transitions}
-
-            <details
-                id="work-order-history"
-                open>
-                <summary
-                    class="text-lg
-                        font-semibold mb-3
-                        cursor-pointer">
-                    History
-                </summary>
-                <div>
+            ${buildTabButtons(tab)}
+            <div class="${panelClass('review', tab)}"
+                id="tab-review">
+                ${complete
+                    ? mutedEmptyNote(
+                        'This work order is complete',
+                    )
+                    : html``}
+                ${fields}
+                ${violationsSlot}
+                ${transitions}
+            </div>
+            <div class="${panelClass('history', tab)}"
+                id="tab-history">
+                <div id="work-order-history">
                     ${!this.#hasHistory()
                         ? html`<p
                             class="text-muted">
@@ -447,7 +461,7 @@ export class WorkboxDetailPresenter {
                                     ),
                             )}
                 </div>
-            </details>
+            </div>
         </div>`;
     }
 
@@ -697,6 +711,25 @@ export class WorkboxDetailPresenter {
         readonly HistoryEntry[] {
         return this.#history;
     }
+}
+
+function buildTabButtons(shown: WorkOrderTab): SafeHtml {
+    return html`<div class="work-order-tabs"
+        aria-label="Work order views">${WORK_ORDER_TABS.map(
+            ({ id, label }) => html`<button
+                type="button"
+                class="work-order-tab${
+                    id === shown ? ' active' : ''
+                }"
+                data-tab="${id}">${label}</button>`,
+        )}</div>`;
+}
+
+function panelClass(
+    panel: WorkOrderTab,
+    shown: WorkOrderTab,
+): string {
+    return panel === shown ? 'tab-panel' : 'tab-panel hidden';
 }
 
 function nodeNameById(
