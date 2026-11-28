@@ -64,9 +64,9 @@ Deno.test(
                     origin, token,
                 );
                 await page.navigate(registryUrl(
-                    origin.baseUrl, 'idea-detail',
-                    'ideaId=' + ideaId,
+                    origin.baseUrl, 'ideas', 'id=' + ideaId,
                 ));
+                await page.ready('ideas');
                 await page.waitFor('#idea-archive-btn');
                 await page.evaluate(
                     `document.querySelector('#idea-archive-btn')`
@@ -81,13 +81,19 @@ Deno.test(
                     `document.querySelector(`
                     + `'#idea-archive-confirm').click()`,
                 );
-                await page.ready('ideas');
                 await page.until(
                     `!document.querySelector(`
                     + `'[data-idea-card="${ideaId}"]')`
                     + ` && !!document.querySelector(`
                     + `'[data-idea-card]')`,
                     'list without the archived idea',
+                );
+                // The panel gives way to the first idea
+                // left on the list.
+                await page.until(
+                    `document.querySelector('[data-idea-card]')`
+                    + `.getAttribute('aria-current') === 'true'`,
+                    'the first idea open',
                 );
                 assertStrictEquals(
                     await ideaState(origin, token, ideaId),

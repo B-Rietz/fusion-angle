@@ -552,7 +552,7 @@ limit that note already names.
 | AA. Data Entry Workflow | 46 |
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
-| D. Core: Ideas Workflow | 39 |
+| D. Core: Ideas Workflow | 42 |
 | E. Core: Projects | 12 |
 | F. Tools | 73 |
 | F2. Workbox | 39 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **402** |
+| **Total** | **405** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 402 distinct
+The per-section table above counts 405 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -1016,7 +1016,7 @@ the second organization.
   Pin: exploratory — the live list render (no test
        pins a single named idea's presence on the
        rendered list)
-- [ ] **AA13** On that idea's detail page, click
+- [ ] **AA13** With that idea open on the Ideas page, click
   "Edit". Verify title and text fields (problem,
   solution, outcome) are editable. Change the Proposed
   Solution text, click "Save". PASS: toast confirms
@@ -1048,8 +1048,8 @@ the second organization.
   Tracking System) and two are still `active`
   (Predictive Maintenance System, Smart Inventory
   Optimization) — do not submit the four already in
-  review. Navigate to Predictive Maintenance System's
-  idea detail (status: active). Click "Submit for
+  review. Open Predictive Maintenance System
+  (status: active). Click "Submit for
   Review". PASS: status changes to "In Review", button
   disappears.
   Pin: tests/presenter-idea.test.ts
@@ -1063,7 +1063,7 @@ the second organization.
        button click and disappearance
 - [ ] **AA16** Smart Inventory Optimization, Stark's
   other `active` idea, is seeded with an empty Expected
-  Outcome, so it is `incomplete`: its detail page shows
+  Outcome, so it is `incomplete`: its panel shows
   an "Incomplete" pill next to the Active badge and
   renders no Submit for Review button yet (Edit is
   still present). Click "Edit", fill in Expected
@@ -1113,8 +1113,8 @@ the second organization.
   existing project name — unlike AI-Powered Customer
   Segmentation, Predictive Maintenance System, or Smart
   Inventory Optimization, which are already seeded
-  project titles too). PASS: navigates to idea detail
-  with Send Back / Approve buttons in the header next
+  project titles too). PASS: it opens in the panel
+  with Send Back / Approve buttons in its header next
   to Edit.
   Pin: exploratory — the live header action buttons on
        an in_review idea
@@ -2189,15 +2189,18 @@ covering the D20–D24 run between them.
        the badge always renders); exploratory — the
        live rendering across whichever ideas are
        `active` when the explorer reaches this case
-- [ ] **D3** Click an idea row/title. PASS: navigates
-  to `ideas/detail.html?ideaId=<id>` (idea-detail)
-  with the correct `ideaId` parameter.
-  Pin: tests/presenter-idea.test.ts
-       'IdeaPresenter.buildCard renders the title,
-       state badge, and card data attributes' (decides
-       the card's `data-idea-card` id attribute the
-       click handler reads); exploratory — the live
-       click and navigation
+- [ ] **D3** On arrival the first card's idea is open
+  in the panel beside the list. Click another idea's
+  card. PASS: its idea opens in the panel, the page
+  stays on `ideas/index.html`, the address gains
+  `?id=<id>`, and only that card carries
+  `aria-current="true"`. A Cmd/Ctrl-click on the
+  title opens it in a new tab instead.
+  Pin: tests/browser/ideas.test.ts 'the ideas page
+       opens the first idea beside the list' and 'a
+       card click opens its idea in the panel and
+       names it in the address'; exploratory — the
+       modified click
 - [ ] **D4** "New Idea" or "Create Idea" button is
   visible. PASS: clicking it navigates to
   `ideas/create.html`.
@@ -2265,7 +2268,8 @@ covering the D20–D24 run between them.
 - [ ] **D8** Click "Submit Idea". This creates a new,
   `active` Stark idea — D18 submits it for review.
   PASS: navigates to `ideas/index.html`, where the
-  new idea now appears on the list.
+  new idea now appears on the list, open in the
+  panel.
   Pin: tests/adapters-ideas.test.ts
        'postIdeaCreation persists via GET and records
        the initial state event' (decides the create
@@ -2292,20 +2296,25 @@ its submission was not recorded.)
        (no CLI or browser test exercises this page's
        click handler)
 
-### Idea Detail (`ideas/detail.html?ideaId=<id>`)
+### Idea Panel (`ideas/index.html?id=<id>`)
+
+The open idea sits beside the list on `ideas/`; below
+1024px it stacks under the list. `ideas/detail.html` is
+gone.
 
 - [ ] **D10** Navigate to
-  `ideas/detail.html?ideaId=<id>` (a real identifier
-  from the Ideas list). PASS: page loads with idea
-  title, status badge, and "Submitted by [name] @
-  [date/time]" in the header.
+  `ideas/index.html?id=<id>` (a real identifier
+  from the Ideas list). PASS: the panel opens that
+  idea, with its title, status badge, and
+  "Submitted by [name] @ [date/time]" in its
+  header.
   Pin: tests/adapters-ideas.test.ts 'getIdea finds
        submission for one idea' (decides the
        submitter name and timestamp the header line
        reads from); tests/browser/idea-incomplete.test.ts
        'saving an incomplete idea records its creator'
        (decides the live "Submitted by … @ …" header
-       renders on the detail page); exploratory — the
+       renders in the panel); exploratory — the
        header's layout beside the title and status
        badge
 - [ ] **D11** Page displays one card: Problem & Solution (Problem Statement,
@@ -2345,14 +2354,14 @@ was never recorded — a create that lost its second
 write. The seed holds none and the walk cannot lose a
 write on demand. tests/browser/idea-incomplete.test.ts
 is the coverage: such an idea lists with the
-Incomplete pill, its detail page opens with "No
+Incomplete pill, its panel opens with "No
 submission recorded" and no Submit for Review button,
 and Edit → Save records the submission naming the
 idea's creator and creation time, read from its first
 version, whoever saves it — tests/adapters-ideas.test.ts
 'putIdeaGenesisSubmission records the creator'.)
 
-### Idea Detail — Edit & Actions
+### Idea Panel — Edit & Actions
 
 - [ ] **D14** Click "Edit", then "Cancel". PASS: returns to view mode with original data unchanged.
   Pin: exploratory — the live edit/cancel toggle
@@ -2360,19 +2369,18 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        calling any write adapter; no CLI or browser
        test exercises the page's click handler)
 - [ ] **D15** For an idea in "in_review"
-  status: clicking the card navigates to
-  `ideas/detail.html` with Send Back /
-  Approve buttons in the header next to Edit.
+  status: clicking the card opens it in the
+  panel with Send Back / Approve buttons in its
+  header next to Edit.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
        is true for `in_review`, the gate the header
        actions slot renders Send Back / Approve
-       from); exploratory — the live click,
-       navigation, and the rendered button pair
-       itself
+       from); exploratory — the live click and
+       the rendered button pair itself
 - [ ] **D16** Convert is on the list card
-  (`data-idea-convert`) and on detail
+  (`data-idea-convert`) and in the panel
   (`#idea-convert-btn`). Select Wayne
   Enterprises in the header's stat strip
   `.org-switcher` (G36) and open Automated
@@ -2380,7 +2388,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   Wayne's `approved` idea — Wayne is untouched
   by AA, so this is still its only convertible
   idea. PASS: both Convert controls are
-  visible; one click (list or detail) navigates
+  visible; one click (card or panel) navigates
   to `ideas/convert.html`. That click does
   **not** promote (D24 does). Then select Stark
   Industries in `.org-switcher` before D17–D19 —
@@ -2395,51 +2403,50 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'a confirmed switch persists, then enters from
        the root' (decides a switch persists the chosen
        organization, then lands on `/`); exploratory — the live
-       org-switcher navigation and the detail-page
+       org-switcher navigation and the panel's
        Convert button
 - [ ] **D17** Navigate to
-  `ideas/detail.html?ideaId=999` (non-existent).
-  PASS: page handles gracefully — shows error state,
-  no unhandled JS exception.
-  Pin: tests/api.test.ts 'GET
-       organizations/:id/ideas/:id throws on
-       missing' (decides the underlying fetch this
-       page makes rejects for a nonexistent id);
-       tests/loading-states.test.ts 'a rejecting
+  `ideas/index.html?id=999` (not on the list).
+  PASS: the page loads with the first card's idea
+  open; no error state, no unhandled JS exception.
+  A listed idea whose read fails shows the panel's
+  error state with a "Try Again" button.
+  Pin: tests/loading-states.test.ts 'a rejecting
        fetch renders the error state and calls
        neither hook' (decides the shared `loadInto`
-       helper this page's `init()` calls — see
+       helper the panel's `openIdea` calls — see
        `web-app/ideas/idea-panel.ts`'s `fetch: () =>
        getIdea(...)` — shows an error state with a
-       "Try Again" retry control and fires neither
-       hook when its fetch rejects); exploratory —
-       the live rendering of that error state on this
-       specific page
+       "Try Again" retry control when its fetch
+       rejects); exploratory — the unlisted id and
+       the live error state
 - [ ] **D38** Create an idea titled "Archive me"
   from `ideas/create.html` and open it, so the
   visible list ends where it began. Click
   "Archive", then "Cancel"; click "Archive" again
   and confirm. PASS: Cancel leaves the idea
   untouched; the confirm toasts "Idea archived",
-  lands on the ideas list, and "Archive me" is
-  not on it. Archive shows only for an `active`,
+  "Archive me" leaves the list, and the panel opens
+  the first card's idea. Archive shows only for an
+  `active`,
   `sent_back`, or `approved` idea.
   Pin: tests/browser/idea-archive.test.ts
        'archiving an idea takes it off the ideas
        list' (decides the button, the dialog, the
-       confirm, the list without the idea, and the
-       stored `archived` state);
+       confirm, the list without the idea, the first
+       idea opening, and the stored `archived`
+       state);
        tests/presenter-idea.test.ts
        'IdeaPresenter.canArchive offers archive to
        active, sent-back, and approved ideas only';
        exploratory — Cancel and the toast
 
-### Idea Detail — Submit for Review
+### Idea Panel — Submit for Review
 
 - [ ] **D18** Navigate to the idea created in D8 —
   still `active` (nothing between D8 and here
   changes its lifecycle state). PASS: "Submit for
-  Review" button is visible in the header area.
+  Review" button is visible in the panel's header.
   Pin: tests/presenter-idea.test.ts
        'Idea.canBeSubmittedForReview gates on both
        lifecycle and readiness' (decides an
@@ -2447,11 +2454,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        every other state/readiness combination does
        not); exploratory — the live button placement
 - [ ] **D19** Click "Submit for Review". PASS:
-  toast "Submitted for review", navigates to
-  the ideas list, and the idea's status badge
-  there now reads "In Review". The toast is
-  still visible on the ideas list after
-  navigation (it survives `navigateTo`).
+  toast "Submitted for review"; the idea stays
+  open, and its status badge in the panel and on
+  its card now reads "In Review".
   Pin: tests/adapters-ideas.test.ts
        'postIdeaStateChange records a state event
        without changing non-lifecycle entity fields
@@ -2469,7 +2474,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        the live toast text and the badge update on
        the list
 
-### Idea Detail — Sent Back Re-Submit
+### Idea Panel — Sent Back Re-Submit
 
 - [ ] **D20** Navigate to an idea with status
   "sent_back" (after a reviewer sends it
@@ -2488,9 +2493,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        placement
 - [ ] **D21** Click "Edit", modify a field,
   click "Save". PASS: idea updates. Click
-  "Submit for Review". PASS: navigates to
-  the ideas list with the idea now "In
-  Review". Stay on Wayne for D22.
+  "Submit for Review". PASS: the idea stays
+  open, now "In Review". Stay on Wayne for
+  D22.
   Pin: tests/presenter-idea.test.ts
        'ideaPatchFromDraft maps camelCase draft to
        snake_case entity columns';
@@ -2501,7 +2506,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        without changing non-lifecycle entity fields
        on GET' (decides the Submit for Review
        transition); exploratory — the live toasts
-       and navigation
+       and repaint
 
 ### Idea Convert (`ideas/convert.html`)
 
@@ -2670,24 +2675,24 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        toggles off, the filter); exploratory — the
        live badge-highlight switch
 
-### Idea Detail — Approval Actions
+### Idea Panel — Approval Actions
 
 - [ ] **D29** Navigate to
-  `ideas/detail.html?ideaId=<id>` for an in_review
+  `ideas/index.html?id=<id>` for an in_review
   idea (entity ids are identifiers, not sequential
   integers — copy a real id from the Ideas list).
-  PASS: page loads with idea details and Send Back /
-  Approve buttons in the header next to Edit.
+  PASS: the panel opens the idea with Send Back /
+  Approve buttons in its header next to Edit.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
        is true for `in_review`); exploratory — the
        live page load and the rendered button pair
-- [ ] **D30** Click "Approve". PASS: success toast,
-  navigates to ideas list, idea status is now
-  "approved". The success toast (`Idea approved
-  successfully`) is visible on the list the same
-  way. This is a Stark `approved` idea distinct
+- [ ] **D30** Click "Approve". PASS: success toast
+  (`Idea approved successfully`); the idea stays
+  open, its status is now "approved", and Convert
+  shows in the panel and on its card. This is a
+  Stark `approved` idea distinct
   from Wayne's D16/D24 Convert subject and from
   Sustainability Dashboard for Operations
   (AA20's leftover).
@@ -2696,30 +2701,23 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        without changing non-lifecycle entity fields
        on GET' (decides the in_review→approved
        transition lands and every other field
-       survives it); tests/toast-pending.test.ts
-       'showToast writes a pending session payload'
-       and 'replayPendingToast restores the toast
-       once' (together decide the write-then-replay-
-       once mechanism the toast's list-page survival
-       depends on — the second test's own fixture
-       even reuses this case's exact string, "Idea
-       approved successfully", but that only proves
-       the mechanism replays whatever string it is
-       given, not that production still emits this
-       one — that stays exploratory); exploratory —
-       the live toast text and navigation
+       survives it); tests/browser/ideas.test.ts
+       'approving keeps the idea open in its new
+       state' (decides the idea stays open, with
+       Convert in the panel and on its card);
+       exploratory — the live toast text
 - [ ] **D31** Click "Send Back" on a DIFFERENT
   in_review idea than D30's — D30 already moved its
   idea to `approved`, and Send Back needs
   `in_review`. PASS: confirm dialog opens. Confirm.
-  PASS: idea status changes to "sent_back", navigates
-  to ideas list.
+  PASS: idea status changes to "sent_back"; the idea
+  stays open.
   Pin: tests/adapters-ideas.test.ts
        'postIdeaStateChange records a state event
        without changing non-lifecycle entity fields
        on GET' (decides the transition lands);
        exploratory — the live confirm dialog
-- [ ] **D32** Navigate to idea detail for a non-in_review idea. PASS: no Send Back / Approve buttons are shown.
+- [ ] **D32** Open a non-in_review idea. PASS: no Send Back / Approve buttons are shown.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
@@ -2752,10 +2750,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        all view' (decides the list still renders one
        card per remaining idea); exploratory — the
        live round trip through create and convert
-- [ ] **D34** Navigate from ideas list → idea convert → back button. PASS: navigates to ideas list.
-  Pin: exploratory — the live back-button navigation
-       (`#convert-back-to-ideas`'s click handler
-       carries no CLI or browser test)
+- [ ] **D34** Navigate from ideas list → idea convert → back button. PASS: navigates to ideas list, with that idea open.
+  Pin: tests/browser/ideas.test.ts 'the convert
+       page's back button reopens the list on its
+       idea'
 - [ ] **D35** Navigate to
   `ideas/convert.html?ideaId=999` (non-existent).
   PASS: page handles gracefully — shows empty/error
@@ -2812,6 +2810,31 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        band on both sides of the midpoint);
        exploratory — the live drop-indicator line's
        visual flip
+
+### Ideas List — Beside the Open Idea
+
+- [ ] **D39** At 1024px or wider, open an idea with
+  long fields and scroll the panel. PASS: the idea's
+  title, status, and buttons stay at the top of the
+  panel while the fields scroll under them; the list
+  scrolls with the page. Below 1024px the panel sits
+  under the list and its header sticks under the top
+  bar; on a phone a card click scrolls to the panel.
+  Pin: exploratory — the sticky header and the
+       stacked layout
+- [ ] **D40** Click "Edit" on the open idea, then
+  click another card. PASS: an info toast reads "Save
+  or cancel your changes first"; the form, its typed
+  values, the address, and the highlighted card stay
+  as they were.
+  Pin: tests/browser/ideas.test.ts 'an open edit
+       form keeps its idea when another card is
+       clicked'
+- [ ] **D41** With an idea open, click a status
+  filter badge that hides its card. PASS: the list
+  narrows; the open idea stays open in the panel.
+  Pin: exploratory — the live filter beside the
+       open idea
 
 ---
 
@@ -8140,7 +8163,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | AA | 46 | | | | | |
 | B | 30 | | | | | |
 | C | 9 | | | | | |
-| D | 39 | | | | | |
+| D | 42 | | | | | |
 | E | 12 | | | | | |
 | F | 73 | | | | | |
 | F2 | 39 | | | | | |

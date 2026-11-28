@@ -60,8 +60,7 @@ async function openDetail(
 ): Promise<void> {
     await page.navigate(
         registryUrl(
-            origin.baseUrl, 'idea-detail',
-            'ideaId=' + ideaId,
+            origin.baseUrl, 'ideas', 'id=' + ideaId,
         ),
     );
 }
@@ -69,7 +68,7 @@ async function openDetail(
 // Markup indentation rides textContent, so whitespace
 // runs collapse before the match.
 function detailIncludes(text: string): string {
-    return `document.querySelector('#idea-detail-content')`
+    return `document.querySelector('#idea-panel')`
         + `?.textContent.replace(/\\s+/g, ' ')`
         + `.includes(${JSON.stringify(text)})`;
 }
