@@ -554,7 +554,7 @@ limit that note already names.
 | C. Core: Dashboard | 9 |
 | D. Core: Ideas Workflow | 39 |
 | E. Core: Projects | 12 |
-| F. Tools | 74 |
+| F. Tools | 75 |
 | F2. Workbox | 39 |
 | FS. Flow Statistics | 9 |
 | G. Admin Pages | 41 |
@@ -564,15 +564,15 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **403** |
+| **Total** | **404** |
 
 A3 **is** SV1 — counted once, in A. The explorer
-skips SV1. F is 74 (F1–F76 less F4–F6 and F41–F44,
+skips SV1. F is 75 (F1–F77 less F4–F6 and F41–F44,
 plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 403 distinct
+The per-section table above counts 404 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -4557,6 +4557,22 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        a camera op, never an auto-layout); exploratory —
        the `getBBox` measurement itself and the painted
        margins
+- [ ] **F77 — Step focus.** Open Layout Test and hover
+  Deep Review. PASS: Deep Review, Triage and the four
+  panels stay bright with the five transitions between
+  them; every other state and transition fades. Move off
+  the states. PASS: everything returns. Click Deep Review
+  so its panel opens, then move the pointer away. PASS:
+  the fade stays while it is the one state selected. Tab
+  to a state. PASS: the fade follows keyboard focus.
+  Pin: tests/browser/flows.test.ts 'hovering a state in
+       the designer fades what it does not touch';
+       tests/flow-focus.test.ts 'a focused state lights
+       itself, its transitions in and out, and the states
+       at their other ends'; tests/flow-focus.test.ts 'the
+       pointer wins, then keyboard focus, then a lone
+       selected state'; exploratory — the selection and
+       keyboard fades, and the fade's easing
 
 ---
 

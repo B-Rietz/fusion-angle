@@ -151,6 +151,54 @@ Deno.test(
 );
 
 Deno.test(
+    'hovering a state in the designer fades what it does'
+    + ' not touch',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'flow-detail', 'flowId=' + id,
+            ));
+            await page.ready('flow-detail');
+            const deep = '.flow-canvas [data-node-id][aria-label='
+                + '"Deep Review"]';
+            await page.waitFor(deep);
+            await page.hover(await page.center(deep));
+            await page.until(
+                `document.querySelector('svg.flow-canvas')
+                    .classList.contains('flow-focusing')`,
+                'the canvas focusing',
+            );
+            // Deep Review, Triage before it, the four panels
+            // after it; the five transitions between them.
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '.flow-canvas .flow-node.flow-lit').length`,
+                ),
+                6,
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '.flow-canvas .flow-edge.flow-lit').length`,
+                ),
+                5,
+            );
+            const wrap = await page.rect('.flow-canvas-wrap');
+            await page.hover({ x: wrap.x + 4, y: wrap.y + 4 });
+            await page.hover({ x: 4, y: 4 });
+            await page.until(
+                `!document.querySelector('svg.flow-canvas')
+                    .classList.contains('flow-focusing')`,
+                'the focus cleared',
+            );
+        });
+    },
+);
+
+Deno.test(
     'the designer\'s back button reopens the list on its flow',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
