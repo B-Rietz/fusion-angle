@@ -80,10 +80,15 @@ type WorkOrderRead = {
     readonly instance: HttpMessage | null;
 };
 
+// Who moved the box: the person, or the page on its own.
+// Only the person's move takes focus to a failed state,
+// names itself in the address, and scrolls on a phone.
+export type Mover = 'person' | 'page';
+
 // What the page hears from the box.
 export interface WorkOrderBoxEvents {
     // A work order opened (its id), or the box closed.
-    readonly opened: (id: string | null) => void;
+    readonly opened: (id: string | null, by: Mover) => void;
     // A claim or release landed: the head it answered.
     readonly claimMoved: (moved: WorkOrder) => void;
     // A claim or release was refused.
@@ -140,22 +145,25 @@ export class WorkOrderBox {
         return $$('[data-attribute-id]', this.#el).some(isEdited);
     }
 
-    // Opening never claims. The row already open opens
+    // Opening never claims. The row already open reads
     // nothing new, so a stray click keeps typed values —
-    // unless the box is waiting to move on from it.
-    open(id: string): void {
+    // unless the box is waiting to move on from it. The
+    // person's click on it is still heard: the page may
+    // have opened it, below a phone's fold.
+    open(id: string, by: Mover = 'person'): void {
         if (id === this.#openId && !this.#movingOn) {
+            if (by === 'person') this.#events.opened(id, by);
             return;
         }
         this.#movingOn = false;
         this.#openId = id;
         this.#read = null;
         this.#conflictNotice = null;
-        this.#events.opened(id);
-        void this.#show(id, 'person');
+        this.#events.opened(id, by);
+        void this.#show(id, by);
     }
 
-    close(): void {
+    close(by: Mover): void {
         this.#sequence += 1;
         this.#movingOn = false;
         this.#openId = null;
@@ -170,7 +178,7 @@ export class WorkOrderBox {
         if (held) {
             this.#el.focus({ preventScroll: true });
         }
-        this.#events.opened(null);
+        this.#events.opened(null, by);
     }
 
     // The bell: re-read the open work order in place, or
@@ -184,7 +192,7 @@ export class WorkOrderBox {
             return;
         }
         if (this.#read === null) {
-            void this.#show(this.#openId, 'bell');
+            void this.#show(this.#openId, 'page');
             return;
         }
         void this.#refresh(sessionContext(), this.#openId);
@@ -192,10 +200,6 @@ export class WorkOrderBox {
 
     #onClick(e: MouseEvent): void {
         if (!(e.target instanceof Element)) return;
-        if (e.target.closest('#work-order-close')) {
-            this.close();
-            return;
-        }
         if (e.target.closest('[data-retry-btn]')) {
             void this.#show(this.#requireOpenId(), 'person');
             return;
@@ -219,11 +223,11 @@ export class WorkOrderBox {
     // then the work order, or the failed state when its read
     // fails or the presenter cannot build it. Only the
     // person's own open or retry takes focus to Try Again
-    // from elsewhere; the bell's takes it from nowhere, and
+    // from elsewhere; the page's takes it from nowhere, and
     // keeps the focus the box held.
     async #show(
         id: string,
-        by: 'person' | 'bell',
+        by: Mover,
     ): Promise<void> {
         this.#sequence += 1;
         const sequence = this.#sequence;
@@ -257,7 +261,7 @@ export class WorkOrderBox {
         this.#paint(read, page);
     }
 
-    #paintFailed(err: unknown, by: 'person' | 'bell'): void {
+    #paintFailed(err: unknown, by: Mover): void {
         const held = this.#el.contains(document.activeElement);
         setHtml(this.#el, buildWorkOrderBoxFailed(
             extractErrorMessage(err, LOAD_FAILED),
@@ -401,9 +405,16 @@ export class WorkOrderBox {
         } finally {
             this.#writeInFlight = false;
         }
-        this.#events.claimMoved(moved);
-        if (sequence !== this.#sequence) return;
+        // Read before the page hears of the move, which may
+        // open another row over the button pressed.
         const mayTakeFocus = this.#mayTakeFocus();
+        this.#events.claimMoved(moved);
+        if (sequence !== this.#sequence) {
+            if (mayTakeFocus) {
+                this.#el.focus({ preventScroll: true });
+            }
+            return;
+        }
         if (
             this.#repaint(
                 ctx, { ...read, workOrder: moved }, REFRESH_FAILED,

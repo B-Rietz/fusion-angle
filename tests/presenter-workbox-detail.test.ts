@@ -1183,33 +1183,24 @@ Deno.test(
 // The box before anything is opened, and while its read
 // is in flight or has failed.
 
-Deno.test('an unopened box says how to open a work order', () => {
+Deno.test('a box with nothing open says so', () => {
     const out = buildWorkOrderBoxEmpty().toString();
     assertMatch(out, /<h2[^>]*>Work Order<\/h2>/);
-    assertStringIncludes(
-        out, 'Select a work order to open it here',
-    );
-    assert(!out.includes('work-order-close'));
+    assertStringIncludes(out, 'No work order is open');
 });
 
-Deno.test('a loading box carries the close control', () => {
+Deno.test('a loading box is a skeleton', () => {
     const out = buildWorkOrderBoxLoading().toString();
-    assertStringIncludes(out, 'id="work-order-close"');
-    assertStringIncludes(out, 'aria-label="Close work order"');
     assertStringIncludes(out, 'skeleton-shimmer');
+    assert(!out.includes('<button'));
 });
 
-Deno.test(
-    'a failed box carries the close control and Try Again',
-    () => {
-        const out = buildWorkOrderBoxFailed('No route')
-            .toString();
-        assertStringIncludes(out, 'id="work-order-close"');
-        assertStringIncludes(out, 'No route');
-        assertStringIncludes(out, 'data-retry-btn');
-        assertStringIncludes(out, 'Try Again');
-    },
-);
+Deno.test('a failed box offers Try Again', () => {
+    const out = buildWorkOrderBoxFailed('No route').toString();
+    assertStringIncludes(out, 'No route');
+    assertStringIncludes(out, 'data-retry-btn');
+    assertStringIncludes(out, 'Try Again');
+});
 
 // The claim place: Claim, a holder and Release, a holder,
 // or nothing.
@@ -1220,10 +1211,9 @@ function claimPlaceOf(out: string): string | null {
     return place === null ? null : place[0];
 }
 
-Deno.test('the box has a close control and no back button', () => {
+Deno.test('the box has no close or back control', () => {
     const out = makePresenter().buildPage().toString();
-    assertStringIncludes(out, 'id="work-order-close"');
-    assertStringIncludes(out, 'aria-label="Close work order"');
+    assert(!out.includes('work-order-close'));
     assert(!out.includes('work-order-back-btn'));
     assert(!out.includes('aria-label="Back"'));
 });
