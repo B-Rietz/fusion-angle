@@ -74,9 +74,6 @@
     "record-create": {
         "readyMs": 33
     },
-    "record-detail": {
-        "readyMs": 58
-    },
     "records": {
         "readyMs": 37
     },
