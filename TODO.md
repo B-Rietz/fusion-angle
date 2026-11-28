@@ -507,7 +507,7 @@ Off the critical path; each with its oracle.
   concatenation (`'approval-send-back' + '-feedback'`),
   so a grep for the whole id finds not even the render,
   and `grep -rn "\-feedback'"` finds no read: the confirm path
-  (`web-app/ideas/detail.ts:292-309` → `transitionIdea`
+  (`web-app/ideas/idea-panel.ts:292-309` → `transitionIdea`
   → `postIdeaStateChange`) has no feedback parameter, so
   whatever a reviewer types is thrown away. No
   TEST-PLAN case claims the feedback survives. Oracle: a
@@ -657,7 +657,7 @@ Off the critical path; each with its oracle.
   (`RequestError.response`, `shared/http-errors.ts`),
   yet a page that holds a message
   and is refused keeps the stale head
-  (`web-app/ideas/detail.ts`, `web-app/ideas/index.ts`,
+  (`web-app/ideas/idea-panel.ts`, `web-app/ideas/index.ts`,
   `web-app/projects/detail.ts`,
   `web-app/projects/index.ts`,
   `web-app/records/detail.ts`,

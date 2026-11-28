@@ -95,7 +95,7 @@ export const PAGE_REGISTRY: Record<
         icon: iconLightbulb,
         searchable: false,
         cssBundles: ['pages-ideas'],
-        loader: () => import('../ideas/detail.ts'),
+        loader: () => import('../ideas/idea-panel.ts'),
     },
     'idea-create': {
         organizationScoped: true,

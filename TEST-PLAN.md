@@ -2409,7 +2409,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        fetch renders the error state and calls
        neither hook' (decides the shared `loadInto`
        helper this page's `init()` calls — see
-       `web-app/ideas/detail.ts`'s `fetch: () =>
+       `web-app/ideas/idea-panel.ts`'s `fetch: () =>
        getIdea(...)` — shows an error state with a
        "Try Again" retry control and fires neither
        hook when its fetch rejects); exploratory —
