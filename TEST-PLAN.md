@@ -2950,11 +2950,14 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   `projects/?id=nothing`. PASS: the first card opens.
   Press a status filter that hides the open project.
   PASS: the list narrows and the panel keeps its project.
+  Read the cards at 1024 wide. PASS: each title shows
+  whole, wrapping rather than ending in an ellipsis.
   Pin: tests/browser/projects.test.ts 'the projects page
        opens the first card beside the list';
        tests/browser/projects.test.ts 'an id that is not
-       listed opens the first card'; exploratory — the
-       filter
+       listed opens the first card';
+       tests/browser/projects.test.ts 'the list shows each
+       project title whole'; exploratory — the filter
 - [ ] **E13 — An open form keeps its project.** Press
   Edit, type in the title, then click another card. PASS:
   a toast reads "Save or cancel your changes first" and
