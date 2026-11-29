@@ -324,3 +324,67 @@ for (const width of [1280, 1024, 900, 320]) {
         },
     );
 }
+
+function cardFocused(id: string): string {
+    return `document.activeElement?.closest(`
+        + `'[data-project-card]')`
+        + `?.dataset.projectCard === ${JSON.stringify(id)}`;
+}
+
+Deno.test('the arrow keys walk the cards and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openProjects(page, origin);
+        const [first, second] = await page.evaluate<string[]>(
+            CARD_IDS,
+        );
+        assert(first !== undefined && second !== undefined);
+        await pick(page, first);
+        await page.key('ArrowDown');
+        await untilPanelHolds(page, second);
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+        assertStrictEquals(await addressId(page), second);
+        await page.key('ArrowUp');
+        await untilPanelHolds(page, first);
+        // The top card is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(cardFocused(first)));
+    });
+});
+
+Deno.test('the arrow keys keep an unsaved slider', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openProjects(
+            page, origin, 'id=' + CUSTOMER_SEGMENTATION,
+        );
+        const slider = '#project-panel .actual-slider'
+            + ':not([disabled])';
+        await page.waitFor(slider);
+        await type(page, slider, '-44');
+        await page.evaluate(
+            `document.querySelector(`
+            + `'${card(CUSTOMER_SEGMENTATION)} a[href]')`
+            + `.focus()`,
+        );
+        const ids = await page.evaluate<string[]>(CARD_IDS);
+        assert(ids.length > 1);
+        const key = ids.indexOf(CUSTOMER_SEGMENTATION) === 0
+            ? 'ArrowDown'
+            : 'ArrowUp';
+        await page.key(key);
+        assert(await page.evaluate<boolean>(
+            `!(${cardFocused(CUSTOMER_SEGMENTATION)})`,
+        ));
+        assertStrictEquals(
+            await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+            CUSTOMER_SEGMENTATION,
+        );
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `document.querySelector(`
+                + `${JSON.stringify(slider)}).value`,
+            ),
+            '-44',
+        );
+    });
+});
+
