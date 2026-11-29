@@ -388,3 +388,19 @@ Deno.test('the arrow keys keep an unsaved slider', async () => {
     });
 });
 
+Deno.test('the list shows each project title whole', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.setViewport(1024, 800, false);
+        await openProjects(page, origin);
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `[...document.querySelectorAll(`
+                + `'#projects-list [data-project-card] h3')]`
+                + `.filter(h => h.scrollWidth > h.clientWidth)`
+                + `.length`,
+            ),
+            0,
+        );
+    });
+});
+

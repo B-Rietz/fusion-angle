@@ -18,6 +18,25 @@
     gap: var(--space-3);
 }
 
+/* A narrow card wraps its title rather than cut it off,
+    and moves the score and ring below one too narrow to
+    hold a word. */
+.projects-columns [data-project-card] h3 {
+    white-space: normal;
+}
+
+.projects-columns [data-project-card] .flex-fill {
+    flex-basis: 10rem;
+}
+
+/* On a phone the metric icons give their width to the
+    figures. */
+@media (max-width: 767px) {
+    .projects-columns .metric-icon-box {
+        display: none;
+    }
+}
+
 .projects-columns .project-metric-grid {
     order: 1;
     width: 100%;
