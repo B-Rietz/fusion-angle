@@ -6,7 +6,7 @@ import {
     ProjectDetailPresenter,
 } from '../web-app/app/presenters/project-detail.ts';
 import { reduceProjectSave } from
-    '../web-app/projects/detail.ts';
+    '../web-app/projects/project-panel.ts';
 import { responseMessage } from './fixtures/response-message.ts';
 
 // None of these four modules reads localStorage (checked

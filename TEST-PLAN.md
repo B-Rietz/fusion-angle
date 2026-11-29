@@ -7480,7 +7480,7 @@ K30 only describes.
        (decides the presenter places each score under the
        name correct for its own timestamp, GIVEN a
        resolver — the production resolver is inline,
-       unexported glue in web-app/projects/detail.ts and
+       unexported glue in web-app/projects/project-panel.ts and
        carries no test of its own);
        tests/presenter-project-score-history.test.ts
        'revision event row shows the new objective

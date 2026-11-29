@@ -658,7 +658,7 @@ Off the critical path; each with its oracle.
   yet a page that holds a message
   and is refused keeps the stale head
   (`web-app/ideas/detail.ts`, `web-app/ideas/index.ts`,
-  `web-app/projects/detail.ts`,
+  `web-app/projects/project-panel.ts`,
   `web-app/projects/index.ts`,
   `web-app/records/detail.ts`,
   `web-app/records/index.ts`,
@@ -791,7 +791,7 @@ Off the critical path; each with its oracle.
   `api/`, `headerFieldsWithOperationId` is gone, and the
   raw verbs take a `string`.
 - A dragged objective slider's readout speaks a second
-  voice: `web-app/projects/detail.ts`'s input handler
+  voice: `web-app/projects/project-panel.ts`'s input handler
   writes `sign + String(v)` (ASCII `-100`) where the
   presenter paints `formatSigned`'s U+2212 `−100`, so
   K13's row reads `-100` until the save re-renders it.
@@ -1253,7 +1253,7 @@ Off the critical path; each with its oracle.
   modal fails to open with an error toast instead of
   rendering —
   `client/objectives.ts:268`, `:302` (the revision's
-  `nowUtc()`), `web-app/projects/detail.ts:925-986`,
+  `nowUtc()`), `web-app/projects/project-panel.ts:925-986`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
 - `subscribeOnce` guarantees "never two" live subscriptions,
@@ -2191,7 +2191,7 @@ Off the critical path; each with its oracle.
     check
   - The production temporal-name resolver (K7, K30) — an
     inline, unexported closure in
-    `web-app/projects/detail.ts` that the presenter's
+    `web-app/projects/project-panel.ts` that the presenter's
     fixture hand-duplicates rather than imports; Layer 1
     once it is extracted as a named pure function
   - `RecordListPresenter` and `RecordPresenter`

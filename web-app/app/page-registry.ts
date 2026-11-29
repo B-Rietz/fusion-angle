@@ -144,7 +144,7 @@ export const PAGE_REGISTRY: Record<
         icon: iconFolderKanban,
         searchable: false,
         cssBundles: ['pages-projects'],
-        loader: () => import('../projects/detail.ts'),
+        loader: () => import('../projects/project-panel.ts'),
     },
     records: {
         organizationScoped: true,
