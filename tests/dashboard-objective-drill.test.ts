@@ -375,8 +375,8 @@ Deno.test(
                 assert(drilled.includes('Raise income'));
                 assert(drilled.includes('North'));
                 assert(drilled.includes(
-                    'href="../projects/detail.html'
-                    + '?projectId=' + PROJECT_ID + '"',
+                    'href="../projects/index.html'
+                    + '?id=' + PROJECT_ID + '"',
                 ));
                 assert(drilled.includes('objective-drill'));
                 assert(drilled.includes(

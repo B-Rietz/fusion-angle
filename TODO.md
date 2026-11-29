@@ -1253,7 +1253,7 @@ Off the critical path; each with its oracle.
   modal fails to open with an error toast instead of
   rendering —
   `client/objectives.ts:268`, `:302` (the revision's
-  `nowUtc()`), `web-app/projects/project-panel.ts:925-986`,
+  `nowUtc()`), `web-app/projects/project-panel.ts:868-931`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
 - `subscribeOnce` guarantees "never two" live subscriptions,
@@ -1842,16 +1842,14 @@ Off the critical path; each with its oracle.
     em-dash whatever Cost holds
   - The live status-badge click and its active/pressed
     styling (E2) — Layer 2
-  - Clicking a project row landing on
-    `projects/detail.html?projectId=<id>` (E3) — Layer 1,
-    a `buildPageUrl('project-detail', { projectId })`
-    case in `tests/navigation.test.ts`, whose detail-page
-    cases name only `idea-detail` and `idea-create`
-  - The project detail page's dates and progress bar
+  - A modified click on a project card's title
+    opening a new tab on `projects/?id=<id>` (E3) —
+    Layer 2
+  - The open project's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
     `tests/presenter-projects-organization.test.ts`
-  - The absence of a Team card on the project sidebar
+  - The absence of a Team card in the project panel
     (E5) — Layer 1, an exclusion assertion on
     `ProjectDetailPresenter.renderShell`
   - The "Flow creation limited to approved projects only"

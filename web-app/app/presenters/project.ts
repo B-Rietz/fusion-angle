@@ -131,9 +131,9 @@ export class ProjectPresenter {
                     + 'font-semibold truncate'
                 }"><a href="${
                     buildPageUrl(
-                        'project-detail',
+                        'projects',
                         {
-                            projectId: this
+                            id: this
                                 .#project
                                 .idForLink(),
                         },
