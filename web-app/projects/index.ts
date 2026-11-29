@@ -18,6 +18,7 @@ import {
     openProject,
     openProjectId,
     projectIsEditing,
+    projectHoldsInput,
     reloadProject,
 } from './project-panel.ts';
 import {
@@ -167,6 +168,10 @@ function onProjectsLoaded(
     }
     listEl.addEventListener(
         'click', onCardClick,
+        { signal },
+    );
+    listEl.addEventListener(
+        'keydown', onCardKey,
         { signal },
     );
 
@@ -367,8 +372,39 @@ function onCardClick(e: MouseEvent): void {
     if (!card) return;
     if (e.target.closest('a[href]') && isModified(e)) return;
     e.preventDefault();
+    // The arrow keys walk on from the card that holds focus.
+    focusCard(card, { preventScroll: true });
     selectProject(
         getRequiredAttribute(card, 'data-project-card'),
+    );
+}
+
+// Up and down walk the cards as the list draws them,
+// stopping at either end. Each step opens its project,
+// except where opening would cost the person something: an
+// open form, an unsaved slider, or a phone's scroll away
+// from the list. There only focus moves, and Enter opens.
+function onCardKey(e: KeyboardEvent): void {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (isModified(e) || !projectListEl) return;
+    if (!(e.target instanceof Element)) return;
+    const card = e.target.closest('[data-project-card]');
+    if (!card) return;
+    e.preventDefault();
+    const cards = $$('[data-project-card]', projectListEl);
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    const at = cards.findIndex((each) => each === card);
+    const next = cards[at + step];
+    if (next === undefined) return;
+    focusCard(next, {});
+    if (
+        matchMedia(MOBILE_MEDIA_QUERY).matches
+        || projectHoldsInput()
+    ) {
+        return;
+    }
+    selectProject(
+        getRequiredAttribute(next, 'data-project-card'),
     );
 }
 

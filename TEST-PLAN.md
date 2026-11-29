@@ -553,7 +553,7 @@ limit that note already names.
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
 | D. Core: Ideas Workflow | 39 |
-| E. Core: Projects | 15 |
+| E. Core: Projects | 16 |
 | F. Tools | 73 |
 | F2. Workbox | 39 |
 | FS. Flow Statistics | 9 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **405** |
+| **Total** | **406** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 405 distinct
+The per-section table above counts 406 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -2981,6 +2981,19 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/browser/projects.test.ts 'the projects page
        fits a 900px viewport'; exploratory — the phone
        scroll
+
+- [ ] **E15 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open project move one
+  card at a time and stop at either end. Move an objective
+  slider without saving, focus a card, and press an arrow.
+  PASS: focus moves, and the panel and the slider stay.
+  The same holds while the edit form is open; on a phone
+  the arrows move focus only.
+  Pin: tests/browser/projects.test.ts 'the arrow keys
+       walk the cards and open them';
+       tests/browser/projects.test.ts 'the arrow keys keep
+       an unsaved slider'; exploratory — the open form and
+       the phone width
 
 ---
 
@@ -8191,7 +8204,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | B | 30 | | | | | |
 | C | 9 | | | | | |
 | D | 39 | | | | | |
-| E | 15 | | | | | |
+| E | 16 | | | | | |
 | F | 73 | | | | | |
 | F2 | 39 | | | | | |
 | FS | 9 | | | | | |
