@@ -73,9 +73,9 @@ export class DashboardObjectiveProjectsPresenter {
                 <span class="score-row-label">
                     <a class="score-row-link" href="${
                         buildPageUrl(
-                            'project-detail',
+                            'projects',
                             {
-                                projectId: item.projectId,
+                                id: item.projectId,
                             },
                         )}">${item.title}</a>
                 </span>

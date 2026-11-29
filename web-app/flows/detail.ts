@@ -986,8 +986,8 @@ function bindBackButton(
                     pageState.projectId();
                 if (pid) {
                     void leaveTo(
-                        'project-detail',
-                        { projectId: pid },
+                        'projects',
+                        { id: pid },
                     );
                 } else {
                     void leaveTo('flows');

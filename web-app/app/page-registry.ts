@@ -134,18 +134,6 @@ export const PAGE_REGISTRY: Record<
         cssBundles: ['pages-projects'],
         loader: () => import('../projects/index.ts'),
     },
-    'project-detail': {
-        organizationScoped: true,
-        title: 'Project Detail',
-        layout: 'sidebar',
-        sidebarKey: 'projects',
-        sourceDir: 'projects',
-        sourceFile: 'detail',
-        icon: iconFolderKanban,
-        searchable: false,
-        cssBundles: ['pages-projects'],
-        loader: () => import('../projects/project-panel.ts'),
-    },
     records: {
         organizationScoped: true,
         title: 'Records',

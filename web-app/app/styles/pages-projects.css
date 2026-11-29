@@ -1,4 +1,111 @@
-/* Projects: list, detail. */
+/* Projects: the list beside the open project. */
+
+.projects-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+}
+
+[data-project-card][aria-current="true"] {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: -2px;
+}
+
+/* Beside the open project the cards are narrow: the metrics
+    take their own line under the title, score, and ring. */
+.projects-columns [data-project-card] > div {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.projects-columns .project-metric-grid {
+    order: 1;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+/* The project's title, state, and buttons stay in view
+    while the rest scrolls. */
+.project-panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-bottom: var(--space-3);
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+/* The title, and its input while editing, take the width
+    the buttons leave. */
+.project-panel-head .project-title-slot {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+#project-edit-title {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+/* Wide enough for both sides: the panel stays under
+    layout.css's 4rem sticky .top-header and scrolls on its
+    own when a project is taller than the window. */
+@media (min-width: 1024px) {
+    .projects-columns {
+        grid-template-columns:
+            minmax(0, min(26rem, 40%)) minmax(0, 1fr);
+    }
+
+    .project-panel {
+        position: sticky;
+        top: calc(4rem + var(--space-8));
+        align-self: start;
+        max-height: calc(100vh - 4rem - 2 * var(--space-8));
+        overflow-y: auto;
+    }
+}
+
+/* Stacked, the page scrolls: the heading sticks under the
+    top header, 4rem, or the phone's 3.5rem. */
+@media (max-width: 1023px) {
+    .project-panel-head {
+        top: 4rem;
+        padding-top: var(--space-2);
+    }
+}
+
+@media (max-width: 767px) {
+    .project-panel-head {
+        top: 3.5rem;
+    }
+
+    .project-panel {
+        scroll-margin-top: calc(3.5rem + var(--space-2));
+    }
+}
+
+/* A narrow panel stacks the metrics, the dates, and each
+    objective's parts. */
+.project-panel {
+    container-type: inline-size;
+}
+
+@container (max-width: 34rem) {
+    .project-panel .score-grid,
+    .project-panel .project-summary-slot .grid-cols-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .project-objective-row {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "name"
+            "gauge"
+            "slider"
+            "caption";
+    }
+}
 
 .action-bar {
     display: flex;
@@ -122,10 +229,6 @@
     .project-metric-grid {
         grid-template-columns: 1fr;
     }
-}
-
-.detail-grid-spaced {
-    gap: var(--space-8);
 }
 
 .metric-cell {

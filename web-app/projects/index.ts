@@ -1,5 +1,5 @@
 import {
-    $, $required, getRequiredAttribute,
+    $, $$, $required, getRequiredAttribute,
 } from '../app/dom.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
 import {
@@ -9,7 +9,17 @@ import {
 import { subscribeOnce } from '../../client/channels.ts';
 import { handlePageLoadError } from '../app/page-loader.ts';
 import { ICON_SIZE, iconFolderKanban } from '../app/icons.ts';
-import { navigateTo } from '../app/navigation.ts';
+import { showToast } from '../app/toast.ts';
+import { getHref, putAddress } from
+    '../app/adapters/location.ts';
+import { projectAddress } from '../app/project-address.ts';
+import {
+    initProjectPanel,
+    openProject,
+    openProjectId,
+    projectIsEditing,
+    reloadProject,
+} from './project-panel.ts';
 import {
     getProjects,
     projectOf,
@@ -48,6 +58,10 @@ let scoreMap: Map<string, ScoreRow> = new Map();
 let projectListEl: HTMLElement | null = null;
 let projectBadgesEl: HTMLElement | null = null;
 let projectSortControlsEl: HTMLElement | null = null;
+let panelEl: HTMLElement | null = null;
+
+const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
+const EDITING_NOTICE = 'Save or cancel your changes first';
 
 async function loadScoreMap(
     ctx: RequestContext,
@@ -61,10 +75,16 @@ async function loadScoreMap(
     );
 }
 
-export async function init(): Promise<void> {
+export async function init(
+    params?: Record<string, string>,
+): Promise<void> {
     const listEl = $required(
         '#projects-list', document,
     );
+    panelEl = $required('#project-panel', document);
+    // The named project's read, so the page is ready once
+    // both sides have painted.
+    let opened: Promise<void> = Promise.resolve();
 
     const ctx = sessionContext();
     await loadInto({
@@ -82,7 +102,7 @@ export async function init(): Promise<void> {
             scoreMap = scores;
             return projects;
         },
-        retry: init,
+        retry: () => init(params),
         emptyState: {
             icon: iconFolderKanban(ICON_SIZE['2xl'], ''),
             title: 'No Projects Yet',
@@ -93,27 +113,34 @@ export async function init(): Promise<void> {
                 href: '../ideas/create.html',
             },
             onEmpty: () => {
+                panelEl?.classList.add('hidden');
                 subscribeOnce(
-                    subscribeProjectChanges, init,
+                    subscribeProjectChanges,
+                    () => init(params),
                     err => handlePageLoadError('projects', err),
                 );
             },
         },
-        onData: projects => onProjectsLoaded(
-            projects, listEl, ctx,
-        ),
+        onData: projects => {
+            opened = onProjectsLoaded(
+                projects, listEl, params,
+            );
+        },
     });
+    await opened;
 }
 
-async function onProjectsLoaded(
+// The address names the project to open; with none named, or
+// one not listed, the first card opens.
+function onProjectsLoaded(
     projects: Project[],
     listEl: HTMLElement,
-    ctx: RequestContext,
+    params: Record<string, string> | undefined,
 ): Promise<void> {
     // scoreMap already filled by the boot fetch wave.
-    // ctx is retained for the drag-reorder / subscriber
-    // wiring below that still needs a live context.
-    void ctx;
+    const panel = $required('#project-panel', document);
+    panel.classList.remove('hidden');
+    initProjectPanel(panel, signal);
 
     projectState =
         buildInitialProjectListState(projects);
@@ -139,44 +166,13 @@ async function onProjectsLoaded(
         );
     }
     listEl.addEventListener(
-        'click',
-        e => onCardClick(e),
+        'click', onCardClick,
         { signal },
     );
 
-    subscribeProjectChanges(async () => {
-        const refreshCtx = sessionContext();
-        const [refreshedProjects, scores] =
-            await Promise.all([
-                getProjects(refreshCtx),
-                loadScoreMap(refreshCtx),
-            ]);
-        projectState = applyProjectListUpdate(
-            projectState!, refreshedProjects,
-        );
-        scoreMap = scores;
-        rerenderProjects();
-    });
-
-    subscribeProjectScoreChanges(async () => {
-        const col = await getProjectsScoreColumn(
-            sessionContext(),
-        );
-        scoreMap = new Map(
-            col.map(s => [s.projectId, s]),
-        );
-        rerenderProjects();
-    });
-
-    subscribeObjectiveChanges(async () => {
-        const col = await getProjectsScoreColumn(
-            sessionContext(),
-        );
-        scoreMap = new Map(
-            col.map(s => [s.projectId, s]),
-        );
-        rerenderProjects();
-    });
+    subscribeProjectChanges(() => void refresh());
+    subscribeProjectScoreChanges(() => void refreshScores());
+    subscribeObjectiveChanges(() => void refreshScores());
 
     initDragReorder(
         listEl,
@@ -200,6 +196,68 @@ async function onProjectsLoaded(
             );
         },
     );
+
+    const named = params?.id;
+    const id = named !== undefined && isListed(named)
+        ? named
+        : firstCardId();
+    if (id === null) return Promise.resolve();
+    const opened = openProject(id);
+    markOpenProject();
+    return opened;
+}
+
+function isListed(id: string): boolean {
+    return projectState?.projects.some(
+        p => p.idForLink() === id,
+    ) ?? false;
+}
+
+function firstCardId(): string | null {
+    if (!projectListEl) return null;
+    const card = $('[data-project-card]', projectListEl);
+    return card === null
+        ? null
+        : getRequiredAttribute(card, 'data-project-card');
+}
+
+// A write here or in another tab: list again, then read the
+// open project again. One that is gone gives way to the
+// first card, unless its form is open.
+async function refresh(): Promise<void> {
+    const ctx = sessionContext();
+    const [projects, scores] = await Promise.all([
+        getProjects(ctx),
+        loadScoreMap(ctx),
+    ]);
+    projectState = applyProjectListUpdate(
+        projectState!, projects,
+    );
+    scoreMap = scores;
+    rerenderProjects();
+    const open = openProjectId();
+    if (open !== null && isListed(open)) {
+        await reloadProject();
+        return;
+    }
+    if (projectIsEditing()) return;
+    const first = firstCardId();
+    if (first === null) {
+        panelEl?.replaceChildren();
+        return;
+    }
+    putAddress(projectAddress(getHref(), first));
+    const opened = openProject(first);
+    markOpenProject();
+    await opened;
+}
+
+// A score or an objective changed: the cards' impact and the
+// open project's objectives follow.
+async function refreshScores(): Promise<void> {
+    scoreMap = await loadScoreMap(sessionContext());
+    rerenderProjects();
+    await reloadProject();
 }
 
 function rerenderProjects(): void {
@@ -214,7 +272,53 @@ function rerenderProjects(): void {
             projectSortControlsEl,
         );
     }
+    // A repaint replaces the cards: a card whose link held
+    // focus hands it to its project's card.
+    const focused = focusedCardId();
     presenter.renderList(projectListEl!);
+    if (focused !== null) {
+        const card = cardOf(focused);
+        if (card) focusCard(card, { preventScroll: true });
+    }
+    markOpenProject();
+}
+
+function focusedCardId(): string | null {
+    const active = document.activeElement;
+    if (
+        !(active instanceof Element)
+        || !projectListEl?.contains(active)
+    ) return null;
+    return active.closest('[data-project-card]')
+        ?.getAttribute('data-project-card') ?? null;
+}
+
+function cardOf(id: string): HTMLElement | undefined {
+    if (!projectListEl) return undefined;
+    return $$('[data-project-card]', projectListEl).find(
+        (card) =>
+            card.getAttribute('data-project-card') === id,
+    );
+}
+
+function focusCard(card: Element, options: FocusOptions): void {
+    card.querySelector<HTMLElement>('a[href]')?.focus(options);
+}
+
+// The card whose project the panel holds carries
+// aria-current; no other card does.
+function markOpenProject(): void {
+    if (!projectListEl) return;
+    const openId = openProjectId();
+    for (
+        const card of $$('[data-project-card]', projectListEl)
+    ) {
+        if (card.getAttribute('data-project-card') === openId) {
+            card.setAttribute('aria-current', 'true');
+        } else {
+            card.removeAttribute('aria-current');
+        }
+    }
 }
 
 function onSortClick(e: MouseEvent): void {
@@ -247,23 +351,43 @@ function onBadgeClick(e: MouseEvent): void {
     rerenderProjects();
 }
 
+// A plain click on a card opens its project in the panel; a
+// modified click on its title follows the link, as any link
+// does.
 function onCardClick(e: MouseEvent): void {
     if (
         !(e.target instanceof Element)
     ) return;
-    // Real links navigate themselves, and
-    // the reorder handle is not navigation.
-    if (e.target.closest(
-        'a[href], .drag-handle',
-    )) return;
+    // The reorder handle is not navigation.
+    if (e.target.closest('.drag-handle')) return;
     const card = e.target
         .closest<HTMLElement>(
             '[data-project-card]',
         );
     if (!card) return;
-    navigateTo('project-detail', {
-        projectId: getRequiredAttribute(
-            card, 'data-project-card',
-        ),
-    });
+    if (e.target.closest('a[href]') && isModified(e)) return;
+    e.preventDefault();
+    selectProject(
+        getRequiredAttribute(card, 'data-project-card'),
+    );
+}
+
+// An open form is never dropped by picking another project.
+function selectProject(id: string): void {
+    if (id !== openProjectId()) {
+        if (projectIsEditing()) {
+            showToast(EDITING_NOTICE, 'info');
+            return;
+        }
+        void openProject(id);
+        putAddress(projectAddress(getHref(), id));
+        markOpenProject();
+    }
+    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
+        panelEl?.scrollIntoView({ block: 'start' });
+    }
+}
+
+function isModified(e: MouseEvent | KeyboardEvent): boolean {
+    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }

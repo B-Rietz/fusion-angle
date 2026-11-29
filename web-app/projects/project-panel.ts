@@ -1,13 +1,11 @@
 import {
     $, $$, $button, $input,
     $inputRequired, $required,
-    isFormField,
+    createElement, isFormField,
 } from '../app/dom.ts';
 import { showToast } from '../app/toast.ts';
-import {
-    createPageAbort,
-    bindPageListeners,
-} from '../app/page-lifecycle.ts';
+import { bindPageListeners } from
+    '../app/page-lifecycle.ts';
 import {
     extractErrorMessage,
     reportFault,
@@ -16,7 +14,7 @@ import {
     makeFieldKeyValidator,
 } from '../app/field-key-validator.ts';
 import {
-    buildSkeleton, buildErrorState,
+    buildSkeleton, loadInto,
 } from '../app/loading-states.ts';
 import { setHtml } from '../app/safe-html.ts';
 import { log } from '../app/logger.ts';
@@ -34,18 +32,15 @@ import {
     postProjectStateChange,
     getFlowsByProject,
     postFlowCreation,
-    subscribeProjectChanges,
     type RequestContext,
     getProjectScoring,
     postProjectBaselineScoring,
     postProjectActualMeasurement,
-    subscribeProjectScoreChanges,
     getActiveObjectives,
     getObjectives,
     getCurrentObjectiveDefinitions,
     getObjectiveRevisionsByObjective,
     getObjectiveLifecycleEvents,
-    subscribeObjectiveChanges,
     postProjectApproval,
     postProjectArchival,
     validateProjectForApproval,
@@ -75,7 +70,11 @@ import {
     ProjectScoreHistoryPresenter,
 } from '../app/presenters/index.ts';
 
-const { signal } = createPageAbort();
+// The Projects page's right side: one project at a time,
+// read and painted in place beside the list. Each open takes
+// a new host element, so a read that lands after another
+// project was opened paints into a detached node and changes
+// nothing.
 
 type PageState =
     | {
@@ -93,9 +92,12 @@ type PageState =
     };
 
 let state: PageState | null = null;
-let pageContainer:
-    HTMLElement | null = null;
-let currentProjectId: string | null = null;
+let projectId: string | null = null;
+let panelEl: HTMLElement | null = null;
+let host: HTMLElement | null = null;
+// A change landed while the edit form was open: the form
+// stays, and closing it reads the project again.
+let stale = false;
 
 const FIELDS: ReadonlySet<ProjectFieldKey> =
     new Set([
@@ -185,27 +187,129 @@ function holdProject(
     if (state) state = { ...state, message };
 }
 
-async function refreshProjectDetail(
-): Promise<void> {
-    if (
-        !state
-        || !pageContainer
-        || currentProjectId === null
-    ) {
-        return;
-    }
-    const ctx = sessionContext();
-    const data = await loadProjectDetailData(
-        currentProjectId, ctx,
+// The events are bound once, to the panel and the dialogs
+// no repaint replaces.
+export function initProjectPanel(
+    panel: HTMLElement, signal: AbortSignal,
+): void {
+    panelEl = panel;
+    host = null;
+    projectId = null;
+    state = null;
+    stale = false;
+    bindPageListeners(panel, {
+        click: e => onClick(e),
+        input: e => onInput(e),
+        change: e => onInput(e),
+        keydown: e => onContainerKeydown(e),
+    }, signal);
+    document.addEventListener(
+        'keydown',
+        e => onDocumentKeydown(e),
+        { signal },
     );
-    state = {
-        kind: 'reading',
-        view: data.view,
-        message: data.message,
-        flows: data.flows,
-    };
-    rerender();
-    await paintActionBarAndObjectives(data);
+    $required('#approve-dialog', document).addEventListener(
+        'click',
+        e => onConfirmClick(
+            e, 'approve', postProjectApproval,
+        ),
+        { signal },
+    );
+    $required('#archive-dialog', document).addEventListener(
+        'click',
+        e => onConfirmClick(
+            e, 'archive', postProjectArchival,
+        ),
+        { signal },
+    );
+    $required('#history-dialog', document).addEventListener(
+        'click',
+        (e) => {
+            const target = e.target;
+            if (target instanceof Element) {
+                handleDialogClick(target, e);
+            }
+        },
+        { signal },
+    );
+}
+
+export function openProjectId(): string | null {
+    return projectId;
+}
+
+// Whether the edit form is open, whose typed values opening
+// another project would drop.
+export function projectIsEditing(): boolean {
+    return state?.kind === 'editing';
+}
+
+// Whether anything typed or dragged here is unsaved.
+export function projectHoldsInput(): boolean {
+    return projectIsEditing()
+        || (host !== null && slidersMoved(host));
+}
+
+export async function openProject(id: string): Promise<void> {
+    if (panelEl === null) {
+        throw new Error(
+            'projects: a project opened before the panel',
+        );
+    }
+    projectId = id;
+    state = null;
+    stale = false;
+    const next = createElement('div');
+    host = next;
+    panelEl.replaceChildren(next);
+    // A project opens at its top, wherever the panel's own
+    // scroll left the last one.
+    panelEl.scrollTop = 0;
+    const ctx = sessionContext();
+    let painted: Promise<void> = Promise.resolve();
+    await loadInto({
+        container: next,
+        skeleton: buildSkeleton('detail', 4),
+        fetch: () => loadProjectDetailData(id, ctx),
+        retry: () => void openProject(id),
+        onData: data => {
+            if (host !== next) return;
+            state = {
+                kind: 'reading',
+                view: data.view,
+                message: data.message,
+                flows: data.flows,
+            };
+            buildPresenter().renderShell(next);
+            painted = paintActionBarAndObjectives(next, data);
+        },
+    });
+    await painted;
+}
+
+// A write changed the open project: read it again and
+// repaint. An open edit form keeps its fields and the head
+// they were read from; the actions and objectives repaint.
+export async function reloadProject(): Promise<void> {
+    const id = projectId;
+    const at = host;
+    if (id === null || at === null || state === null) return;
+    const data = await loadProjectDetailData(
+        id, sessionContext(),
+    );
+    if (host !== at || state === null) return;
+    if (state.kind === 'editing') {
+        stale = true;
+    } else {
+        state = {
+            kind: 'reading',
+            view: data.view,
+            message: data.message,
+            flows: data.flows,
+        };
+        rerender();
+    }
+    await paintActionBarAndObjectives(at, data);
 }
 
 function buildPresenter():
@@ -227,277 +331,62 @@ function buildPresenter():
 }
 
 function rerender(): void {
-    if (!pageContainer) return;
+    if (!host) return;
     buildPresenter()
-        .renderUpdate(pageContainer);
+        .renderUpdate(host);
     reconcileActionBarVisibility();
 }
 
 function reconcileActionBarVisibility(): void {
+    if (!host) return;
     const editing = state?.kind === 'editing';
     for (const sel of [
         '#project-review-actions',
         '#project-lifecycle-actions',
     ]) {
-        const el = $(sel, document);
+        const el = $(sel, host);
         if (el) el.classList.toggle('hidden', editing);
     }
 }
 
-export async function init(
-    params?: Record<string, string>,
-): Promise<void> {
-    const projectId = params?.projectId;
-    if (!projectId) {
-        navigateTo('projects');
-        return;
-    }
-    currentProjectId = projectId;
-
-    const container = $required(
-        '#project-detail-content', document,
-    );
-    pageContainer = container;
-    bindStableListeners(container);
-    setHtml(
-        container, buildSkeleton('detail', 4),
-    );
-
-    let data: ProjectDetailData;
-    try {
-        const ctx = sessionContext();
-        data = await loadProjectDetailData(
-            projectId, ctx,
-        );
-    } catch (err) {
-        log.error(
-            'project detail load failed',
-            'projects', err,
-        );
-        setHtml(
-            container,
-            buildErrorState(
-                'Failed to load project'
-                + ' details. The project'
-                + ' may not exist.',
-                'Try Again',
-            ),
-        );
-        $('[data-retry-btn]', container)
-            ?.addEventListener(
-                'click',
-                () => init(params),
-                { signal },
-            );
-        return;
-    }
-
+// Back to reading, from Cancel or Escape.
+function closeEditForm(): void {
+    if (!state || state.kind !== 'editing') return;
     state = {
         kind: 'reading',
-        view: data.view,
-        message: data.message,
-        flows: data.flows,
+        view: state.view,
+        message: state.message,
+        flows: state.flows,
     };
-    buildPresenter().renderShell(container);
-
-    subscribeProjectChanges(
-        () => void refreshProjectDetail(),
-    );
-    subscribeProjectScoreChanges(
-        () => void refreshProjectDetail(),
-    );
-    subscribeObjectiveChanges(
-        () => void refreshProjectDetail(),
-    );
-
-    await paintActionBarAndObjectives(data);
-
-    const onActionClick = async (
-        e: Event,
-    ): Promise<void> => {
-        const action =
-            (e.target as HTMLElement)
-                .closest('[data-action]')
-                ?.getAttribute('data-action');
-        const ctx = sessionContext();
-        if (action === 'approve') {
-            openApproveConfirmation();
-        } else if (action === 'archive') {
-            openArchiveConfirmation();
-        } else if (
-            action === 'view-history'
-        ) {
-            await openHistoryModal(
-                ctx, projectId,
-            );
-        }
-    };
-    $('#project-review-actions', document)!
-        .addEventListener(
-            'click', onActionClick, { signal },
-        );
-    $('#project-lifecycle-actions', document)!
-        .addEventListener(
-            'click', onActionClick, { signal },
-        );
-
-    $('#approve-dialog', document)!.addEventListener(
-        'click',
-        async (e) => {
-            const target = e.target as Element;
-            if (handleDialogClick(target, e)) return;
-            const action = target
-                .closest('[data-action]')
-                ?.getAttribute('data-action');
-            if (action === 'confirm-approve') {
-                if (!state) return;
-                const ctx = sessionContext();
-                try {
-                    holdProject(await postProjectApproval(
-                        ctx, state.message,
-                    ));
-                    closeDialog('approve');
-                } catch (err) {
-                    const message = extractErrorMessage(err);
-                    showToast(message, 'error');
-                    closeDialog('approve');
-                    throw err;
-                }
-            }
-        },
-        { signal },
-    );
-
-    $('#archive-dialog', document)!
-        .addEventListener(
-        'click',
-        async (e) => {
-            const target = e.target as Element;
-            if (handleDialogClick(target, e)) return;
-            const action = target
-                .closest('[data-action]')
-                ?.getAttribute('data-action');
-            if (action === 'confirm-archive') {
-                if (!state) return;
-                const ctx = sessionContext();
-                try {
-                    holdProject(await postProjectArchival(
-                        ctx, state.message,
-                    ));
-                    closeDialog('archive');
-                } catch (err) {
-                    const message = extractErrorMessage(err);
-                    showToast(message, 'error');
-                    closeDialog('archive');
-                    throw err;
-                }
-            }
-        },
-        { signal },
-    );
-
-    $('#history-dialog', document)!.addEventListener(
-        'click',
-        (e) => {
-            const target = e.target;
-            if (target instanceof Element) {
-                handleDialogClick(target, e);
-            }
-        },
-        { signal },
-    );
-
-    $('#project-objectives-section', document)!
-        .addEventListener(
-        'click',
-        async (e) => {
-            const action =
-                (e.target as HTMLElement)
-                    .closest('[data-action]')
-                    ?.getAttribute('data-action');
-            if (action === 'save-objectives') {
-                await handleSaveObjectives(
-                    projectId,
-                );
-            }
-        },
-        { signal },
-    );
-
-    $('#project-objectives-section', document)!
-        .addEventListener(
-        'input',
-        (e) => {
-            const target = e.target as HTMLElement;
-            if (!target.matches(
-                'input[type="range"]',
-            )) return;
-            const row = target.closest(
-                '.project-objective-row',
-            );
-            if (!row) return;
-            const sliderContainer = target.closest(
-                '.project-objective-slider',
-            );
-            const valueEl = sliderContainer
-                ? $('.slider-value', sliderContainer)
-                : null;
-            if (valueEl) {
-                const v = Number(
-                    (target as HTMLInputElement)
-                        .value,
-                );
-                const sign = v > 0 ? '+' : '';
-                valueEl.textContent = sign
-                    + String(v);
-            }
-            const section = $(
-                '#project-objectives-section',
-                document,
-            );
-            if (!section) return;
-            const sliders = $$(
-                'input[type="range"]', section,
-            );
-            let dirty = false;
-            sliders.forEach(s => {
-                const inp =
-                    s as HTMLInputElement;
-                if (inp.disabled) return;
-                const initial = Number(
-                    inp.dataset['initialValue'],
-                );
-                const value = Number(inp.value);
-                if (value !== initial) {
-                    dirty = true;
-                }
-            });
-            const saveBtn = $button(
-                '[data-action="save-objectives"]',
-                section,
-            );
-            if (saveBtn) {
-                saveBtn.disabled = !dirty;
-            }
-        },
-        { signal },
-    );
+    rerender();
+    if (stale) {
+        stale = false;
+        void reloadProject();
+    }
 }
 
-function bindStableListeners(
-    container: HTMLElement,
-): void {
-    bindPageListeners(container, {
-        click: e => onClick(e),
-        input: e => onInput(e),
-        change: e => onInput(e),
-        keydown: e => onContainerKeydown(e),
-    }, signal);
-    document.addEventListener(
-        'keydown',
-        e => onDocumentKeydown(e),
-        { signal },
-    );
+async function onConfirmClick(
+    e: Event,
+    dialog: 'approve' | 'archive',
+    write: typeof postProjectApproval,
+): Promise<void> {
+    const target = e.target as Element;
+    if (handleDialogClick(target, e as MouseEvent)) return;
+    const action = target
+        .closest('[data-action]')
+        ?.getAttribute('data-action');
+    if (action !== 'confirm-' + dialog) return;
+    if (!state) return;
+    const ctx = sessionContext();
+    try {
+        holdProject(await write(ctx, state.message));
+        closeDialog(dialog);
+    } catch (err) {
+        const message = extractErrorMessage(err);
+        showToast(message, 'error');
+        closeDialog(dialog);
+        throw err;
+    }
 }
 
 function onClick(
@@ -512,7 +401,35 @@ function onClick(
     if (handleFlowCardClick(e, target)) {
         return;
     }
+    if (handleScoringActions(target)) {
+        return;
+    }
     handleProjectActions(target);
+}
+
+// The action bar's buttons and the objectives' Save.
+function handleScoringActions(target: Element): boolean {
+    if (!state) return false;
+    const action = target
+        .closest('[data-action]')
+        ?.getAttribute('data-action');
+    const id = state.view.idForLink();
+    switch (action) {
+        case 'approve':
+            openApproveConfirmation();
+            return true;
+        case 'archive':
+            openArchiveConfirmation();
+            return true;
+        case 'view-history':
+            void openHistoryModal(sessionContext(), id);
+            return true;
+        case 'save-objectives':
+            void handleSaveObjectives(id);
+            return true;
+        default:
+            return false;
+    }
 }
 
 function handleFlowCardClick(
@@ -548,9 +465,6 @@ function handleProjectActions(
     );
     if (!action) return;
     switch (action) {
-        case 'back':
-            navigateTo('projects');
-            return;
         case 'edit':
             if (state.kind !== 'reading') {
                 return;
@@ -567,16 +481,7 @@ function handleProjectActions(
             rerender();
             return;
         case 'cancel':
-            if (state.kind !== 'editing') {
-                return;
-            }
-            state = {
-                kind: 'reading',
-                view: state.view,
-                message: state.message,
-                flows: state.flows,
-            };
-            rerender();
+            closeEditForm();
             return;
         case 'save':
             void handleSave();
@@ -592,10 +497,15 @@ function handleProjectActions(
 function onInput(
     e: Event,
 ): void {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (target.matches('input[type="range"]')) {
+        onSliderInput(target as HTMLInputElement);
+        return;
+    }
     if (!state || state.kind !== 'editing') {
         return;
     }
-    const target = e.target;
     if (!isFormField(target)) return;
     const field = target.getAttribute(
         'data-project-field',
@@ -608,6 +518,40 @@ function onInput(
             [field]: target.value,
         },
     };
+}
+
+// A dragged objective slider reads out its signed value, and
+// Save enables while any slider sits off the value it was
+// painted with.
+function onSliderInput(slider: HTMLInputElement): void {
+    const row = slider.closest('.project-objective-row');
+    if (!row || !host) return;
+    const sliderContainer = slider.closest(
+        '.project-objective-slider',
+    );
+    const valueEl = sliderContainer
+        ? $('.slider-value', sliderContainer)
+        : null;
+    if (valueEl) {
+        const v = Number(slider.value);
+        const sign = v > 0 ? '+' : '';
+        valueEl.textContent = sign + String(v);
+    }
+    const saveBtn = $button(
+        '[data-action="save-objectives"]', host,
+    );
+    if (saveBtn) {
+        saveBtn.disabled = !slidersMoved(host);
+    }
+}
+
+function slidersMoved(container: HTMLElement): boolean {
+    return $$('input[type="range"]', container).some(s => {
+        const input = s as HTMLInputElement;
+        return !input.disabled
+            && Number(input.value)
+                !== Number(input.dataset['initialValue']);
+    });
 }
 
 function onContainerKeydown(
@@ -638,19 +582,14 @@ function onDocumentKeydown(
         return;
     }
     e.preventDefault();
-    state = {
-        kind: 'reading',
-        view: state.view,
-        message: state.message,
-        flows: state.flows,
-    };
-    rerender();
+    closeEditForm();
 }
 
 async function handleSave(): Promise<void> {
     if (!state || state.kind !== 'editing') {
         return;
     }
+    const at = host;
     const projectId = state.view.idForLink();
     const held = state.message;
     const ctx = sessionContext();
@@ -711,9 +650,11 @@ async function handleSave(): Promise<void> {
         );
         return;
     }
+    if (host !== at || at === null) return;
+    stale = false;
     state = reduceProjectSave(data);
     rerender();
-    await paintActionBarAndObjectives(data);
+    await paintActionBarAndObjectives(at, data);
 }
 
 async function handleNewFlowSubmit(
@@ -760,12 +701,13 @@ async function handleNewFlowSubmit(
 // held rows. Only getCurrentObjectiveDefinitions is a
 // dependent follow-up fetch (needs active objective ids).
 async function paintActionBarAndObjectives(
+    at: HTMLElement,
     data: Pick<
         ProjectDetailData,
         'view' | 'active' | 'scoring'
     >,
 ): Promise<void> {
-    const pid = currentProjectId;
+    const pid = projectId;
     if (!pid) return;
     const ctx = sessionContext();
     const { active, scoring, view } = data;
@@ -773,6 +715,7 @@ async function paintActionBarAndObjectives(
         await getCurrentObjectiveDefinitions(
             ctx, active.map(m => m.body().toValue().id),
         );
+    if (host !== at) return;
     const latestBaselines = latestPerPair(
         scoring.baseline,
     );
@@ -799,7 +742,7 @@ async function paintActionBarAndObjectives(
         objectiveNames,
     );
     const reviewEl =
-        $('#project-review-actions', document);
+        $('#project-review-actions', at);
     if (reviewEl) {
         setHtml(
             reviewEl,
@@ -807,7 +750,7 @@ async function paintActionBarAndObjectives(
         );
     }
     const lifecycleEl =
-        $('#project-lifecycle-actions', document);
+        $('#project-lifecycle-actions', at);
     if (lifecycleEl) {
         setHtml(
             lifecycleEl,
@@ -820,7 +763,7 @@ async function paintActionBarAndObjectives(
         stateValue,
     );
     const objEl =
-        $('#project-objectives-section', document);
+        $('#project-objectives-section', at);
     if (objEl) {
         setHtml(objEl, objSection.buildSection());
     }
@@ -829,8 +772,8 @@ async function paintActionBarAndObjectives(
 async function handleSaveObjectives(
     projectId: string,
 ): Promise<void> {
-    const section = $(
-        '#project-objectives-section', document,
+    const section = host && $(
+        '#project-objectives-section', host,
     );
     if (!section) return;
     const rows = $$(
@@ -924,12 +867,12 @@ function openArchiveConfirmation(): void {
 
 async function openHistoryModal(
     ctx: RequestContext,
-    projectId: string,
+    openId: string,
 ): Promise<void> {
     // Wave 1: scoring + lifecycle + member map.
     const [scoring, allLifecycle, memberMap] =
         await Promise.all([
-            getProjectScoring(ctx, projectId),
+            getProjectScoring(ctx, openId),
             getObjectiveLifecycleEvents(ctx),
             getMemberMap(ctx),
         ]);
@@ -977,6 +920,8 @@ async function openHistoryModal(
             revisions, lifecycle, resolver,
             memberId => memberName(memberMap, memberId),
         );
+    // Another project may have been opened while it read.
+    if (projectId !== openId) return;
     const bodyEl =
         $('#history-modal-body', document);
     if (bodyEl) {

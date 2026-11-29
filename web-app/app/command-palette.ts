@@ -222,8 +222,8 @@ export function projectToSearchItem(
         icon: iconFolderKanban(
             ICON_SIZE.base, '',
         ),
-        href: buildPageUrl('project-detail', {
-            projectId: project.idForLink(),
+        href: buildPageUrl('projects', {
+            id: project.idForLink(),
         }),
     };
 }

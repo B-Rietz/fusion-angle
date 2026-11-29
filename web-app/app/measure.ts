@@ -83,7 +83,6 @@ const RECORDED_ARCH: Record<typeof Deno.build.arch, string> = {
 // Detail pages whose URL must be scraped from a list page.
 const DETAIL_FROM_LIST: Record<string, string> = {
     'idea-detail': 'ideas',
-    'project-detail': 'projects',
     'flow-detail': 'flows',
     'record-detail': 'records',
     'member-detail': 'members',

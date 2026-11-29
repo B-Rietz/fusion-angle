@@ -108,9 +108,7 @@ Deno.test(
             html.indexOf('Beta') < html.indexOf('Alpha'),
         );
         const beta = sliceRow(html, 'p-b');
-        const href = buildPageUrl('project-detail', {
-            projectId: 'p-b',
-        });
+        const href = buildPageUrl('projects', { id: 'p-b' });
         assert(beta.includes('href="' + href + '"'));
         assertMatch(
             beta,
