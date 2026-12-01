@@ -3955,6 +3955,42 @@ Off the critical path; each with its oracle.
   no base named it is cut at the main checkout's HEAD;
   a base that names no branch is refused before
   anything is created.
+- Other routes into a stuck canvas gesture.
+  `bindInteractions`
+  (`web-app/app/flow-interactions.ts:418`) listens for
+  no `pointercancel` or `lostpointercapture`, and its
+  `pointerup` handler returns early when no
+  `svg.flow-canvas` is in the wrap (`:711-712`), so a
+  gesture that ends with no pointer-up reaching the
+  canvas leaves the machine mid-gesture, where it
+  ignores Space and every pushed state. Undo and Redo
+  by keyboard mid-drag (`web-app/flows/detail.ts:376`,
+  `:392`, bound at `:2094`) build from the presenter's
+  snapshot, which holds the gesture-start state. Both
+  were read, not demonstrated. Oracle: a Layer 2 test
+  ends a node drag with no pointer-up reaching the
+  canvas, presses Space, and finds pan toggled and no
+  move stored that the person did not finish; a
+  second presses Undo mid-drag and finds the same.
+- Back into `/` after a header switch has no Layer 2
+  pin. The `pageswap` skip
+  (`web-app/app/adapters/location.ts:33-45`) reads only
+  the destination, so it also covers Back from the
+  Dashboard into `/`, which raised the same uncaught
+  `InvalidStateError` in the review's probe. Only the
+  unit tests in `tests/adapters-location.test.ts` hold
+  it, and the evidence is Chrome 158 alone. Oracle: a
+  Layer 2 test switches organization from the header,
+  presses Back on the Dashboard, and collects no
+  `Runtime.exceptionThrown` from any document on the
+  way.
+- `claimedByName` is a dead field. Both inbox item
+  types declare it
+  (`web-app/app/presenters/workbox-inbox.ts:98`,
+  `:200`), `toItem` always sets it null (`:487`), and
+  no presenter renders it; three test files still
+  build it. Oracle: `grep -rn claimedByName web-app/`
+  finds nothing and Layer 1 is green.
 
 ## Sequencing
 
