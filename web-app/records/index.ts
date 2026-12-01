@@ -294,6 +294,8 @@ function onCardKey(e: KeyboardEvent): void {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     if (isModified(e) || !listEl) return;
     if (!(e.target instanceof Element)) return;
+    // The reorder handle's arrows move its card.
+    if (e.target.closest('.drag-handle')) return;
     const card = e.target.closest('[data-record-card]');
     if (!card) return;
     e.preventDefault();

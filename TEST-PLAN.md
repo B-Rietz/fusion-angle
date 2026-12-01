@@ -7922,10 +7922,14 @@ K30 only describes.
   card at a time and stop at either end. Press Edit,
   focus a card, and press Down. PASS: focus moves and the
   form stays. On a phone the arrows move focus only.
+  Focus a card's reorder handle and press Down. PASS: the
+  card moves down one slot and the open record stays.
   Pin: tests/browser/records.test.ts 'the arrow keys walk
        the cards and open them';
        tests/browser/records.test.ts 'the arrow keys leave
-       an open form alone'; exploratory — the phone width
+       an open form alone'; tests/browser/records.test.ts
+       'the arrow keys on a reorder handle move its card
+       and open nothing'; exploratory — the phone width
 
 ## J. Teardown
 

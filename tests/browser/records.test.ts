@@ -405,3 +405,34 @@ Deno.test('a record is archived from the panel', async () => {
     });
 });
 
+const CARD_ORDER = `[...document.querySelectorAll(`
+    + `'[data-record-card]')]`
+    + `.map(c => c.dataset.recordCard).join()`;
+
+// A handle's arrows reorder, as
+// tests/browser/list-reorder.test.ts pins for projects;
+// they are not the walk.
+Deno.test(
+    'the arrow keys on a reorder handle move its card and'
+    + ' open nothing',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const second = await secondRecord(origin);
+            await openRecords(page, origin);
+            await page.evaluate(
+                `document.querySelector(`
+                + `'${card(SEED_RECORD_TYPE_ID)} .drag-handle')`
+                + `.focus()`,
+            );
+            await page.key('ArrowDown');
+            await page.until(
+                `${CARD_ORDER} === ${JSON.stringify(
+                    [second, SEED_RECORD_TYPE_ID].join(),
+                )}`,
+                'the card moved down',
+            );
+            assertStrictEquals(await addressId(page), null);
+            await untilPanelNames(page, 'Customer Profile');
+        });
+    },
+);
