@@ -213,9 +213,9 @@ function onProjectsLoaded(
 }
 
 function isListed(id: string): boolean {
-    return projectState?.projects.some(
+    return projectState!.projects.some(
         p => p.idForLink() === id,
-    ) ?? false;
+    );
 }
 
 function firstCardId(): string | null {
