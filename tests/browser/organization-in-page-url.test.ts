@@ -14,9 +14,10 @@ import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 const browser = useBrowser();
 // Seed index 0, so a Stark idea.
 const STARK_IDEA = 'YvOylAxOjQcgmNmsSoVBPQ';
-// Wayne's seeded approved idea, "Automated Report
-// Generation".
-const WAYNE_IDEA = 'WurwPqXxGtLhRAoCEcPzfQ';
+// The second idea on Wayne's list. The panel opens the first
+// card unasked, so only a later one shows the address chose.
+const WAYNE_IDEA = 'pYmalQFqpoXdbpYAJfOswA';
+const WAYNE_IDEA_TITLE = 'Real-time Analytics Dashboard';
 const WAYNE_IDEA_QUERY = 'id=' + WAYNE_IDEA
     + '&organization=' + ORGANIZATION_TWO;
 // A Wayne-only member of the seed.
@@ -135,10 +136,11 @@ Deno.test(
                 ORGANIZATION_TWO,
             );
             await page.until<boolean>(
-                `${CONTENT_TEXT}.includes(${JSON.stringify(
-                    'Automated Report Generation',
-                )})`,
-                'the Wayne idea',
+                `document.querySelector('#idea-panel h2')`
+                + `?.textContent.trim() === ${
+                    JSON.stringify(WAYNE_IDEA_TITLE)
+                }`,
+                'the Wayne idea open',
             );
             assertStrictEquals(
                 await page.evaluate<string>(ADDRESS_ORGANIZATION),
