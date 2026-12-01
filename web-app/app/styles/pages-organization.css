@@ -54,13 +54,6 @@
     padding: var(--space-2) var(--space-4);
 }
 
-/* The narrow column wraps an invitee's line, so the
-   address and the expiry are never cut off. */
-.organization-layout #sent-invitations-box .truncate {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
 @media (min-width: 768px) {
     .organization-stats {
         flex: 0 1 auto;

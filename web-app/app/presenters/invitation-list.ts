@@ -114,11 +114,11 @@ function buildSentRow(inv: SentInvitation): SafeHtml {
             'card p-4 flex items-center gap-4'
         }" data-invitation-id="${inv.id}">
             <div class="flex-fill min-w-0">
-                <p class="font-medium truncate">
+                <p class="font-medium break-anywhere">
                     ${sentInviteeTitle(inv)}
                 </p>
                 <p class="${
-                    'text-xs text-muted truncate'
+                    'text-xs text-muted break-anywhere'
                 }">${sentInviteeSub(inv)}</p>
             </div>
             ${stateBadge(inv.state)}

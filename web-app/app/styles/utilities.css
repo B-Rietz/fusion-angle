@@ -101,6 +101,7 @@
 .overflow-hidden { overflow: hidden; }
 .overflow-visible { overflow: visible; }
 .break-all { word-break: break-all; }
+.break-anywhere { overflow-wrap: anywhere; }
 
 /* Position */
 .relative { position: relative; }
