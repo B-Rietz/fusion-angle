@@ -96,7 +96,7 @@ export class CardPicker {
     // hands it to its item's card, if that is still drawn.
     repaintCards(repaint: () => void): void {
         const active = document.activeElement;
-        const held = active instanceof Element
+        const held = active !== null
             && this.#picking.list.contains(active)
             ? active.closest<HTMLElement>(this.#cardSelector())
             : null;
