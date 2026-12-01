@@ -3939,6 +3939,22 @@ Off the critical path; each with its oracle.
   standard caching headers (`Cache-Control: no-store`).
   Oracle: a test fetches each such response and page
   and asserts the header, red when one lacks it.
+- `./bin/worktree-add` cuts every branch from the main
+  checkout's HEAD. It takes a slug alone, so a spec
+  that names a feature branch or its worktree as its
+  base still starts on `master`: `walk-remediation`,
+  planned against `combined-89-96` (`2b31729b2`), was
+  cut 189 commits behind it and had to be rebased
+  before its first task. Take the base where one is
+  named, a branch or the worktree that holds it, as a
+  second slug under the first's rule, so it carries no
+  path and no option; keep the main checkout's HEAD
+  where none is. Oracle: a test in a repository of its
+  own adds a worktree naming a feature branch and
+  finds the new branch cut at that branch's tip; with
+  no base named it is cut at the main checkout's HEAD;
+  a base that names no branch is refused before
+  anything is created.
 
 ## Sequencing
 
