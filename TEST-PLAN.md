@@ -5092,8 +5092,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        with an id opens that work order';
        tests/browser/workbox-box.test.ts 'the Records
        page's work order link opens it in the workbox';
-       tests/workbox-address.test.ts 'closing removes the
-       id and keeps the rest';
+       tests/item-address.test.ts 'closing removes the id
+       and keeps the rest';
        tests/presenter-workbox-inbox.test.ts 'a row's
        title links to the workbox with its id';
        exploratory — the modified click's new tab

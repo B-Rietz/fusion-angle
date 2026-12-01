@@ -63,8 +63,11 @@ import {
 } from '../app/presenters/index.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
-import { workOrderAddress } from
-    '../app/workbox-address.ts';
+import {
+    addressWithout,
+    itemAddress,
+} from '../app/item-address.ts';
+import { CardPicker } from '../app/card-picker.ts';
 import {
     firstWorkOrder,
     nextWorkOrder,
@@ -79,7 +82,8 @@ const { signal } = createPageAbort();
 // The pause after the last keystroke before the search
 // sends its QUERY.
 const SEARCH_PAUSE_MS = 200;
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
+// Where pages-workbox.css gives the header its phone grid.
+const PHONE_HEADER_QUERY = '(max-width: 767px)';
 
 const NO_FILTER: InboxFilter = { kind: 'none' };
 
@@ -96,12 +100,14 @@ type InboxView =
     | { readonly kind: 'failed' };
 
 // The page's three regions — the pills, the lists, and the
-// box that holds the open work order — and the box itself.
+// box that holds the open work order — the box itself, and
+// the picker that hears the lists.
 type WorkboxPage = {
     readonly pills: HTMLElement;
     readonly lists: HTMLElement;
     readonly box: HTMLElement;
     readonly workOrderBox: WorkOrderBox;
+    readonly picker: CardPicker;
 };
 
 let inboxRows: InboxRows | null = null;
@@ -170,11 +176,23 @@ export async function init(
             sentOnId = id;
         },
     }, signal);
+    const picker = new CardPicker({
+        list: listsEl,
+        panel: boxEl,
+        cardAttribute: 'data-work-order-card',
+        openId: () => workOrderBox.openId(),
+        holdsInput: () => workOrderBox.holdsEdits(),
+        // Opening never claims, and the box tells the page.
+        pick: (id) => {
+            workOrderBox.open(id, 'person');
+        },
+    }, signal);
     const page: WorkboxPage = {
         pills: pillsEl,
         lists: listsEl,
         box: boxEl,
         workOrderBox,
+        picker,
     };
     bindRegions(page, searchEl, ctx);
     // The address names the work order to open: a reload
@@ -209,12 +227,6 @@ function bindRegions(
 ): void {
     page.pills.addEventListener('click', (e) => {
         onPillClick(e, page, searchEl, ctx);
-    }, { signal });
-    page.lists.addEventListener('click', (e) => {
-        onRowClick(e, page.workOrderBox);
-    }, { signal });
-    page.lists.addEventListener('keydown', (e) => {
-        onRowKey(e, page);
     }, { signal });
 }
 
@@ -270,7 +282,7 @@ function searchText(searchEl: HTMLInputElement): string {
 // available one, so a phone's stacked order is the DOM's
 // own.
 function bindPhoneOrder(): void {
-    const phone = matchMedia(MOBILE_MEDIA_QUERY);
+    const phone = matchMedia(PHONE_HEADER_QUERY);
     followPhoneOrder(phone.matches);
     phone.addEventListener('change', e => {
         followPhoneOrder(e.matches);
@@ -513,16 +525,19 @@ function paintInbox(
             workboxPillsOf(flowNames, lists), pressed,
         ),
     );
-    paintLists(page.lists, buildInboxLists(
+    const content = buildInboxLists(
         inboxSectionsOf(lists, pressed),
         filterOf(inboxView),
         pressed,
         stepTimes,
-    ));
+    );
+    page.picker.repaintCards(() => {
+        setHtml(page.lists, content);
+    });
     const taken = releasedAway || (listChanged && wasDrawn);
     listChanged = false;
     keepOneOpen(page, taken, releasedAway);
-    markOpenRow(page.lists, page.workOrderBox.openId());
+    page.picker.markOpen();
 }
 
 // A pill or a search: the person's own change to the lists.
@@ -613,30 +628,6 @@ function closeSentOn(page: WorkboxPage, sent: string): void {
     passedOver = sent;
 }
 
-// A repaint replaces the rows: a row whose link held focus
-// hands it to its work order's row, if that is still drawn.
-function paintLists(
-    listsEl: HTMLElement,
-    content: SafeHtml,
-): void {
-    const active = document.activeElement;
-    const held = active instanceof Element
-        && listsEl.contains(active)
-        ? active.closest('[data-work-order-card]')
-        : null;
-    const heldId = held === null
-        ? null
-        : getRequiredAttribute(held, 'data-work-order-card');
-    setHtml(listsEl, content);
-    if (heldId === null) return;
-    $$('[data-work-order-card]', listsEl)
-        .find((card) =>
-            card.getAttribute('data-work-order-card')
-                === heldId)
-        ?.querySelector<HTMLElement>('a[href]')
-        ?.focus({ preventScroll: true });
-}
-
 // A repaint replaces the pill buttons: the one that held
 // focus hands it to the pill that takes its place.
 function paintPills(
@@ -694,81 +685,6 @@ function onPillClick(
     paintInbox(page, false);
 }
 
-// The row whose work order the box holds carries
-// aria-current; no other row does.
-function markOpenRow(
-    listsEl: HTMLElement,
-    openId: string | null,
-): void {
-    for (const card of $$('[data-work-order-card]', listsEl)) {
-        if (
-            card.getAttribute('data-work-order-card')
-                === openId
-        ) {
-            card.setAttribute('aria-current', 'true');
-        } else {
-            card.removeAttribute('aria-current');
-        }
-    }
-}
-
-// A plain click opens the row's work order in the box; a
-// modified click on its title follows the link, as any
-// link does.
-function onRowClick(e: MouseEvent, box: WorkOrderBox): void {
-    if (!(e.target instanceof Element)) return;
-    const card = e.target.closest('[data-work-order-card]');
-    if (!card) return;
-    if (e.target.closest('a[href]') && isModified(e)) {
-        return;
-    }
-    e.preventDefault();
-    // The arrow keys walk on from the row that holds focus.
-    focusRow(card, { preventScroll: true });
-    box.open(
-        getRequiredAttribute(card, 'data-work-order-card'),
-        'person',
-    );
-}
-
-// Up and down walk the rows as the left box draws them,
-// stopping at either end. Each step opens its row, except
-// where opening would cost the person something: typed
-// values the box would drop, or a phone's scroll away from
-// the list. There only focus moves, and Enter opens.
-function onRowKey(e: KeyboardEvent, page: WorkboxPage): void {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (isModified(e)) return;
-    if (!(e.target instanceof Element)) return;
-    const card = e.target.closest('[data-work-order-card]');
-    if (!card) return;
-    e.preventDefault();
-    const cards = $$('[data-work-order-card]', page.lists);
-    const step = e.key === 'ArrowDown' ? 1 : -1;
-    const at = cards.findIndex((each) => each === card);
-    const next = cards[at + step];
-    if (next === undefined) return;
-    focusRow(next, {});
-    if (
-        matchMedia(MOBILE_MEDIA_QUERY).matches
-        || page.workOrderBox.holdsEdits()
-    ) {
-        return;
-    }
-    page.workOrderBox.open(
-        getRequiredAttribute(next, 'data-work-order-card'),
-        'person',
-    );
-}
-
-function focusRow(card: Element, options: FocusOptions): void {
-    card.querySelector<HTMLElement>('a[href]')?.focus(options);
-}
-
-function isModified(e: MouseEvent | KeyboardEvent): boolean {
-    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
-}
-
 // The open work order marks its row. The address names the
 // one the person opened; on a phone their open scrolls to
 // the box, and their transition's close back to the lists.
@@ -781,14 +697,13 @@ function onWorkOrderOpened(
     // on is the move: nothing opens after it.
     sentOnId = null;
     if (by === 'person') passedOver = null;
-    putAddress(workOrderAddress(
-        getHref(), by === 'person' ? id : null,
-    ));
-    markOpenRow(page.lists, id);
-    if (
-        by === 'person'
-        && matchMedia(MOBILE_MEDIA_QUERY).matches
-    ) {
+    putAddress(
+        by === 'person' && id !== null
+            ? itemAddress(getHref(), id)
+            : addressWithout(getHref(), 'id'),
+    );
+    page.picker.markOpen();
+    if (by === 'person' && page.picker.panelIsUnder()) {
         (id === null ? page.lists : page.box)
             .scrollIntoView({ block: 'start' });
     }
