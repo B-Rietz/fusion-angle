@@ -132,8 +132,8 @@ feeds payables, invoicing, approvals.
 A SOC 1 Type II report is what those auditors rely on.
 They also test IT general controls:
 
-- Access: approved grants, quarterly reviews, same-day
-  removal.
+- Access: granted on approval, reviewed quarterly,
+  removed the same day.
 - Change management: every production change approved
   by an authorized person, tested, and deployed by a
   separate step. Approval lives in the pull request, not
