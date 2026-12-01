@@ -2346,8 +2346,13 @@ gone.
        field lands in the write payload the Save
        button builds); tests/adapters-ideas.test.ts
        'putIdea persists changes' (decides the write
-       persists via a fresh read); exploratory — the
-       live toast and the return to view mode
+       persists via a fresh read);
+       tests/browser/ideas.test.ts 'a save returns the
+       panel to reading and reads its idea once'
+       (decides the return to view mode with the saved
+       title, and that the save's change notice starts
+       the one read of the saved idea); exploratory —
+       the live toast
 
 (No manual browser case for an idea whose submission
 was never recorded — a create that lost its second

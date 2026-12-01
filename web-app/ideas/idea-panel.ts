@@ -408,14 +408,13 @@ async function handleSave(): Promise<void> {
     }
     showToast('Idea saved', 'success');
     // The panel goes on holding this idea, so its next write
-    // latches the head this save made. It returns to reading
-    // and reads the idea again, with any submission the save
-    // recorded.
+    // latches the head this save made. It returns to reading;
+    // the change notice the save sent reads the idea again,
+    // with any submission the save recorded.
     if (!state || host !== at) return;
     state = {
         kind: 'reading',
         view: { ...state.view, idea: ideaOf(saved) },
     };
     rerender();
-    await reloadIdea();
 }

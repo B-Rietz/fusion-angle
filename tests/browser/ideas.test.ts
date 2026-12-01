@@ -7,6 +7,7 @@ import { generateIdentifier } from
 import { apiRequest } from '../http-fixtures.ts';
 import {
     adminToken,
+    stays,
     useBrowser,
     withAdminPage,
     type Origin,
@@ -18,6 +19,8 @@ import { registryUrl } from
 const browser = useBrowser();
 const PANEL_TITLE = `document.querySelector(`
     + `'#idea-panel h2')?.textContent.trim()`;
+// How long a save's requests are watched for one more.
+const SAVE_SETTLED_MS = 1_000;
 
 // An idea of the given title, waiting for review.
 async function putIdeaInReview(
@@ -72,6 +75,15 @@ function isCurrent(page: Page, id: string): Promise<boolean> {
         `document.querySelector('[data-idea-card="${id}"]')`
         + `.getAttribute('aria-current') === 'true'`,
     );
+}
+
+// The requests the page has finished for one idea's own
+// document, its PUT and its GETs, since the resource
+// timings were last cleared.
+function ideaRequests(id: string): string {
+    return `performance.getEntriesByType('resource')`
+        + `.filter(e => new URL(e.name).pathname`
+        + `.endsWith('/ideas/${id}')).length`;
 }
 
 Deno.test(
@@ -198,6 +210,40 @@ Deno.test(
             await page.ready('ideas');
             await untilPanelNames(page, 'Return here');
             assertStrictEquals(await addressId(page), id);
+        });
+    },
+);
+
+Deno.test(
+    'a save returns the panel to reading and reads its'
+    + ' idea once',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const id = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card]')`
+                + `.getAttribute('data-idea-card')`,
+            );
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            await page.evaluate(`(() => {
+                const title = document.querySelector(
+                    '#idea-edit-title');
+                title.value = 'Saved title';
+                title.dispatchEvent(
+                    new Event('input', { bubbles: true }));
+                performance.clearResourceTimings();
+                return true;
+            })()`);
+            await page.click('#idea-save-btn');
+            await page.waitFor('#idea-edit-btn');
+            await untilPanelNames(page, 'Saved title');
+            // The save's PUT, then the one read its change
+            // notice starts.
+            await page.until(
+                `${ideaRequests(id)} === 2`, 'the save and a read',
+            );
+            await stays(page, ideaRequests(id), SAVE_SETTLED_MS);
         });
     },
 );
