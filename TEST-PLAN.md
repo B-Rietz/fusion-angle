@@ -2205,9 +2205,7 @@ covering the D20–D24 run between them.
   visible. PASS: clicking it navigates to
   `ideas/create.html`.
   Pin: exploratory — the live button and navigation
-       (no CLI or browser test exercises
-       `web-app/ideas/index.ts`'s page-level click
-       handler)
+       (no CLI or browser test clicks the button)
 
 ### Idea Create Form (`ideas/create.html`)
 

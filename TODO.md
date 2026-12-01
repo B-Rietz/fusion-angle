@@ -1817,10 +1817,9 @@ Off the critical path; each with its oracle.
     objectives' (`:99-120`, `:121-142`), outside the
     shared `loadInto` helper, whose own error state is
     pinned (`tests/loading-states.test.ts:79`)
-  - The "New Idea" button, the create-form Cancel, and
-    the convert-page back button — each a click then
-    `navigateTo` (D4, D9, D34) — Layer 2; no test drives
-    any click handler on any ideas page
+  - The "New Idea" button and the create-form Cancel —
+    each a click then `navigateTo` (D4, D9) — Layer 2; no
+    test clicks either
   - A live drag on any list but projects — the ideas list
     (D36, D37) and an objective row (K6) — and a new
     objective's own "appears at bottom" placement (K2) —
