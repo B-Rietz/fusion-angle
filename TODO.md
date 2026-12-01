@@ -4039,6 +4039,32 @@ Off the critical path; each with its oracle.
   standard caching headers (`Cache-Control: no-store`).
   Oracle: a test fetches each such response and page
   and asserts the header, red when one lacks it.
+- An MCP server over the API, so an agent works the
+  API with its rules built in rather than relearned
+  from the documentation page each time. It signs in
+  as the web app does (`postPasswordLogin`,
+  `client/authentication.ts`), scopes to an
+  organization by token exchange
+  (`client/organization-session.ts`) and refreshes on
+  the cookie line (`client/session-refresh.ts`); a
+  program with no person signs in as a service under
+  `client_credentials` (`api/authentication.ts`).
+  Every request mints its Operation-ID; a create is
+  `If-None-Match: *` and a change latches on the held
+  etag, as `client/ideas.ts` does. Tools: status,
+  organizations, a read of any path under the
+  organization, idea create and edit, conversion with
+  one baseline per active objective, and a
+  spreadsheet import of ideas in two steps, a preview
+  that writes nothing and an apply. The import mints
+  each idea's id from the organization, sheet and
+  title, so a second apply stores nothing. A working
+  copy runs outside this repository
+  (github.com/B-Rietz/fusion-angle-mcp: Deno, stdio,
+  one runtime dependency, an xlsx reader). Oracle: an
+  MCP client lists the tools and reads an
+  organization's ideas, and an import applied twice
+  against the memory backend stores each row once.
 
 ## Sequencing
 
