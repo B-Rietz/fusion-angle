@@ -4796,6 +4796,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        attribute values';
        tests/presenter-workbox-detail.test.ts 'the box
        shows one of its two views';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
        tests/browser/workbox-box.test.ts 'the History tab
        keeps typed values and stays through rows';
        exploratory — the relative-timestamp formatting, a

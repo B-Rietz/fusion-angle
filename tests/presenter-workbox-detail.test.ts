@@ -1295,3 +1295,24 @@ Deno.test('the box shows one of its two views', () => {
     assert(!history.includes('<details'));
 });
 
+const COMPLETE_NOTE = 'This work order is complete';
+
+Deno.test('a complete work order\'s Review view says so', () => {
+    const graph = makeFlowGraph();
+    const complete = makePresenter({
+        graph,
+        workOrder: makeWorkOrder(graph, { nodeId: 'n-2' }),
+        transitions: [
+            makeCreation({ id: 't-1', toNodeId: 'n-2' }),
+        ],
+    }).buildPage('review').toString();
+    assertStringIncludes(
+        complete.slice(
+            complete.indexOf('id="tab-review"'),
+            complete.indexOf('id="tab-history"'),
+        ),
+        COMPLETE_NOTE,
+    );
+    const open = makePresenter().buildPage('review').toString();
+    assert(!open.includes(COMPLETE_NOTE));
+});
