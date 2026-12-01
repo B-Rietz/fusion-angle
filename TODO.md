@@ -501,13 +501,13 @@ Off the critical path; each with its oracle.
   the head's `state`, or a PUT whose `flow_graph` drops the
   head's `state`, is refused at the gate.
 - The Send Back feedback textarea is discarded.
-  `web-app/app/presenters/idea.ts:437-452` renders
+  `web-app/app/presenters/idea.ts:425-440` renders
   `<textarea id="approval-send-back-feedback">` in the
   Send Back dialog — its id split across a
   concatenation (`'approval-send-back' + '-feedback'`),
   so a grep for the whole id finds not even the render,
   and `grep -rn "\-feedback'"` finds no read: the confirm path
-  (`web-app/ideas/detail.ts:292-309` → `transitionIdea`
+  (`web-app/ideas/idea-panel.ts:303-320` → `transitionIdea`
   → `postIdeaStateChange`) has no feedback parameter, so
   whatever a reviewer types is thrown away. No
   TEST-PLAN case claims the feedback survives. Oracle: a
@@ -657,7 +657,7 @@ Off the critical path; each with its oracle.
   (`RequestError.response`, `shared/http-errors.ts`),
   yet a page that holds a message
   and is refused keeps the stale head
-  (`web-app/ideas/detail.ts`, `web-app/ideas/index.ts`,
+  (`web-app/ideas/idea-panel.ts`, `web-app/ideas/index.ts`,
   `web-app/projects/detail.ts`,
   `web-app/projects/index.ts`,
   `web-app/records/record-panel.ts`,
@@ -961,8 +961,8 @@ Off the critical path; each with its oracle.
   handler; it asserts that window is no longer than the
   bound the operator rules, red today at any bound
   under about 250 ms idle.
-- Restore an archived idea. Archive on the idea detail
-  page is one-way: `ideaIsVisible`
+- Restore an archived idea. Archive in the Ideas
+  page's panel is one-way: `ideaIsVisible`
   (`shared/types.ts:1747`) drops `archived` from the
   list, and no page lists or reactivates an archived
   idea, where objectives have Reactivate. The PUT
@@ -1845,10 +1845,9 @@ Off the critical path; each with its oracle.
     objectives' (`:99-120`, `:121-142`), outside the
     shared `loadInto` helper, whose own error state is
     pinned (`tests/loading-states.test.ts:79`)
-  - The "New Idea" button, the create-form Cancel, and
-    the convert-page back button — each a click then
-    `navigateTo` (D4, D9, D34) — Layer 2; no test drives
-    any click handler on any ideas page
+  - The "New Idea" button and the create-form Cancel —
+    each a click then `navigateTo` (D4, D9) — Layer 2; no
+    test clicks either
   - A live drag on any list but projects — the ideas list
     (D36, D37) and an objective row (K6) — and a new
     objective's own "appears at bottom" placement (K2) —
@@ -1874,7 +1873,7 @@ Off the critical path; each with its oracle.
     `projects/detail.html?projectId=<id>` (E3) — Layer 1,
     a `buildPageUrl('project-detail', { projectId })`
     case in `tests/navigation.test.ts`, whose detail-page
-    cases name only `idea-detail` and `idea-create`
+    cases carry no `projectId`
   - The project detail page's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
@@ -2296,13 +2295,6 @@ Off the critical path; each with its oracle.
     firing on a real reload (SV4) — Layer 2, reloading a
     signed-in page and confirming no bounce; only the
     server-side refresh grant is pinned
-  - The ideas page's populated-list cross-tab re-render —
-    `onIdeasLoaded`'s own `subscribeIdeaChanges` call
-    (SV8b) — Layer 1, extending
-    `tests/ideas-empty-subscribe.test.ts` with a
-    non-empty initial load that still hears the bell;
-    only the empty-list re-init branch is decided, and
-    the walk never reaches it
   - The pre-navigation staleness itself (SV10) — Layer 2,
     a third test in `tests/browser/two-jars.test.ts`: B
     sits on `ideas/`, A writes, B's DOM is unchanged

@@ -530,15 +530,10 @@ export async function init(
             },
         );
 
-        const goBack =
-            params?.['from'] === 'detail'
-                ? () => navigateTo(
-                    'idea-detail',
-                    { ideaId },
-                )
-                : () => navigateTo(
-                    'ideas',
-                );
+        // Back to the list, with this idea open beside it.
+        const goBack = () => navigateTo(
+            'ideas', { id: ideaId },
+        );
         $required(
             '#convert-back-to-ideas',
             document,

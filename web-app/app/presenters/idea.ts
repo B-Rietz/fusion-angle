@@ -150,6 +150,8 @@ export function ideaPatchFromDraft(
     };
 }
 
+// The Ideas page's open idea. Its title, state, and buttons
+// stay in view (pages-ideas.css); the fields scroll beneath.
 function buildShell(
     container: HTMLElement,
 ): void {
@@ -157,27 +159,13 @@ function buildShell(
 <div class="idea-detail-host">
     <div class="entity">
         <div class="${
-            'flex items-start'
+            'idea-panel-head flex flex-wrap items-start'
             + ' justify-between gap-4 mb-6'
         }">
-            <div class="${
-                'flex items-center gap-4'
-            }">
-                <button
-                    class="${
-                        'btn btn-ghost'
-                        + ' btn-icon'
-                    }"
-                    id="idea-back-btn"
-                    data-idea-action="back"
-                    aria-label="Back">
-                    ${iconArrowLeft(ICON_SIZE.xl, '')}
-                </button>
-                <div class="idea-title-slot">
-                </div>
+            <div class="idea-title-slot min-w-0">
             </div>
             <div class="${
-                'flex items-center gap-2'
+                'flex flex-wrap items-center gap-2'
                 + ' idea-actions-slot'
             }"></div>
         </div>
@@ -219,13 +207,13 @@ function buildReadonlyTitleSection(
             'flex flex-wrap items-center'
             + ' gap-3 mb-2'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl'
                 + ' font-display'
                 + ' font-bold'
             }">
                 ${idea.titleText()}
-            </h1>
+            </h2>
             <span class="${
                 'badge '
                 + cfg.className
@@ -717,11 +705,8 @@ export class IdeaPresenter {
         }">
             <a href="${
                 buildPageUrl(
-                    'idea-detail',
-                    {
-                        ideaId: this.#idea
-                            .idForLink(),
-                    },
+                    'ideas',
+                    { id: this.#idea.idForLink() },
                 )
             }">${this.#idea.titleText()}</a>
         </h3>

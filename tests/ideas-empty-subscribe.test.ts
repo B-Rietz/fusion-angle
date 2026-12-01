@@ -59,7 +59,7 @@ function makeListStub(): {
     };
 }
 
-function makeCreateButtonStub(): {
+function makeHideableStub(): {
     classList: {
         add: (c: string) => void;
         remove: (c: string) => void;
@@ -104,7 +104,9 @@ Deno.test(
             string, unknown
         >;
         const listStub = makeListStub();
-        const createButton = makeCreateButtonStub();
+        const createButton = makeHideableStub();
+        // The open idea's panel: the empty list hides it.
+        const panel = makeHideableStub();
         const win = {
             fusionAngleDataChannel: CHANNEL_NAME,
             addEventListener: () => {},
@@ -117,6 +119,7 @@ Deno.test(
             }),
             querySelector: (sel: string) => {
                 if (sel === '#ideas-list') return listStub;
+                if (sel === '#idea-panel') return panel;
                 if (sel === '#create-idea-btn') {
                     return createButton;
                 }
@@ -173,6 +176,10 @@ Deno.test(
                 createButton.classList.contains('hidden'),
                 'the empty render hides the header'
                 + ' create button',
+            );
+            assert(
+                panel.classList.contains('hidden'),
+                'the empty render hides the idea panel',
             );
             // Another tab writes an idea. The raw
             // ctx.PUT pair is the wire idea creation
@@ -267,6 +274,11 @@ Deno.test(
                 !createButton.classList.contains('hidden'),
                 'the populated re-init shows the header'
                 + ' create button again',
+            );
+            assert(
+                !panel.classList.contains('hidden'),
+                'the populated re-init shows the idea'
+                + ' panel again',
             );
         } finally {
             arrival.close();

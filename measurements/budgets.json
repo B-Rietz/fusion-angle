@@ -29,9 +29,6 @@
     "idea-create": {
         "readyMs": 32
     },
-    "idea-detail": {
-        "readyMs": 41
-    },
     "ideas": {
         "readyMs": 33
     },

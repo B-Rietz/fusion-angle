@@ -1,5 +1,5 @@
 import {
-    $required, isFormField,
+    createElement, isFormField,
 } from '../app/dom.ts';
 import {
     IdeaPresenter,
@@ -10,10 +10,7 @@ import {
     type IdeaDraftFields,
 } from '../app/presenters/index.ts';
 import { showToast } from '../app/toast.ts';
-import {
-    createPageAbort,
-    bindPageListeners,
-} from '../app/page-lifecycle.ts';
+import { bindPageListeners } from '../app/page-lifecycle.ts';
 import { reportFault } from '../app/error-helpers.ts';
 import { log } from '../app/logger.ts';
 import {
@@ -32,7 +29,6 @@ import {
     postIdeaStateChange,
     putIdea,
     putIdeaGenesisSubmission,
-    subscribeIdeaChanges,
     type IdeaWithSubmission,
 } from '../../client/index.ts';
 import { sessionContext } from '../app/client.ts';
@@ -41,9 +37,12 @@ import { documentFieldsOf } from '../../shared/types.ts';
 import type { HttpMessage } from
     '../../shared/http-message/http-message.ts';
 
-const { signal } = createPageAbort();
+// The Ideas page's right side: one idea at a time, read and
+// painted in place beside the list. Each open takes a new
+// host element, so a read that lands after another idea was
+// opened paints into a detached node and changes nothing.
 
-type PageState =
+type PanelState =
     | {
         kind: 'reading';
         view: IdeaWithSubmission;
@@ -54,8 +53,10 @@ type PageState =
         draft: IdeaDraftFields;
     };
 
-let state: PageState | null = null;
-let pageContainer: HTMLElement | null = null;
+let state: PanelState | null = null;
+let ideaId: string | null = null;
+let panelEl: HTMLElement | null = null;
+let host: HTMLElement | null = null;
 
 const FIELDS: ReadonlySet<IdeaFieldKey> =
     new Set([
@@ -110,6 +111,80 @@ const TRANSITION_CONFIG:
     },
 };
 
+// The events are bound once, to the panel no repaint
+// replaces.
+export function initIdeaPanel(
+    panel: HTMLElement, signal: AbortSignal,
+): void {
+    panelEl = panel;
+    host = null;
+    ideaId = null;
+    state = null;
+    bindPageListeners(panel, {
+        click: e => onClick(e),
+        input: e => onInput(e),
+        keydown: e => onContainerKeydown(e),
+    }, signal);
+    document.addEventListener(
+        'keydown',
+        e => onDocumentKeydown(e),
+        { signal },
+    );
+}
+
+export function openIdeaId(): string | null {
+    return ideaId;
+}
+
+// Whether the edit form is open, whose typed values opening
+// another idea would drop.
+export function ideaIsEditing(): boolean {
+    return state?.kind === 'editing';
+}
+
+export async function openIdea(id: string): Promise<void> {
+    if (panelEl === null) {
+        throw new Error('ideas: an idea opened before the panel');
+    }
+    ideaId = id;
+    state = null;
+    const next = createElement('div');
+    host = next;
+    panelEl.replaceChildren(next);
+    // An idea opens at its top, wherever the panel's own
+    // scroll left the last one.
+    panelEl.scrollTop = 0;
+    const ctx = sessionContext();
+    await loadInto({
+        container: next,
+        skeleton: buildSkeleton('detail', 1),
+        fetch: () => getIdea(ctx, id),
+        retry: () => void openIdea(id),
+        onData: view => {
+            if (host !== next) return;
+            state = { kind: 'reading', view };
+            buildPresenter().renderShell(next);
+        },
+    });
+}
+
+// A write changed the open idea: read it again and repaint,
+// unless its edit form is open.
+export async function reloadIdea(): Promise<void> {
+    const id = ideaId;
+    const at = host;
+    if (
+        id === null || at === null
+        || state?.kind !== 'reading'
+    ) return;
+    const fresh = await getIdea(sessionContext(), id);
+    if (host !== at || state?.kind !== 'reading') return;
+    state = { kind: 'reading', view: fresh };
+    rerender();
+}
+
+// The idea stays open in its new state: the list and the
+// panel repaint from the change notice the write sends.
 async function transitionIdea(
     held: HttpMessage<IdeaEntity>,
     toState: IdeaTransition,
@@ -129,7 +204,6 @@ async function transitionIdea(
         cfg.successToast,
         cfg.successVariant,
     );
-    navigateTo('ideas');
 }
 
 function buildPresenter():
@@ -149,67 +223,9 @@ function buildPresenter():
 }
 
 function rerender(): void {
-    if (!pageContainer) return;
+    if (!host) return;
     buildPresenter()
-        .renderUpdate(pageContainer);
-}
-
-export async function init(
-    params?: Record<string, string>,
-): Promise<void> {
-    const ideaId = params?.ideaId;
-    if (!ideaId) {
-        navigateTo('ideas');
-        return;
-    }
-
-    const container = $required(
-        '#idea-detail-content', document,
-    );
-    pageContainer = container;
-
-    const ctx = sessionContext();
-    await loadInto({
-        container,
-        skeleton: buildSkeleton('detail', 4),
-        fetch: () => getIdea(ctx, ideaId),
-        retry: () => init(params),
-        onData: view => {
-            state = { kind: 'reading', view };
-            buildPresenter()
-                .renderShell(container);
-            bindStableListeners(container);
-
-            subscribeIdeaChanges(async () => {
-                if (
-                    !pageContainer || !state
-                ) return;
-                const fresh = await getIdea(
-                    sessionContext(), ideaId,
-                );
-                state = {
-                    kind: 'reading',
-                    view: fresh,
-                };
-                rerender();
-            });
-        },
-    });
-}
-
-function bindStableListeners(
-    container: HTMLElement,
-): void {
-    bindPageListeners(container, {
-        click: e => onClick(e),
-        input: e => onInput(e),
-        keydown: e => onContainerKeydown(e),
-    }, signal);
-    document.addEventListener(
-        'keydown',
-        e => onDocumentKeydown(e),
-        { signal },
-    );
+        .renderUpdate(host);
 }
 
 function onClick(
@@ -237,11 +253,8 @@ function handleIdeaActions(
         'data-idea-action',
     );
     if (!action) return false;
-    const ideaId = state.view.idea.idForLink();
+    const id = state.view.idea.idForLink();
     switch (action) {
-        case 'back':
-            navigateTo('ideas');
-            return true;
         case 'edit':
             if (state.kind !== 'reading') {
                 return true;
@@ -269,9 +282,7 @@ function handleIdeaActions(
             void handleSave();
             return true;
         case 'convert':
-            navigateTo('idea-convert', {
-                ideaId, from: 'detail',
-            });
+            navigateTo('idea-convert', { ideaId: id });
             return true;
         case 'submit-review':
             void transitionIdea(
@@ -359,6 +370,7 @@ async function handleSave(): Promise<void> {
     if (!state || state.kind !== 'editing') {
         return;
     }
+    const at = host;
     const patch = ideaPatchFromDraft(
         state.draft,
     );
@@ -394,13 +406,15 @@ async function handleSave(): Promise<void> {
         );
         return;
     }
-    // The page goes on holding this idea, so its next write
-    // latches the head this save made.
-    if (state) {
-        state = {
-            ...state,
-            view: { ...state.view, idea: ideaOf(saved) },
-        };
-    }
     showToast('Idea saved', 'success');
+    // The panel goes on holding this idea, so its next write
+    // latches the head this save made. It returns to reading;
+    // the change notice the save sent reads the idea again,
+    // with any submission the save recorded.
+    if (!state || host !== at) return;
+    state = {
+        kind: 'reading',
+        view: { ...state.view, idea: ideaOf(saved) },
+    };
+    rerender();
 }
