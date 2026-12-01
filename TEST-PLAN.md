@@ -2194,13 +2194,20 @@ covering the D20–D24 run between them.
   card. PASS: its idea opens in the panel, the page
   stays on `ideas/index.html`, the address gains
   `?id=<id>`, and only that card carries
-  `aria-current="true"`. A Cmd/Ctrl-click on the
-  title opens it in a new tab instead.
+  `aria-current="true"`. A click on the title, or
+  Enter with the title focused, opens it the same
+  way. A Cmd/Ctrl-click on the title opens it in a
+  new tab instead.
   Pin: tests/browser/ideas.test.ts 'the ideas page
-       opens the first idea beside the list' and 'a
+       opens the first idea beside the list'; 'a
        card click opens its idea in the panel and
-       names it in the address'; exploratory — the
-       modified click
+       names it in the address'; 'a card's title
+       opens its idea in place, by click and by
+       Enter' (decides neither follows the link, and
+       focus stays on the title); 'a modified click
+       on a card's title is left to the link'
+       (decides the page leaves that click to the
+       browser); exploratory — the new tab
 - [ ] **D4** "New Idea" or "Create Idea" button is
   visible. PASS: clicking it navigates to
   `ideas/create.html`.

@@ -23,6 +23,11 @@ import { registryUrl } from
 const browser = useBrowser();
 const PANEL_TITLE = `document.querySelector(`
     + `'#idea-panel h2')?.textContent.trim()`;
+// A mark on the document, which a navigation would take
+// with it.
+const MARK_DOCUMENT =
+    `(() => { window.ideasDocument = 'kept'; return true; })()`;
+const DOCUMENT_KEPT = `window.ideasDocument === 'kept'`;
 // How long a save's requests are watched for one more.
 const SAVE_SETTLED_MS = 1_000;
 // How long an open form is watched after a bell's list
@@ -158,6 +163,83 @@ Deno.test(
                 `location.pathname.endsWith('/ideas/index.html')`,
             ));
             assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'a card\'s title opens its idea in place, by click and by'
+    + ' Enter',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // The first card is already open.
+            const [byClick, byEnter] = await page.evaluate<
+                [[string, string], [string, string]]
+            >(
+                `[1, 2].map(i => document.querySelectorAll(
+                    '[data-idea-card]')[i]).map(c => [
+                    c.getAttribute('data-idea-card'),
+                    c.querySelector('h3').textContent.trim()])`,
+            );
+            const link = (id: string) =>
+                `[data-idea-card="${id}"] h3 a`;
+            await page.evaluate(MARK_DOCUMENT);
+            await page.click(link(byClick[0]));
+            await untilPanelNames(page, byClick[1]);
+            await page.evaluate(
+                `document.querySelector('${link(byEnter[0])}')`
+                + `.focus()`,
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, byEnter[1]);
+            assertStrictEquals(await addressId(page), byEnter[0]);
+            assert(await isCurrent(page, byEnter[0]));
+            assert(
+                await page.evaluate<boolean>(
+                    `document.activeElement === document`
+                    + `.querySelector('${link(byEnter[0])}')`,
+                ),
+                'focus stays on the title',
+            );
+            assert(
+                await page.evaluate<boolean>(DOCUMENT_KEPT),
+                'neither followed the link',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a modified click on a card\'s title is left to the link',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const open = await page.evaluate<string>(PANEL_TITLE);
+            // The list's handler has run by the time the click
+            // reaches the document: what it left stands there,
+            // and the document then stops the link itself.
+            assert(
+                await page.evaluate<boolean>(`(() => {
+                    let prevented = null;
+                    document.addEventListener('click', (e) => {
+                        prevented = e.defaultPrevented;
+                        e.preventDefault();
+                    }, { once: true });
+                    document.querySelectorAll(
+                        '[data-idea-card] h3 a')[1].dispatchEvent(
+                        new MouseEvent('click', {
+                            bubbles: true, cancelable: true,
+                            metaKey: true,
+                        }));
+                    return prevented === false;
+                })()`),
+                'the click is the link\'s to follow',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), open,
+            );
+            assertStrictEquals(await addressId(page), null);
         });
     },
 );
