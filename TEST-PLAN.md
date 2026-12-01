@@ -4795,8 +4795,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   "Bind instance" button, no bind-instance dialog, and
   no bind-prompt title. A bound instance may still show
   an Instance badge that identifies the record; the
-  badge is a link (`?instance=<id>`) to the record
-  type's detail, which opens with that instance's row
+  badge is a link (`?instance=<id>`) to its record on
+  the Records page, which opens with that instance's row
   scrolled into view.
   Pin: tests/presenter-workbox-detail.test.ts
        'buildPage claimed-by-me enables fields and omits
@@ -5023,8 +5023,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   before WB14. If the WO is already archived,
   DEFERRED on WB14 — not FAIL. Open it in the box
   in two tabs.
-  In tab 2, open the bound record's detail. The
-  Instances section sits below the fold at
+  In tab 2, open the bound record on the Records page.
+  The Instances section sits below the fold at
   1280×800 — `scrollIntoView` the row's
   `[data-action="edit-instance"]` (`block:
   "center"`), then click it. Do not click the
@@ -5059,14 +5059,14 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   recovery shape as WB19a. Conversely, after a successful
   **value-bearing** transition (set/clear + If-Match —
   Review fills Reviewer Notes), a stale instance Save on
-  record detail 412s and recovers — drive the converse as
-  a plain instance Save from record detail, never as a WO
+  the Records page 412s and recovers — drive the converse
+  as a plain instance Save from that page, never as a WO
   transition: Review has two outgoing edges, and its
   `approve` edge archives the WO — exactly the transition
   WB14 still needs to drive later (value-bearing, with
   Reviewer Notes), so do not pre-empt it here. Open the
-  instance Edit form on record detail BEFORE the
-  transition and keep it open: a record detail in reading
+  instance Edit form on the Records page BEFORE the
+  transition and keep it open: a record panel in reading
   state reloads on the data broadcast, and an Edit opened
   after the transition reads the fresh head, so that Save
   is 200 — not a FAIL. A **pure move** (no set/clear,
@@ -5084,7 +5084,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        'pure move does not advance instance etag; held
        If-Match PATCH is 200';
        tests/presenter-record-instances.test.ts 'edit form
-       surfaces 412 conflict notice' (record detail's own
+       surfaces 412 conflict notice' (the record panel's own
        conflict-notice render); exploratory — the live
        re-present and warning toast in the workbox's box
        specifically
@@ -7523,7 +7523,7 @@ K30 only describes.
        create writes the row and the initial state
        event'; tests/adapters-refresh-mutex.test.ts 'a
        boot refresh asked for Stark keeps Stark when a
-       Wayne tab broadcasts' (decides the detail page
+       Wayne tab broadcasts' (decides the Records page
        boots in the organization the create wrote
        under, even when a same-jar tab in another
        organization refreshes during the navigation);
