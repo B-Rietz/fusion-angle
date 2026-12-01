@@ -7,6 +7,14 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import {
+    CANVAS,
+    NODE,
+    nodeCount,
+    nodeIdNamed,
+    nodeSelector,
+    openFlow as openDesigner,
+} from './canvas.ts';
 
 const browser = useBrowser();
 const LAYOUT_TEST = 'Layout Test: Proposal Review Cycle';
@@ -193,6 +201,44 @@ Deno.test(
                 `!document.querySelector('svg.flow-canvas')
                     .classList.contains('flow-focusing')`,
                 'the focus cleared',
+            );
+        });
+    },
+);
+
+// How many of the elements paint under half opacity. A
+// hovered state paints at 0.85, so it is never one of them.
+function fadedCount(selector: string): string {
+    return `[...document.querySelectorAll(`
+        + `${JSON.stringify(selector)})].filter(el => `
+        + `Number(getComputedStyle(el).opacity) < 0.5).length`;
+}
+
+Deno.test(
+    'a focused state fades every other state and transition,'
+    + ' the Create state\'s among them',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            const states = await nodeCount(page);
+            // The Create state's transition is drawn with no
+            // .flow-edge; data-edge-ref marks every one.
+            const transitions = await page.evaluate<number>(
+                `document.querySelectorAll(
+                    '${CANVAS} [data-edge-ref]').length`,
+            );
+            await page.hover(await page.center(nodeSelector(
+                await nodeIdNamed(page, 'Deep Review'),
+            )));
+            // Six states and five transitions stay lit.
+            await page.until(
+                `${fadedCount(`${CANVAS} ${NODE}`)} === ${states - 6}`,
+                'every other state faded',
+            );
+            await page.until(
+                `${fadedCount(`${CANVAS} [data-edge-ref]`)}`
+                + ` === ${transitions - 5}`,
+                'every other transition faded',
             );
         });
     },

@@ -58,7 +58,9 @@ export function focusedStepOf(
 }
 
 // Mark the drawn canvas: `flow-focusing` on the svg while a
-// state holds focus, `flow-lit` on what stays bright.
+// state holds focus, `flow-lit` on what stays bright. Every
+// transition carries data-edge-ref; the Create state's has
+// no data-edge-id (flow-graph.ts).
 export function applyStepFocus(
     svg: Element,
     focus: StepFocus | null,
@@ -70,8 +72,8 @@ export function applyStepFocus(
             'flow-lit', focus?.nodeIds.has(id) ?? false,
         );
     }
-    for (const el of svg.querySelectorAll('[data-edge-id]')) {
-        const id = getRequiredAttribute(el, 'data-edge-id');
+    for (const el of svg.querySelectorAll('[data-edge-ref]')) {
+        const id = getRequiredAttribute(el, 'data-edge-ref');
         el.classList.toggle(
             'flow-lit', focus?.edgeIds.has(id) ?? false,
         );

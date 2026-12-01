@@ -282,9 +282,11 @@ svg.flow-canvas [data-node-id]:hover {
 }
 
 /* While a state holds focus (flow-focus.ts), what does not
-    touch it fades so its own transitions read clearly. */
+    touch it fades so its own transitions read clearly. The
+    Create state's transition has no .flow-edge; every
+    transition has data-edge-ref. */
 svg.flow-canvas .flow-node,
-svg.flow-canvas .flow-edge {
+svg.flow-canvas [data-edge-ref] {
     transition: opacity var(--duration-fast) var(--ease-out);
 }
 
@@ -292,7 +294,7 @@ svg.flow-canvas.flow-focusing .flow-node:not(.flow-lit) {
     opacity: 0.3;
 }
 
-svg.flow-canvas.flow-focusing .flow-edge:not(.flow-lit) {
+svg.flow-canvas.flow-focusing [data-edge-ref]:not(.flow-lit) {
     opacity: 0.12;
 }
 
