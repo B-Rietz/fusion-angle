@@ -8,9 +8,9 @@ import {
     buildInboxLists,
     inboxSectionsOf,
     NO_STEP_TIMES,
-    stepWaitLevelOf,
+    levelForStepWait,
     type StepTimes,
-    waitLevelOf,
+    levelForWait,
     type InboxFilter,
     type InboxItem,
     type InboxListKind,
@@ -446,9 +446,9 @@ Deno.test('with too little history a row waits from 14 days'
 + ' and is late from 30', () => {
     assertEquals(
         [0, 13, 14, 29, 30, 90].map(
-            (days) => waitLevelOf(daysBefore(days), NOW_MS),
+            (days) => levelForWait(daysBefore(days), NOW_MS),
         ),
-        ['none', 'none', 'soon', 'soon', 'late', 'late'],
+        ['normal', 'normal', 'warning', 'warning', 'danger', 'danger'],
     );
 });
 
@@ -457,7 +457,7 @@ Deno.test('a row with no move on record is not marked', () => {
         [placed({ lastTransitionedAt: null })],
         'available', NO_FILTER,
     );
-    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(out, 'data-level="normal"');
     assertStringIncludes(
         out, '<span class="inbox-age text-sm text-muted">—</span>',
     );
@@ -470,14 +470,14 @@ Deno.test('a stalled open row is marked and a completed one'
         [placed({ lastTransitionedAt: old })],
         'available', NO_FILTER,
     );
-    assertStringIncludes(open, 'data-wait="late"');
+    assertStringIncludes(open, 'data-level="danger"');
     const done = capture(
         [placed({
             lastTransitionedAt: old, completed: true,
         })],
         'archivedByMe', NO_FILTER,
     );
-    assertStringIncludes(done, 'data-wait="none"');
+    assertStringIncludes(done, 'data-level="normal"');
 });
 
 function daysAgo(days: number): string {
@@ -502,7 +502,7 @@ function waitingLists(): InboxLists {
 // The legend keys and rows in the order they are drawn.
 function drawn(out: string): string[] {
     return [...out.matchAll(
-        /data-legend="(\w+)"|data-work-order-card="([\w-]+)"/g,
+        /<li\s+data-level="(\w+)"|data-work-order-card="([\w-]+)"/g,
     )].map(([, key, id]) => key ?? id!);
 }
 
@@ -510,7 +510,7 @@ Deno.test('one legend above the lists explains the row'
 + ' tints', () => {
     const out = listsHtml(waitingLists(), NO_FILTER, NO_PILL);
     assertEquals(drawn(out), [
-        'late', 'soon', 'c-1', 'a-40', 'a-20', 'a-2',
+        'danger', 'warning', 'c-1', 'a-40', 'a-20', 'a-2',
     ]);
     assertStringIncludes(out, 'Much slower than usual');
     assertStringIncludes(out, 'Slower than usual');
@@ -529,7 +529,7 @@ Deno.test('the legend stays when no row is waiting', () => {
         { ...lists, claimed: [], available: [lists.available[2]!] },
         NO_FILTER, NO_PILL,
     );
-    assertEquals(drawn(out), ['late', 'soon', 'a-2']);
+    assertEquals(drawn(out), ['danger', 'warning', 'a-2']);
 });
 
 Deno.test('a search keeps its order under the legend', () => {
@@ -538,7 +538,7 @@ Deno.test('a search keeps its order under the legend', () => {
         { kind: 'matched', text: 'zz' }, NO_PILL,
     );
     assertEquals(drawn(out), [
-        'late', 'soon', 'c-1', 'a-40', 'a-20', 'a-2',
+        'danger', 'warning', 'c-1', 'a-40', 'a-20', 'a-2',
     ]);
 });
 
@@ -559,8 +559,8 @@ Deno.test('a row is slower than usual past one standard'
 () => {
     assertEquals(
         [240, 300, 301, 360, 361].map((seconds) =>
-            stepWaitLevelOf(secondsBefore(seconds), NOW_MS, USUAL)),
-        ['none', 'none', 'soon', 'soon', 'late'],
+            levelForStepWait(secondsBefore(seconds), NOW_MS, USUAL)),
+        ['normal', 'normal', 'warning', 'warning', 'danger'],
     );
 });
 
@@ -588,20 +588,20 @@ function rowFor(stepTimes: StepTimes, minutesAgo: number): string {
 Deno.test('a row with history is compared with its step\'s'
 + ' usual time, and says so', () => {
     const out = rowFor(timesAt(10), 10);
-    assertStringIncludes(out, 'data-wait="late"');
+    assertStringIncludes(out, 'data-level="danger"');
     assertStringIncludes(
         out, 'title="Usual time at Data Capture: 4m"',
     );
     assertStringIncludes(
         out, '<span class="sr-only">Much slower than usual</span>',
     );
-    assertStringIncludes(rowFor(timesAt(10), 2), 'data-wait="none"');
+    assertStringIncludes(rowFor(timesAt(10), 2), 'data-level="normal"');
 });
 
 Deno.test('a step with under 10 visits falls back to fixed days'
 + ' and says why', () => {
     const out = rowFor(timesAt(9), 10);
-    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(out, 'data-level="normal"');
     assertStringIncludes(
         out,
         'title="Too little history at Review to compare:'
@@ -613,7 +613,7 @@ Deno.test('a step with under 10 visits falls back to fixed days'
 Deno.test('before step times land a row is marked by fixed days',
 () => {
     const out = rowFor(NO_STEP_TIMES, 10);
-    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(out, 'data-level="normal"');
     assertStringIncludes(
         out, 'title="Marked after 14 and 30 days without a move"',
     );

@@ -233,58 +233,58 @@
     border-left-width: 3px;
 }
 
-.workbox-legend [data-legend="soon"]::before {
+.workbox-legend [data-level="warning"]::before {
     background: hsl(var(--warning-soft));
     border-color: hsl(var(--warning-border));
     border-left-color: hsl(var(--warning));
 }
 
-.workbox-legend [data-legend="late"]::before {
+.workbox-legend [data-level="danger"]::before {
     background: hsl(var(--error-soft));
     border-color: hsl(var(--error-border));
     border-left-color: hsl(var(--error));
 }
 
 /* A row wears its list's tone down its left edge. */
-[data-inbox-list] > [data-wait] {
+[data-inbox-list] > .workbox-row {
     border-left: 3px solid hsl(var(--muted-foreground));
 }
 
-[data-inbox-list="claimed"] > [data-wait] {
+[data-inbox-list="claimed"] > .workbox-row {
     border-left-color: hsl(var(--primary));
 }
 
-[data-inbox-list="archivedByMe"] > [data-wait] {
+[data-inbox-list="archivedByMe"] > .workbox-row {
     border-left-color: hsl(var(--success));
 }
 
 /* Waiting rows: the tint repeats what the age says, so
    colour is never the only signal. */
-[data-inbox-list] > [data-wait="soon"] {
+.workbox-row[data-level="warning"] {
     background: hsl(var(--warning-soft));
     border-color: hsl(var(--warning-border));
     border-left-color: hsl(var(--warning));
 }
 
-[data-inbox-list] > [data-wait="late"] {
+.workbox-row[data-level="danger"] {
     background: hsl(var(--error-soft));
     border-color: hsl(var(--error-border));
     border-left-color: hsl(var(--error));
 }
 
-[data-wait="soon"] .inbox-age,
-[data-wait="late"] .inbox-age {
+.workbox-row[data-level="warning"] .inbox-age,
+.workbox-row[data-level="danger"] .inbox-age {
     padding: 0 var(--space-2);
     border-radius: var(--radius-full);
 }
 
-[data-wait="soon"] .inbox-age {
+.workbox-row[data-level="warning"] .inbox-age {
     color: hsl(var(--warning-text));
     background: hsl(var(--warning) / 0.18);
     font-weight: var(--font-weight-semibold);
 }
 
-[data-wait="late"] .inbox-age {
+.workbox-row[data-level="danger"] .inbox-age {
     color: hsl(var(--error-text));
     background: hsl(var(--error) / 0.18);
     font-weight: var(--font-weight-semibold);

@@ -35,14 +35,16 @@ function relativeTime(iso: string): string {
 
 // Whole days without a transition after which a row is
 // marked when its step has too little history to compare.
-export const WAIT_SOON_DAYS = 14;
-export const WAIT_LATE_DAYS = 30;
+export const WAIT_WARNING_DAYS = 14;
+export const WAIT_DANGER_DAYS = 30;
 
 // A step's usual time speaks once it has this many visits
 // in the stats window; below that the fixed days stand in.
 export const MIN_STEP_VISITS = 10;
 
-export type WaitLevel = 'none' | 'soon' | 'late';
+// The design system's levels: a row waits at normal, slower
+// than usual at warning, much slower at danger.
+export type WaitLevel = 'normal' | 'warning' | 'danger';
 
 // What the page knows of each step's usual time: nothing
 // yet, or the times by node.
@@ -55,7 +57,7 @@ export type StepTimes =
 
 export const NO_STEP_TIMES: StepTimes = { kind: 'unknown' };
 
-export function waitLevelOf(
+export function levelForWait(
     lastTransitionedAt: string,
     nowMs: number,
 ): WaitLevel {
@@ -63,14 +65,14 @@ export function waitLevelOf(
         (nowMs - new Date(lastTransitionedAt).getTime())
         / DAY_MS,
     );
-    if (days >= WAIT_LATE_DAYS) return 'late';
-    if (days >= WAIT_SOON_DAYS) return 'soon';
-    return 'none';
+    if (days >= WAIT_DANGER_DAYS) return 'danger';
+    if (days >= WAIT_WARNING_DAYS) return 'warning';
+    return 'normal';
 }
 
 // Slower than usual past one standard deviation over the
 // step's mean time; much slower past two.
-export function stepWaitLevelOf(
+export function levelForStepWait(
     lastTransitionedAt: string,
     nowMs: number,
     time: StepTime,
@@ -78,12 +80,12 @@ export function stepWaitLevelOf(
     const waited =
         (nowMs - Date.parse(lastTransitionedAt)) / MS_PER_SECOND;
     if (waited > time.meanSeconds + 2 * time.sdSeconds) {
-        return 'late';
+        return 'danger';
     }
     if (waited > time.meanSeconds + time.sdSeconds) {
-        return 'soon';
+        return 'warning';
     }
-    return 'none';
+    return 'normal';
 }
 
 interface PlacedInboxItem {
@@ -112,7 +114,7 @@ type Wait =
 const UNMEASURED: Wait = { kind: 'unmeasured' };
 
 const FIXED_DAYS =
-    `${WAIT_SOON_DAYS} and ${WAIT_LATE_DAYS} days`;
+    `${WAIT_WARNING_DAYS} and ${WAIT_DANGER_DAYS} days`;
 
 function waitOf(
     item: InboxItem,
@@ -131,14 +133,14 @@ function waitOf(
     if (time !== undefined && time.visits >= MIN_STEP_VISITS) {
         return {
             kind: 'measured',
-            level: stepWaitLevelOf(at, nowMs, time),
+            level: levelForStepWait(at, nowMs, time),
             basis: `Usual time at ${time.stepName}: `
                 + formatMinAscending(time.meanSeconds),
         };
     }
     return {
         kind: 'measured',
-        level: waitLevelOf(at, nowMs),
+        level: levelForWait(at, nowMs),
         basis: item.kind === 'placed'
             && stepTimes.kind === 'known'
             ? `Too little history at ${item.stateName}`
@@ -147,17 +149,17 @@ function waitOf(
     };
 }
 
-function waitLevelOfRow(wait: Wait): WaitLevel {
-    return wait.kind === 'measured' ? wait.level : 'none';
+function levelForRow(wait: Wait): WaitLevel {
+    return wait.kind === 'measured' ? wait.level : 'normal';
 }
 
 // The key above the lists: what each row tint means.
 const WAIT_LEGEND: readonly {
-    readonly level: Exclude<WaitLevel, 'none'>;
+    readonly level: Exclude<WaitLevel, 'normal'>;
     readonly text: string;
 }[] = [
-    { level: 'late', text: 'Much slower than usual' },
-    { level: 'soon', text: 'Slower than usual' },
+    { level: 'danger', text: 'Much slower than usual' },
+    { level: 'warning', text: 'Slower than usual' },
 ];
 
 // The legend stays one line so the lists stay high; its
@@ -259,7 +261,8 @@ function buildUnplacedRow(
     wait: Wait,
 ): SafeHtml {
     return html`
-        <div class="card p-4" data-wait="${waitLevelOfRow(wait)}">
+        <div class="card p-4 workbox-row"
+            data-level="${levelForRow(wait)}">
             <div class="flex-fill">
                 <div class="${
                     'flex items-center'
@@ -329,7 +332,7 @@ function buildInboxRow(
     return html`
     <div
         class="card p-4 cursor-pointer workbox-row"
-        data-wait="${waitLevelOfRow(wait)}"
+        data-level="${levelForRow(wait)}"
         data-work-order-card="${item.id}">
         <div class="flex items-start gap-3 mb-2">
             <a href="${
@@ -412,7 +415,7 @@ export function buildInboxLists(
         title="${WAIT_LEGEND_RULE}"
         data-step-times="${stepTimes.kind}">${
         WAIT_LEGEND.map((key) => html`<li
-        data-legend="${key.level}">${key.text}</li>`)}</ul>${
+        data-level="${key.level}">${key.text}</li>`)}</ul>${
         sections.map(
             (section, index) => buildInboxSection(
                 section, index === 0, filter, pressed, stepTimes,
