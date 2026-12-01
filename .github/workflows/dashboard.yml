@@ -1,0 +1,69 @@
+name: dashboard
+
+# Rebuilds the drops-and-pull-requests dashboard from public sources and
+# publishes it to GitHub Pages. Runs on the fork's `dashboard` branch only.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [dashboard]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dashboard
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check out the dashboard branch
+        uses: actions/checkout@v4
+        with:
+          ref: dashboard
+
+      - name: Check out upstream with full history
+        uses: actions/checkout@v4
+        with:
+          repository: tmornini/fusion-angle
+          path: upstream
+          fetch-depth: 0
+
+      - name: Collect the data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 build.py upstream
+
+      - name: Commit the README when its facts changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --quiet --cached; then
+            echo "README unchanged"
+          else
+            git commit -m "Refresh the dashboard README"
+            git push origin HEAD:dashboard
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
