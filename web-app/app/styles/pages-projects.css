@@ -194,14 +194,10 @@
     }
 }
 
-/* A narrow panel stacks the metrics, the dates, and each
-    objective's parts. Below the row's own rule, which
-    this one would otherwise lose to. */
-.project-panel {
-    container-type: inline-size;
-}
-
-@container (max-width: 34rem) {
+/* The panel can be under 34rem below 576px, beside the full
+    sidebar to 864px, and beside the list to 1267px. Below
+    the row's own rule, which this one would otherwise lose to. */
+@media (max-width: 639px), (min-width: 768px) and (max-width: 1279px) {
     .project-panel .score-grid,
     .project-panel .project-summary-slot .grid-cols-2 {
         grid-template-columns: 1fr;

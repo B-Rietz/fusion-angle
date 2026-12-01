@@ -496,6 +496,137 @@ Deno.test(
     },
 );
 
+// How the open project lays out its first two metrics, its
+// two dates, and its first objective's name, gauge, and
+// slider: each 'stacked', 'beside', or 'other'.
+const PANEL_PARTS = `(() => {
+    const panel = document.getElementById('project-panel');
+    const layout = (parts) => {
+        const boxes = parts.map(p => p.getBoundingClientRect());
+        const each = (holds) => boxes.slice(1)
+            .every((b, i) => holds(boxes[i], b));
+        return each((a, b) => a.bottom <= b.top) ? 'stacked'
+            : each((a, b) => a.right <= b.left) ? 'beside'
+            : 'other';
+    };
+    const children = (selector) => [
+        ...panel.querySelector(selector).children,
+    ].slice(0, 2);
+    const row = panel.querySelector('.project-objective-row');
+    return {
+        metrics: layout(children('.score-grid')),
+        dates: layout(children(
+            '.project-summary-slot .grid-cols-2',
+        )),
+        objective: layout([
+            '.project-objective-header',
+            '.project-objective-gauge',
+            '.project-objective-slider',
+        ].map(s => row.querySelector(s))),
+    };
+})()`;
+const PANEL_WIDTH = `document.getElementById('project-panel')`
+    + `.clientWidth`;
+// The stacking rule's threshold: 34rem at a 16px root.
+const NARROW_PANEL_PX = 544;
+
+type PanelParts = {
+    metrics: string; dates: string; objective: string;
+};
+
+async function openPanelAt(
+    page: Page, origin: Origin, width: number, collapsed: boolean,
+): Promise<void> {
+    await page.setViewport(width, 800, false);
+    if (collapsed) {
+        await openProjects(page, origin);
+        await page.click('#sidebar-toggle');
+        await page.until(
+            `document.documentElement.classList`
+            + `.contains('sidebar-collapsed')`,
+            'the sidebar collapsed',
+        );
+    }
+    // A fresh load, so the sidebar's slide has no part in
+    // the widths.
+    await openProjects(page, origin, 'id=' + CUSTOMER_SEGMENTATION);
+    await page.waitFor('#project-panel .project-objective-row');
+    assertStrictEquals(
+        await page.evaluate<boolean>(
+            `document.documentElement.classList`
+            + `.contains('sidebar-collapsed')`,
+        ),
+        collapsed,
+        'the sidebar state',
+    );
+}
+
+function assertPanelParts(
+    parts: PanelParts, layout: string,
+): void {
+    assertStrictEquals(parts.metrics, layout, 'the metrics');
+    assertStrictEquals(parts.dates, layout, 'the dates');
+    assertStrictEquals(parts.objective, layout, 'the objective');
+}
+
+for (const [width, collapsed] of [[1264, false], [1072, true]] as const) {
+    const sidebar = collapsed ? 'collapsed' : 'expanded';
+    Deno.test(
+        `beside the list and the ${sidebar} sidebar at ${width}`
+        + ' wide, a narrow panel stacks its parts',
+        async () => {
+            await withAdminPage(
+                browser.get(),
+                async (page, origin) => {
+                    await openPanelAt(page, origin, width, collapsed);
+                    assert(
+                        await page.evaluate<number>(PANEL_WIDTH)
+                            < NARROW_PANEL_PX,
+                        'the panel is not narrow',
+                    );
+                    assertPanelParts(
+                        await page.evaluate<PanelParts>(PANEL_PARTS),
+                        'stacked',
+                    );
+                },
+            );
+        },
+    );
+}
+
+Deno.test('on a 560px phone the panel stacks its parts', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openPanelAt(page, origin, 560, false);
+        assert(
+            await page.evaluate<number>(PANEL_WIDTH)
+                < NARROW_PANEL_PX,
+            'the panel is not narrow',
+        );
+        assertPanelParts(
+            await page.evaluate<PanelParts>(PANEL_PARTS),
+            'stacked',
+        );
+    });
+});
+
+Deno.test(
+    'at 1280 wide the panel sets its parts side by side',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openPanelAt(page, origin, 1280, false);
+            assert(
+                await page.evaluate<number>(PANEL_WIDTH)
+                    >= NARROW_PANEL_PX,
+                'the panel is narrow',
+            );
+            assertPanelParts(
+                await page.evaluate<PanelParts>(PANEL_PARTS),
+                'beside',
+            );
+        });
+    },
+);
+
 function cardFocused(id: string): string {
     return `document.activeElement?.closest(`
         + `'[data-project-card]')`
