@@ -1153,3 +1153,89 @@ Deno.test(
         });
     },
 );
+
+// WCAG 2.x AA for normal-size text.
+const AA_CONTRAST = 4.5;
+const LEVELS = ['normal', 'warning', 'danger'];
+
+type Rgb = [number, number, number];
+type PaintedText = { what: string; text: Rgb; ground: Rgb };
+type PaintedRow = { fill: Rgb; texts: PaintedText[] };
+
+// Give the first row a level, then paint its fill, each
+// text's own ground over it, and each text's colour into a
+// 1x1 canvas and read them back as sRGB: the browser, not
+// this test, resolves the tokens and their alpha.
+function rowPaintedAt(level: string): string {
+    return `JSON.stringify((() => {
+        const row = document.querySelector(
+            '#work-order-lists [data-work-order-card]');
+        row.dataset.level = ${JSON.stringify(level)};
+        const ctx = document.createElement('canvas')
+            .getContext('2d');
+        const over = (...colours) => {
+            ctx.clearRect(0, 0, 1, 1);
+            for (const colour of colours) {
+                ctx.fillStyle = colour;
+                ctx.fillRect(0, 0, 1, 1);
+            }
+            return [...ctx.getImageData(0, 0, 1, 1).data]
+                .slice(0, 3);
+        };
+        const fill = getComputedStyle(row).backgroundColor;
+        return {
+            fill: over(fill),
+            texts: [...row.querySelectorAll(
+                'a, .inbox-age, .badge, .displayed-id',
+            )].map((el) => {
+                const style = getComputedStyle(el);
+                return {
+                    what: el.className,
+                    text: over(style.color),
+                    ground: over(fill, style.backgroundColor),
+                };
+            }),
+        };
+    })())`;
+}
+
+function luminance([r, g, b]: Rgb): number {
+    const [lr, lg, lb] = [r, g, b].map((channel) => {
+        const c = channel / 255;
+        return c <= 0.04045
+            ? c / 12.92
+            : ((c + 0.055) / 1.055) ** 2.4;
+    }) as Rgb;
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+    const [hi, lo] = [luminance(a), luminance(b)]
+        .sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+Deno.test('a row\'s text holds 4.5:1 at every level', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        const fills: string[] = [];
+        for (const level of LEVELS) {
+            const painted = JSON.parse(
+                await page.evaluate<string>(rowPaintedAt(level)),
+            ) as PaintedRow;
+            fills.push(painted.fill.join());
+            // Title, age, state, and id.
+            assertStrictEquals(painted.texts.length, 4, level);
+            for (const { what, text, ground } of painted.texts) {
+                const ratio = contrast(text, ground);
+                assert(
+                    ratio >= AA_CONTRAST,
+                    `${what} at ${level}: ${ratio.toFixed(2)}:1`
+                    + ` (${text} on ${ground})`,
+                );
+            }
+        }
+        // Each level wears a fill of its own.
+        assertStrictEquals(new Set(fills).size, LEVELS.length);
+    });
+});
