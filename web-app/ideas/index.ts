@@ -1,5 +1,5 @@
 import {
-    $, $required, getRequiredAttribute,
+    $, $input, $required, getRequiredAttribute,
     populateIcons,
 } from '../app/dom.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
@@ -16,8 +16,10 @@ import {
 import { handlePageLoadError } from '../app/page-loader.ts';
 import {
     ICON_SIZE,
-    iconPlus, iconLightbulb,
+    iconPlus, iconLightbulb, iconSearch,
 } from '../app/icons.ts';
+import { QUERY_TEXT_MAX_LENGTH } from
+    '../../shared/search-match.ts';
 import { navigateTo } from '../app/navigation.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
@@ -48,6 +50,7 @@ import {
     buildInitialIdeaListState,
     applyIdeaListUpdate,
     applyIdeaFilterToggle,
+    applyIdeaSearch,
     applyIdeaSubmission,
     buildIdeaReadinessSlot,
     buildIdeaSubmitterSlot,
@@ -99,6 +102,9 @@ export async function init(
                 $(
                     '#create-idea-btn', document,
                 )?.classList.add('hidden');
+                $(
+                    '#ideas-search-box', document,
+                )?.classList.add('hidden');
                 // Same-tab notify() paints subscribers of
                 // subscribeIdeaChanges. An empty list
                 // waits for another tab's bell instead,
@@ -120,6 +126,7 @@ export async function init(
 
     populateIcons([
         ['#create-btn-icon', iconPlus(ICON_SIZE.base, '')],
+        ['#ideas-search-icon', iconSearch(ICON_SIZE.base, '')],
     ]);
 
     $('#create-idea-btn', document)
@@ -199,7 +206,15 @@ function onIdeasLoaded(
     // empty→populated re-init keeps its CTA.
     $('#create-idea-btn', document)
         ?.classList.remove('hidden');
-    ideaState = buildInitialIdeaListState(ideas);
+    $('#ideas-search-box', document)
+        ?.classList.remove('hidden');
+    // A rebuild starts from what the box already holds, so
+    // the list and the box never disagree.
+    const searchEl = $input('#ideas-search', document);
+    ideaState = applyIdeaSearch(
+        buildInitialIdeaListState(ideas),
+        searchEl?.value ?? '',
+    );
     listEl = teamListEl;
     badgesEl = $(
         '#status-badges', document,
@@ -227,6 +242,22 @@ function onIdeasLoaded(
     if (badgesEl) {
         badgesEl.addEventListener(
             'click', onBadgeClick,
+            { signal },
+        );
+    }
+    if (searchEl) {
+        searchEl.maxLength = QUERY_TEXT_MAX_LENGTH;
+        searchEl.addEventListener(
+            'input', () => onSearch(searchEl.value),
+            { signal },
+        );
+        // Escape clears the box; it must not also reach the
+        // panel, where Escape cancels an open edit.
+        searchEl.addEventListener(
+            'keydown',
+            e => {
+                if (e.key === 'Escape') e.stopPropagation();
+            },
             { signal },
         );
     }
@@ -340,6 +371,13 @@ function onBadgeClick(e: MouseEvent): void {
     ideaState = applyIdeaFilterToggle(
         ideaState, s,
     );
+    rerenderIdeas();
+}
+
+// Each keystroke narrows the list; the open idea stays open.
+function onSearch(query: string): void {
+    if (!ideaState) return;
+    ideaState = applyIdeaSearch(ideaState, query);
     rerenderIdeas();
 }
 

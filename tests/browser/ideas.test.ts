@@ -58,7 +58,9 @@ const PANEL_PLACE = `(() => {
 
 // An idea of the given title, waiting for review.
 async function putIdeaInReview(
-    origin: Origin, title: string,
+    origin: Origin,
+    title: string,
+    proposedSolution = 's',
 ): Promise<string> {
     const ideaId = generateIdentifier();
     const res = await handleRequest(origin.db, apiRequest({
@@ -71,7 +73,7 @@ async function putIdeaInReview(
             position: 0,
             problem_statement: 'p',
             target_users: 't',
-            proposed_solution: 's',
+            proposed_solution: proposedSolution,
             expected_outcome: 'o',
             success_metrics: 'm',
             state: 'in_review',
@@ -924,3 +926,42 @@ async () => {
         );
     });
 });
+
+Deno.test(
+    'the search narrows the list and a web address in an'
+    + ' idea opens in a new tab',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(
+                origin, 'Webinar stories',
+                'Collect them. Doc: https://example.com/kit.',
+            );
+            await openIdeas(page, origin, 'id=' + id);
+            await untilPanelNames(page, 'Webinar stories');
+            const link = await page.evaluate<[string, string, string]>(
+                `(a => [a.getAttribute('href'), a.target,
+                    a.textContent])(document.querySelector(
+                    '#idea-panel a.text-link'))`,
+            );
+            assertStrictEquals(link[0], 'https://example.com/kit');
+            assertStrictEquals(link[1], '_blank');
+            assertStrictEquals(link[2], 'https://example.com/kit');
+
+            await page.evaluate(
+                `(el => { el.value = 'example.com/kit';
+                    el.dispatchEvent(new Event('input')); })(
+                    document.querySelector('#ideas-search'))`,
+            );
+            await page.until(
+                `document.querySelectorAll('[data-idea-card]')`
+                + `.length === 1`,
+                'one matching card',
+            );
+            assert(await isCurrent(page, id));
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('.drag-handle') === null`,
+            ));
+            await untilPanelNames(page, 'Webinar stories');
+        });
+    },
+);

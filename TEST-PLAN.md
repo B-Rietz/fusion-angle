@@ -552,7 +552,7 @@ limit that note already names.
 | AA. Data Entry Workflow | 46 |
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
-| D. Core: Ideas Workflow | 43 |
+| D. Core: Ideas Workflow | 45 |
 | E. Core: Projects | 16 |
 | F. Tools | 76 |
 | F2. Workbox | 44 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 30 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **424** |
+| **Total** | **426** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 76 (F1–F78 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 424 distinct
+The per-section table above counts 426 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -2897,6 +2897,44 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/browser/ideas.test.ts 'the reorder handle
        keeps its arrow keys'; tests/browser/ideas.test.ts
        'a list repaint keeps focus on its card'
+- [ ] **D43** Type a word from one idea's proposed
+  solution (not its title) into "Search ideas...".
+  PASS: the list narrows to the ideas whose title or
+  written fields match, a one-letter typo still
+  matches, the reorder grips hide while the search
+  holds text, and the open idea stays open. Type
+  words no idea holds. PASS: the list reads "No
+  ideas match your search." Clear the box. PASS:
+  every idea and its grip return. Open an idea's
+  edit form, type in the search box, and press
+  Escape. PASS: the box clears and the form stays
+  open with its typed values. With no ideas in the
+  organization the search box is hidden with the
+  Create button.
+  Pin: tests/presenter-idea.test.ts
+       'IdeaListPresenter.renderList lists only ideas
+       whose title or written fields match the
+       search, with no grip' and 'IdeaListPresenter
+       .renderList says so when no idea matches the
+       search'; tests/browser/ideas.test.ts 'the
+       search narrows the list and a web address in
+       an idea opens in a new tab'; exploratory — the
+       typo tolerance on the live list, Escape in the
+       box beside an open form, and the empty org
+- [ ] **D44** Open an idea whose proposed solution
+  holds a web address (`https://...`). PASS: the
+  address reads as an underlined link that opens in
+  a new tab; the words around it stay plain text;
+  a trailing period stays outside the link, and a
+  closing bracket the address opened stays inside
+  it (`.../Mercury_(planet)`). Click
+  "Edit". PASS: the field holds the address as
+  plain text.
+  Pin: tests/linked-text.test.ts (decides which text
+       becomes a link, the punctuation rule, and
+       escaping); tests/browser/ideas.test.ts 'the
+       search narrows the list and a web address in
+       an idea opens in a new tab'
 
 ---
 

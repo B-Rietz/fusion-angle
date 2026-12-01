@@ -13,6 +13,9 @@ import {
 import {
     displayText, formatDateTime,
 } from '../format.ts';
+import { linkedText } from '../linked-text.ts';
+import { searchMatchOf } from
+    '../../../shared/search-match.ts';
 import { buildPageUrl } from '../navigation.ts';
 import {
     type IconSize,
@@ -266,7 +269,7 @@ function buildReadonlyInput(
                 'text-xs text-muted mb-1'
             }">${label}</p>
             <p class="text-sm">
-                ${displayText(savedValue)}
+                ${linkedText(savedValue)}
             </p>
         </div>`;
 }
@@ -300,7 +303,7 @@ function buildReadonlyTextarea(
                 'text-xs text-muted mb-1'
             }">${label}</p>
             <p class="text-sm">
-                ${displayText(savedValue)}
+                ${linkedText(savedValue)}
             </p>
         </div>`;
 }
@@ -645,6 +648,19 @@ export class IdeaPresenter {
         return this.stateGroup() === state;
     }
 
+    // The search reads the title and every written field,
+    // matching as every other search in the app does.
+    matchesQuery(query: string): boolean {
+        return searchMatchOf(query, [
+            this.#idea.titleText(),
+            this.#idea.problemStatementText(),
+            this.#idea.targetUsersText(),
+            this.#idea.proposedSolutionText(),
+            this.#idea.expectedOutcomeText(),
+            this.#idea.successMetricsText(),
+        ]).kind === 'matched';
+    }
+
     buildStateBadge(
         isActive: boolean | null,
     ): SafeHtml {
@@ -922,13 +938,18 @@ export type IdeaListState = {
     ideas: Idea[];
     submissions: ReadonlyMap<string, IdeaSubmission>;
     filter: IdeaListFilter;
+    // What the search box holds; '' lists every idea.
+    query: string;
 };
 
 export function buildInitialIdeaListState(
     ideas: Idea[],
 ): IdeaListState {
     return {
-        ideas, submissions: new Map(), filter: { kind: 'all' },
+        ideas,
+        submissions: new Map(),
+        filter: { kind: 'all' },
+        query: '',
     };
 }
 
@@ -962,9 +983,19 @@ export function applyIdeaFilterToggle(
     return { ...listState, filter: next };
 }
 
+// Search narrows the list only, as a state badge does: the
+// open idea stays open.
+export function applyIdeaSearch(
+    listState: IdeaListState,
+    query: string,
+): IdeaListState {
+    return { ...listState, query };
+}
+
 export class IdeaListPresenter {
     #ideas: IdeaPresenter[];
     #filter: IdeaListFilter;
+    #query: string;
 
     constructor(state: IdeaListState) {
         this.#ideas = state.ideas.map(
@@ -975,6 +1006,7 @@ export class IdeaListPresenter {
             ),
         );
         this.#filter = state.filter;
+        this.#query = state.query.trim();
     }
 
     activeFilter():
@@ -1010,10 +1042,24 @@ export class IdeaListPresenter {
         );
     }
 
+    // Reordering is by drag across the whole list, so the
+    // grip shows only while nothing narrows it.
     #buildList(): SafeHtml {
-        const hasGrip = this.#filter.kind === 'all';
+        const hasGrip = this.#filter.kind === 'all'
+            && this.#query === '';
+        const found = this.#ideas.filter(
+            i => (this.#query === ''
+                || i.matchesQuery(this.#query))
+                && (this.#filter.kind === 'all'
+                    || i.matchesState(this.#filter.status)),
+        );
+        if (found.length === 0 && this.#query !== '') {
+            return html`<p class="${
+                'text-sm text-muted'
+            }" role="status">No ideas match your search.</p>`;
+        }
         return filteredSortedList(
-            this.#ideas,
+            found,
             this.#filter,
             (i, status) => i.matchesState(status),
             items => items.toSorted(

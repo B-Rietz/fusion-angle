@@ -192,3 +192,12 @@ input[type="range"] {
         grid-template-columns: 1fr;
     }
 }
+
+/* Search sits beside the state badges and wraps above them
+    when the row is too narrow for both. */
+.ideas-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}

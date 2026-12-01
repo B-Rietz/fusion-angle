@@ -5,6 +5,7 @@ export {
     buildInitialIdeaListState,
     applyIdeaListUpdate,
     applyIdeaFilterToggle,
+    applyIdeaSearch,
     applyIdeaSubmission,
     buildIdeaReadinessSlot,
     buildIdeaSubmitterSlot,

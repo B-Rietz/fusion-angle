@@ -26,6 +26,7 @@ import {
     buildInitialIdeaListState,
     applyIdeaListUpdate,
     applyIdeaFilterToggle,
+    applyIdeaSearch,
     applyIdeaSubmission,
     IdeaListPresenter,
 } from '../web-app/app/presenters/idea.ts';
@@ -1289,5 +1290,106 @@ Deno.test(
             out, /Ready to Create Project/,
         );
         assertMatch(out, /data-ready="true"/);
+    },
+);
+
+// Search
+
+Deno.test(
+    'applyIdeaSearch keeps the ideas and filter and holds the'
+    + ' query across a list update',
+    () => {
+        const ideas = [makeIdea()];
+        const searched = applyIdeaSearch(
+            applyIdeaFilterToggle(
+                buildInitialIdeaListState(ideas), 'active',
+            ),
+            'webinar',
+        );
+        assertStrictEquals(searched.query, 'webinar');
+        assertEquals(
+            searched.filter,
+            { kind: 'filtered', status: 'active' },
+        );
+        assertStrictEquals(
+            applyIdeaListUpdate(searched, ideas).query,
+            'webinar',
+        );
+    },
+);
+
+Deno.test(
+    'IdeaListPresenter.renderList lists only ideas whose title'
+    + ' or written fields match the search, with no grip',
+    () => {
+        const ideas = [
+            makeIdea({
+                id: 'i-a', title: 'Internal Data Hub',
+                problem_statement: 'No usage data',
+            }),
+            makeIdea({
+                id: 'i-b', title: 'Holiday gift',
+                problem_statement: 'Customers expect a gift',
+            }),
+            makeIdea({
+                id: 'i-c', title: 'Podcast',
+                proposed_solution: 'A monthly video podcast'
+                    + ' for customers',
+            }),
+        ];
+        const slot = makeStubEl();
+        new IdeaListPresenter(applyIdeaSearch(
+            buildInitialIdeaListState(ideas), '  customers ',
+        )).renderList(slot as unknown as HTMLElement);
+        assert(!slot.captured.includes('Internal Data Hub'));
+        assertMatch(slot.captured, /Holiday gift/);
+        assertMatch(slot.captured, /Podcast/);
+        assert(!slot.captured.includes('drag-handle'));
+    },
+);
+
+Deno.test(
+    'IdeaListPresenter.renderList says so when no idea matches'
+    + ' the search',
+    () => {
+        const slot = makeStubEl();
+        new IdeaListPresenter(applyIdeaSearch(
+            buildInitialIdeaListState([makeIdea()]), 'zzzzzzzz',
+        )).renderList(slot as unknown as HTMLElement);
+        assertMatch(slot.captured, /No ideas match your search/);
+    },
+);
+
+Deno.test(
+    'IdeaPresenter.matchesQuery reads the written fields, not'
+    + ' only the title',
+    () => {
+        const presenter = new IdeaPresenter(
+            makeIdea({
+                title: 'Marketing',
+                success_metrics: 'Fewer support tickets',
+            }),
+            RECORDED,
+        );
+        assert(presenter.matchesQuery('tickets'));
+        assert(!presenter.matchesQuery('podcast'));
+    },
+);
+
+Deno.test(
+    'IdeaListPresenter.renderList says so when the search and'
+    + ' a state badge together leave no idea',
+    () => {
+        const slot = makeStubEl();
+        new IdeaListPresenter(applyIdeaSearch(
+            applyIdeaFilterToggle(
+                buildInitialIdeaListState([makeIdea(
+                    { title: 'Podcast' }, 'active',
+                )]),
+                'approved',
+            ),
+            'podcast',
+        )).renderList(slot as unknown as HTMLElement);
+        assertMatch(slot.captured, /No ideas match your search/);
     },
 );
