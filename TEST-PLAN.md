@@ -74,10 +74,16 @@ not mid-walk.
    with the remaining IDs, same origin, same garden
    (do not re-seed; do not repeat Setup unless the
    checkpoint has no lines yet). One explorer's
-   context limit is not a BLOCKED mass.
+   context limit is not a BLOCKED mass. A
+   `STOPPED-AT SETUP` line ends the walk: the display
+   cannot hold 1280×800. Tell the operator and dispatch
+   no successor; a new walk starts from an empty
+   checkpoint.
 4. When the checkpoint is complete, write the
    summary (`## Summary Format`) and one stub per
-   FAIL cluster. Do not summarize an incomplete
+   FAIL cluster. A `RIG override left` or
+   `RIG window left` line is a rig defect; name it
+   in the summary. Do not summarize an incomplete
    checkpoint.
 5. Run **K8** (restart through owned deploy tasks —
    explorers have returned), then **J1–J3**. J1
@@ -151,28 +157,53 @@ to Claude-in-Chrome or chrome-devtools MCP.
 
 Setup, once: clear this origin's cookies with
 `Storage.clearDataForOrigin` (`storageTypes: 'cookies'`);
-set `Emulation.setDeviceMetricsOverride` to 1280×800 with
-`deviceScaleFactor: 1` and `mobile: false` (I10–I15 set
-≤767 wide and C6 sets 400 high; each restores);
 open one tab and `activate_tab` it. That tab stays
-visible for the whole walk. Leave Chrome out of
+visible for the whole walk.
+Send it `Emulation.clearDeviceMetricsOverride`:
+the walk sets no default override, and an earlier
+rig may have left one. Leave Chrome out of
 fullscreen: `Browser.getWindowForTarget` then
 `Browser.setWindowBounds` with `windowState`
 "normal" and `top` at least 80 so the page sits
-below the macOS menu bar. Confirm those bounds
-before the first gesture. A click at the
-top-left of a fullscreen or flush window is the
-Apple menu; the next click opens About This Mac.
+below the macOS menu bar. Then size the window,
+not the page. Read `window.innerWidth` and
+`window.innerHeight`, read
+`Browser.getWindowBounds` for the window
+`Browser.getWindowForTarget` named, and take
+bounds minus inner, width and height, as the
+chrome delta. Append `RIG delta WxH` to the
+checkpoint, W and H being the delta: teardown,
+yours or a successor's, reads it there.
+`Browser.setWindowBounds` to 1280 plus the delta
+wide and 800 plus the delta high, then read the
+inner size again. It must be exactly 1280×800. If
+it is not, the display cannot hold the walk:
+append `STOPPED-AT SETUP: viewport WxH` to the
+checkpoint and return. Never fall back to an
+override or a smaller size. A case that names
+another size a window can reach sets the window to
+it with the same arithmetic and puts 1280×800
+back before the next case. Only the cases
+`### Mobile Responsive` names set an override, and
+each ends with `Emulation.clearDeviceMetricsOverride`
+(I11 through I15 once, after I15). A second cookie
+jar opens its own window: give it the same
+normal-state and sizing steps before its first
+gesture. If that window's delta differs from the
+checkpoint's, append it as `RIG delta WxH {case}`
+and use it for that window. Confirm those bounds
+before the first gesture. A click at the top-left
+of a fullscreen or flush window is the Apple
+menu; the next click opens About This Mac.
 Open a second tab of the same context only where a
 same-jar case needs one (SV8, SV8b, SV9). For a
 second identity (SV6, SV7, SV10) or a second jar of
-one identity (F37a) mint a second
-cookie jar with `Target.createBrowserContext`
-then `Target.createTarget` (`browserContextId`
-set, `url` `about:blank`) and
-`Target.attachToTarget` (`flatten: true`) — the
-same sequence `tests/browser/fixtures.ts`
-`newPage()` uses. `new_tab()` is the same jar.
+one identity (F37a) mint a second cookie jar with
+`Target.createBrowserContext` then
+`Target.createTarget` (`browserContextId` set,
+`url` `about:blank`) and `Target.attachToTarget`
+(`flatten: true`) — the same sequence
+`tests/browser/fixtures.ts` `newPage()` uses. `new_tab()` is the same jar.
 One Chrome is required, not a BLOCKED reason.
 BLOCKED only if `createBrowserContext` itself
 fails. Activate whichever tab you are driving;
@@ -208,6 +239,24 @@ driven case. Write STOPPED-AT {ID} to the
 checkpoint. Leave later IDs unlisted. The master
 will dispatch a successor. Never invent BLOCKED
 rows to look finished.
+
+Before you return, finished or stopped, check every
+target you drove and every other page target on this
+origin (`Target.getTargets`), whoever opened it. For
+each, read `window.innerWidth`, `window.innerHeight`,
+and that target's window bounds. Inner plus the
+checkpoint's `RIG delta` (that window's own, where the
+checkpoint holds one for it) must equal the bounds.
+Where it does not, an override is still live: send
+`Emulation.clearDeviceMetricsOverride`, read again,
+and append `RIG override left on {case}`, naming the
+last case that set an override. Then, for each target
+you drove, inner must read 1280×800. Where it does
+not, a case left the window at another size: set it
+back with Setup's arithmetic and append
+`RIG window left at WxH`, W and H being what it read.
+Append `RIG viewport clean` only when every target
+passed each check at its first read.
 
 Score from ### Scoring. FAIL only when you drove
 the step and the product disagreed, and the
@@ -2093,13 +2142,13 @@ the second organization.
   `scrollHeight` is at most its `clientHeight`, the
   page fits the window: set
   `Emulation.setDeviceMetricsOverride` to 1280×400
-  with `deviceScaleFactor: 1` and `mobile: false`, as
-  Setup does for 1280×800, and, once
+  with `deviceScaleFactor: 1` and `mobile: false`, and, once
   `window.innerHeight` reads 400 (BLOCKED, naming the
   override, if it has not within a few seconds), drive
   again; BLOCKED, not FAIL, naming that, only if it
-  still fits. Restore the 1280×800 override if you
-  lowered it, and
+  still fits. End with
+  `Emulation.clearDeviceMetricsOverride` if you set it,
+  confirm `window.innerHeight` reads 800, and
   `window.scrollTo({top: 0, behavior: 'instant'})`.
   Pin: exploratory — the sidebar's fixed position
        while the main content scrolls
@@ -3090,6 +3139,12 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   collapsed, the open project stacks its metrics, its
   dates, and each objective row's name, gauge, and slider;
   at 1280 wide they sit side by side.
+  No window reaches 320 wide: for that width alone set
+  `Emulation.setDeviceMetricsOverride` to 320×800 with
+  `deviceScaleFactor: 1` and `mobile: false`, and send
+  `Emulation.clearDeviceMetricsOverride` before you size
+  the window for any other width. End the case with no
+  override.
   Pin: tests/browser/projects.test.ts 'the project
        heading stays while the panel scrolls';
        tests/browser/projects.test.ts 'the projects page
@@ -5210,6 +5265,11 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   lists. PASS: the open work order stays in view. At
   375×800 claim the open work order. PASS: the flow name
   keeps its line, the claim controls below it.
+  No window reaches 375 wide: for each 375×800 part set
+  `Emulation.setDeviceMetricsOverride` to 375×800 with
+  `deviceScaleFactor: 1` and `mobile: true`, as its pins
+  do, send `Emulation.clearDeviceMetricsOverride` before
+  the 1280×800 part, and end the case with it.
   Pin: tests/browser/workbox-box.test.ts 'on a phone only
        the person's open scrolls to the box';
        tests/browser/workbox-box.test.ts 'on a phone a
@@ -5616,6 +5676,11 @@ all-see-all as the default.
   Down. PASS: focus moves, the box keeps the work order
   and the typed or picked value, and Enter opens the
   focused row. At 375×800 the arrows move focus only.
+  No window reaches 375 wide: for that part set
+  `Emulation.setDeviceMetricsOverride` to 375×800 with
+  `deviceScaleFactor: 1` and `mobile: true`, as WB29
+  does, and end the case with
+  `Emulation.clearDeviceMetricsOverride`.
   Pin: tests/browser/workbox-box.test.ts 'the arrow keys
        walk the rows and open them';
        tests/browser/workbox-box.test.ts 'the arrow keys
@@ -7188,11 +7253,21 @@ Set a real CSS viewport ≤767px for I10–I15
 `Emulation.setDeviceMetricsOverride`). Do
 not source-verify in lieu of the live
 layout.
+I11 through I15 set it again and end, after I15, with
+`Emulation.clearDeviceMetricsOverride`, not with an
+override to 1280×800. These cases, C6, and the widths
+no window reaches in E14, R25, WB29, and WB33 are the
+only ones that override; a case that names another
+size a window can reach sets the window to it with
+Setup's arithmetic and puts 1280×800 back before the
+next case.
 
 - [ ] **I10 — Mobile breakpoint** Set CSS
   viewport ≤767px. PASS: desktop `.sidebar`
   is not visible; `.mobile-header` is
-  visible (`display: flex`). Restore ≥768px.
+  visible (`display: flex`). Send
+  `Emulation.clearDeviceMetricsOverride`; the window is 1280
+  wide.
   PASS: sidebar visible, mobile header
   hidden.
   Pin: tests/browser/viewport.test.ts 'below 768px
@@ -8455,6 +8530,14 @@ K30 only describes.
   fields two to a row. Collapsed at 900 and 1440 wide,
   PASS: each editor lies on one row. With the sidebar
   open it stacks at every width.
+  No window reaches 320 wide or a phone's 375: for each
+  of those alone set `Emulation.setDeviceMetricsOverride`
+  to that width by 800 with `deviceScaleFactor: 1`,
+  `mobile: false` at 320 and `mobile: true` on the phone,
+  as their pins do, and send
+  `Emulation.clearDeviceMetricsOverride` before you size
+  the window for any other width. End the case with no
+  override.
   Pin: tests/browser/records.test.ts 'the record heading
        stays while the panel scrolls';
        tests/browser/records.test.ts 'the records page
@@ -8746,6 +8829,7 @@ references. The doc itself is NOT mutated by the run.
 # Test Plan Run — <ISO-8601 timestamp, Zulu>
 
 Build SHA: <git rev-parse --short HEAD>  (clean)
+Rig: RIG viewport clean | <each RIG override left or RIG window left line>
 
 ## Automated (AT)
 - AT1 deno check: PASS (0 diagnostics)
