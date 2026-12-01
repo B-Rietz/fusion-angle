@@ -284,8 +284,44 @@
     $('#search-input').addEventListener('input', (e) => { state.query = e.target.value.trim(); render(); });
     window.addEventListener('hashchange', onHash);
 
-    fetch('data.json', { cache: 'no-store' })
-        .then((r) => { if (!r.ok) throw new Error(`data.json: HTTP ${r.status}`); return r.json(); })
+    // The page cannot start the workflow itself: that needs a token with write
+    // access, and a public page must hold none. Refresh opens the workflow on
+    // GitHub (one click on "Run workflow"), then polls until a newer snapshot
+    // lands. The query string gets past the Pages cache, which holds files
+    // for ten minutes.
+    const WORKFLOW_URL = 'https://github.com/B-Rietz/fusion-angle/actions/workflows/dashboard.yml';
+    const POLL_MS = 15000;
+    const POLL_LIMIT_MS = 6 * 60 * 1000;
+    let polling = null;
+    const loadData = () => fetch(`data.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(`data.json: HTTP ${r.status}`); return r.json(); });
+    const refreshStatus = (text) => { $$('[data-refresh-status]').forEach((el) => { el.textContent = text; }); };
+    const setRefreshing = (on) => { $$('[data-refresh]').forEach((b) => { b.disabled = on; b.setAttribute('aria-busy', String(on)); }); };
+    const stopPolling = (text) => { clearInterval(polling); polling = null; setRefreshing(false); refreshStatus(text); };
+    const startRefresh = () => {
+        if (polling) return;
+        window.open(WORKFLOW_URL, '_blank', 'noopener');
+        const since = state.data ? state.data.generated_at : '';
+        const started = Date.now();
+        setRefreshing(true);
+        refreshStatus('Waiting for the run…');
+        polling = setInterval(() => {
+            loadData().then((data) => {
+                if (data.generated_at > since) {
+                    state.data = data;
+                    render();
+                    stopPolling('Updated just now');
+                } else if (Date.now() - started > POLL_LIMIT_MS) {
+                    stopPolling('No new data yet');
+                }
+            }).catch(() => {
+                if (Date.now() - started > POLL_LIMIT_MS) stopPolling('Could not reach the data');
+            });
+        }, POLL_MS);
+    };
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-refresh]')) startRefresh(); });
+
+    loadData()
         .then((data) => { state.data = data; onHash(); })
         .catch((e) => { $('#page').innerHTML = `<div class="card p-6"><p class="text-error">Could not load the dashboard data. ${esc(e.message)}</p></div>`; });
 })();
