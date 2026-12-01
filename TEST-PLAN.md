@@ -7950,11 +7950,12 @@ K30 only describes.
        phone picking a card scrolls to its record';
        tests/browser/records.test.ts 'an attribute's
        editor stacks in a narrow panel beside the list',
-       'an attribute's editor stacks on a phone', and 'an
+       'an attribute's editor stacks on a phone', 'an
        attribute's editor keeps one row in a wide panel'
-       (1440 wide); exploratory — the list above the
-       record below 1024, and the editor at 900 collapsed
-       and with the sidebar open
+       (1440 wide), and 'with the sidebar open an
+       attribute's editor stacks in a wide panel' (1440
+       wide); exploratory — the list above the record
+       below 1024, and the editor at 900 collapsed
 
 - [ ] **R26 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open record move one

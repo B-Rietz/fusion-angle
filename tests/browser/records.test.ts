@@ -729,3 +729,23 @@ Deno.test(
         });
     },
 );
+
+Deno.test(
+    'with the sidebar open an attribute\'s editor stacks in a'
+    + ' wide panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(1440, 800, false);
+            await openRecords(page, origin);
+            await press(page, '#record-edit-btn');
+            await page.waitFor('.record-attribute-edit-row');
+            await page.until(
+                `${PANEL_WIDTH} >= ${SM}`, 'a panel of sm or more',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(EDIT_ROW_TRACKS),
+                STACKED_TRACKS,
+            );
+        });
+    },
+);
