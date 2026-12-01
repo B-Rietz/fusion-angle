@@ -56,10 +56,9 @@ export type StepTimes =
 export const NO_STEP_TIMES: StepTimes = { kind: 'unknown' };
 
 export function waitLevelOf(
-    lastTransitionedAt: string | null,
+    lastTransitionedAt: string,
     nowMs: number,
 ): WaitLevel {
-    if (lastTransitionedAt === null) return 'none';
     const days = Math.floor(
         (nowMs - new Date(lastTransitionedAt).getTime())
         / DAY_MS,

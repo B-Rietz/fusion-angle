@@ -450,7 +450,17 @@ Deno.test('with too little history a row waits from 14 days'
         ),
         ['none', 'none', 'soon', 'soon', 'late', 'late'],
     );
-    assertEquals(waitLevelOf(null, NOW_MS), 'none');
+});
+
+Deno.test('a row with no move on record is not marked', () => {
+    const out = capture(
+        [placed({ lastTransitionedAt: null })],
+        'available', NO_FILTER,
+    );
+    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(
+        out, '<span class="inbox-age text-sm text-muted">—</span>',
+    );
 });
 
 Deno.test('a stalled open row is marked and a completed one'
