@@ -1034,6 +1034,44 @@ Deno.test('the arrow keys keep typed values', async () => {
     });
 });
 
+// Data Capture's Industry, a select.
+const INDUSTRY_ID = 'QHzHnEAmqGSgiEfkXoWMTw';
+
+Deno.test('the arrow keys keep a picked option', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        await openRow(page, DATA_CAPTURE);
+        await page.click('#work-order-claim-btn');
+        await page.until(
+            claimOffers('release') + ' && ' + submitDisabled(false),
+            'claimed',
+        );
+        const select = `document.querySelector(`
+            + `'[data-attribute-id="${INDUSTRY_ID}"]')`;
+        // Any option but the one painted and the placeholder.
+        const picked = await page.evaluate<string>(
+            `(() => { const s = ${select};`
+            + ` s.value = [...s.options].find(`
+            + `(o) => !o.selected && o.value !== '').value;`
+            + ` return s.value; })()`,
+        );
+        const link = JSON.stringify(
+            cardSelector(DATA_CAPTURE) + ' a[href]',
+        );
+        await page.evaluate(
+            `document.querySelector(${link}).focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(
+            `!(${rowFocused(DATA_CAPTURE)})`,
+        ));
+        assertStrictEquals(await addressId(page), DATA_CAPTURE);
+        assertStrictEquals(
+            await page.evaluate<string>(`${select}.value`), picked,
+        );
+    });
+});
+
 // 12rem, the title's floor before the controls wrap.
 const TITLE_MIN_WIDTH = 192;
 
@@ -1115,4 +1153,3 @@ Deno.test(
         });
     },
 );
-
