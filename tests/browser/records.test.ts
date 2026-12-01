@@ -655,3 +655,77 @@ async () => {
         await untilPanelNames(page, SECOND_NAME);
     });
 });
+
+const SM = 640;
+const PANEL_WIDTH = width('#record-panel');
+const COLUMN_TRACKS = `getComputedStyle(document.querySelector(`
+    + `'.records-columns')).gridTemplateColumns.split(' ').length`;
+const EDIT_ROW_TRACKS = `getComputedStyle(document.querySelector(`
+    + `'.record-attribute-edit-row')).gridTemplateColumns`
+    + `.split(' ').length`;
+const STACKED_TRACKS = 2;
+const ONE_ROW_TRACKS = 5;
+
+async function editWithSidebarCollapsed(
+    page: Page, origin: Origin, viewportWidth: number,
+): Promise<void> {
+    await page.setViewport(viewportWidth, 800, false);
+    await openRecords(page, origin);
+    await page.click('#sidebar-toggle');
+    await page.until(
+        `document.documentElement.classList`
+        + `.contains('sidebar-collapsed')`,
+        'the sidebar collapsed',
+    );
+    await press(page, '#record-edit-btn');
+    await page.waitFor('.record-attribute-edit-row');
+}
+
+Deno.test(
+    'an attribute\'s editor stacks in a narrow panel beside'
+    + ' the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await editWithSidebarCollapsed(page, origin, 1152);
+            await page.until(
+                `${PANEL_WIDTH} < ${SM}`, 'a panel under sm',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(COLUMN_TRACKS), 2,
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(EDIT_ROW_TRACKS),
+                STACKED_TRACKS,
+            );
+        });
+    },
+);
+
+Deno.test('an attribute\'s editor stacks on a phone', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, true);
+        await openRecords(page, origin);
+        await press(page, '#record-edit-btn');
+        await page.waitFor('.record-attribute-edit-row');
+        assertStrictEquals(
+            await page.evaluate<number>(EDIT_ROW_TRACKS),
+            STACKED_TRACKS,
+        );
+    });
+});
+
+Deno.test(
+    'an attribute\'s editor keeps one row in a wide panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await editWithSidebarCollapsed(page, origin, 1440);
+            await page.until(
+                `${PANEL_WIDTH} >= ${SM}`, 'a panel of sm or more',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(EDIT_ROW_TRACKS),
+                ONE_ROW_TRACKS,
+            );
+        });
+    },
+);
