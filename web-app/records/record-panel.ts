@@ -577,11 +577,11 @@ async function handleNewInstance(
         const created = await putRecordInstance(
             ctx, recordId, instanceId, [],
         );
+        if (root !== host) return;
         const fields = fieldsFromAttributes(
             currentView.attributes,
             created.values,
         );
-        if (root !== host) return;
         pageState = {
             kind: 'instances-editing',
             instance: created,

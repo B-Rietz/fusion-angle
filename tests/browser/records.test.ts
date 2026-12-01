@@ -9,10 +9,13 @@ import { generateIdentifier } from
 import { inPageContext } from '../in-page-facade.ts';
 import {
     adminToken,
+    stays,
     useBrowser,
     withAdminPage,
+    withHeldRequests,
     type Origin,
     type Page,
+    type PausedRequest,
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
@@ -433,6 +436,44 @@ Deno.test(
             );
             assertStrictEquals(await addressId(page), null);
             await untilPanelNames(page, 'Customer Profile');
+        });
+    },
+);
+
+const ERROR_TOASTS = `document.querySelectorAll(`
+    + `'.toast-error').length`;
+const STAY_MS = 600;
+
+function isInstanceRequest(request: PausedRequest): boolean {
+    return request.url.includes('/instances/');
+}
+
+// The create answers while the record picked after it is
+// still being read: it has no form left to open, and
+// nothing has failed.
+Deno.test(
+    'picking a record while an instance is created reports'
+    + ' no failure',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const second = await secondRecord(origin);
+            await openRecords(page, origin);
+            await withHeldRequests(
+                page, '*/instances/*', isInstanceRequest,
+                async (hold) => {
+                    await press(page, '#record-new-instance-btn');
+                    const create = await hold.next();
+                    await press(page, card(second));
+                    const read = await hold.next();
+                    await hold.release(create);
+                    await stays(page, ERROR_TOASTS, STAY_MS);
+                    await hold.release(read);
+                    await untilPanelNames(page, SECOND_NAME);
+                },
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(ERROR_TOASTS), 0,
+            );
         });
     },
 );

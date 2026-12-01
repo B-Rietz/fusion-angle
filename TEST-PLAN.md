@@ -7900,11 +7900,16 @@ K30 only describes.
   reads "Save or cancel your changes first" and the form
   stays with its typed values. Cancel, then click the
   card. PASS: it opens. The same holds while an instance
-  is being edited.
+  is being edited. A record picked while New instance is
+  still writing opens with no failure toast; the walk
+  cannot hold that write open, so its pin alone decides
+  it.
   Pin: tests/browser/records.test.ts 'an open record form
        keeps its record'; tests/browser/records.test.ts
        'after switching records one press adds one
-       attribute'; exploratory — the instance form
+       attribute'; tests/browser/records.test.ts 'picking
+       a record while an instance is created reports no
+       failure'; exploratory — the instance form
 - [ ] **R25 — Heading and widths.** At 1280×500 scroll
   the panel. PASS: the record's name, state, and buttons
   stay put. At 1024, 900, and 320 pixels wide, reading
