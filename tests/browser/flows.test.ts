@@ -9,6 +9,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 import {
     CANVAS,
     LAYOUT_TEST,
@@ -305,6 +306,60 @@ Deno.test(
                             location.search).get('flowId')`,
                 ),
                 'flows/stats.html?flowId=' + id,
+            );
+        });
+    },
+);
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+Deno.test(
+    'with no flows the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/flows/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'flows', ''),
+                    );
+                    // The header's count and the page each
+                    // read the flows: answer every read as an
+                    // organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#flow-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.querySelector(`
+                    + `'#flow-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                (await page.rect('#flow-list')).width,
+                (await page.rect('.flows-columns')).width,
             );
         });
     },

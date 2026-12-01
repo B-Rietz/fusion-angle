@@ -2961,7 +2961,8 @@ rather than looking for the reminders here.
   seeded Stark flows appear — Customer Onboarding, Fusion
   Angle Flow, Lead-to-Close, and Layout Test: Proposal
   Review Cycle — plus whatever AA26 and E7 minted earlier
-  in the walk.
+  in the walk. An organization with no flows reads "No
+  Flows Yet" across the row, with no panel beside it.
   Pin: tests/presenter-misc.test.ts 'FlowPresenter
        renders the flow name and a data-flow-card hook';
        tests/presenter-misc.test.ts 'FlowPresenter shows
@@ -2977,7 +2978,9 @@ rather than looking for the reminders here.
        card renders are the flow's own node and edge
        counts); tests/browser/flows.test.ts 'the list
        stands beside the open flow from 1024px and above
-       it below that'; exploratory — the live card list
+       it below that'; tests/browser/flows.test.ts 'with
+       no flows the empty state takes the row and no
+       panel shows'; exploratory — the live card list
 - [ ] **F2** Flow-list search. RETIRED / N/A: `flows/` has
   no search input (never shipped on the list page). Do not
   assert a filter control. PASS vacuously; re-open only if

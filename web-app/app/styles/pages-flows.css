@@ -59,7 +59,9 @@
     layout.css's 4rem sticky .top-header and scrolls on its
     own when a flow is taller than the window. */
 @media (min-width: 1024px) {
-    .flows-columns {
+    /* Two columns while there is a panel: with no flows the
+        page hides it, and the empty state keeps the row. */
+    .flows-columns:not(:has(> .flow-panel.hidden)) {
         grid-template-columns:
             minmax(0, min(24rem, 38%)) minmax(0, 1fr);
     }
