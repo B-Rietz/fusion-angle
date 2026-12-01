@@ -658,7 +658,7 @@ Off the critical path; each with its oracle.
   yet a page that holds a message
   and is refused keeps the stale head
   (`web-app/ideas/idea-panel.ts`, `web-app/ideas/index.ts`,
-  `web-app/projects/detail.ts`,
+  `web-app/projects/project-panel.ts`,
   `web-app/projects/index.ts`,
   `web-app/records/record-panel.ts`,
   `web-app/records/index.ts`,
@@ -672,7 +672,7 @@ Off the critical path; each with its oracle.
   says nothing: a drop's handler returns when the item
   it held is gone (`web-app/ideas/index.ts:149`,
   `web-app/records/index.ts:175`,
-  `web-app/projects/index.ts:189`,
+  `web-app/projects/index.ts:191`,
   `web-app/organization/index.ts:240`), as do the
   objective
   reactivate and archive clicks
@@ -791,7 +791,7 @@ Off the critical path; each with its oracle.
   `api/`, `headerFieldsWithOperationId` is gone, and the
   raw verbs take a `string`.
 - A dragged objective slider's readout speaks a second
-  voice: `web-app/projects/detail.ts`'s input handler
+  voice: `web-app/projects/project-panel.ts`'s input handler
   writes `sign + String(v)` (ASCII `-100`) where the
   presenter paints `formatSigned`'s U+2212 `−100`, so
   K13's row reads `-100` until the save re-renders it.
@@ -1281,7 +1281,7 @@ Off the critical path; each with its oracle.
   modal fails to open with an error toast instead of
   rendering —
   `client/objectives.ts:268`, `:302` (the revision's
-  `nowUtc()`), `web-app/projects/detail.ts:925-986`,
+  `nowUtc()`), `web-app/projects/project-panel.ts:868-931`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
 - `subscribeOnce` guarantees "never two" live subscriptions,
@@ -1869,16 +1869,14 @@ Off the critical path; each with its oracle.
     em-dash whatever Cost holds
   - The live status-badge click and its active/pressed
     styling (E2) — Layer 2
-  - Clicking a project row landing on
-    `projects/detail.html?projectId=<id>` (E3) — Layer 1,
-    a `buildPageUrl('project-detail', { projectId })`
-    case in `tests/navigation.test.ts`, whose detail-page
-    cases carry no `projectId`
-  - The project detail page's dates and progress bar
+  - A modified click on a project card's title
+    opening a new tab on `projects/?id=<id>` (E3) —
+    Layer 2
+  - The open project's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
     `tests/presenter-projects-organization.test.ts`
-  - The absence of a Team card on the project sidebar
+  - The absence of a Team card in the project panel
     (E5) — Layer 1, an exclusion assertion on
     `ProjectDetailPresenter.renderShell`
   - The "Flow creation limited to approved projects only"
@@ -1889,14 +1887,10 @@ Off the critical path; each with its oracle.
   - The New Flow dialog's fields — Flow Name input,
     Create / Cancel — and the live navigation into the
     designer after Create (E7, AA26) — Layer 2, driving
-    the dialog on an approved project's detail page
-  - The live click swapping read mode for edit mode on
-    project detail (E8) — Layer 2
-  - The live click-Save round trip on project detail (E9)
-    — Layer 2
+    the dialog on an approved open project
   - Edit then Cancel restoring the original, unmodified
-    data (E10) — Layer 2; the cancel branch is inline in
-    `handleProjectActions`, mutating a module-level
+    data (E10) — Layer 2; the cancel branch is
+    `closeEditForm`, mutating a module-level
     `state` variable, unlike the exported, tested
     `reduceProjectSave`
   - `#project-review-actions` and
@@ -2219,7 +2213,7 @@ Off the critical path; each with its oracle.
     check
   - The production temporal-name resolver (K7, K30) — an
     inline, unexported closure in
-    `web-app/projects/detail.ts` that the presenter's
+    `web-app/projects/project-panel.ts` that the presenter's
     fixture hand-duplicates rather than imports; Layer 1
     once it is extracted as a named pure function
   - `RecordListPresenter` and `RecordPresenter`
@@ -3841,9 +3835,9 @@ Off the critical path; each with its oracle.
   `flows/detail.html?flowId=nonexistent` reads "id
   must be a 22-character identifier
   (http://…/flows/nonexistent)" (walk F31; ideas,
-  members, identities, records, and workbox detail
-  alike), while projects/detail and ideas/convert
-  say "Failed to load … may not exist". Give
+  members, identities, records, workbox detail, and
+  the open project alike), while ideas/convert
+  says "Failed to load … may not exist". Give
   `LoadIntoConfig` a required failure message (a
   404 or 400 "This flow could not be found", else
   "Failed to load …") and keep `err` for the log.

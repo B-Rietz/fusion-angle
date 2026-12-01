@@ -62,9 +62,6 @@
     "organization": {
         "readyMs": 41
     },
-    "project-detail": {
-        "readyMs": 37
-    },
     "projects": {
         "readyMs": 55
     },

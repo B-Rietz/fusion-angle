@@ -553,7 +553,7 @@ limit that note already names.
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
 | D. Core: Ideas Workflow | 42 |
-| E. Core: Projects | 12 |
+| E. Core: Projects | 16 |
 | F. Tools | 75 |
 | F2. Workbox | 44 |
 | FS. Flow Statistics | 9 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 30 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **416** |
+| **Total** | **420** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 75 (F1–F77 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 416 distinct
+The per-section table above counts 420 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -732,16 +732,16 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
 - [ ] **A1** Run `./bin/build` from a clean working directory. PASS: exits 0, prints no errors, creates `~/Desktop/fusion-angle-${SHA}.zip`.
   Pin: exploratory — the exit code and the ZIP
        file appearing on disk
-- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 26 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 26.
-  The 26 are the `PAGE_REGISTRY` HTML files; do
-  **not** count root `index.html` inside the 26
+- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 25 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 25.
+  The 25 are the `PAGE_REGISTRY` HTML files; do
+  **not** count root `index.html` inside the 25
   (it stays the separate "plus root `index.html`");
   do **not** count the samples under
   `api-documentation/samples/`.
-  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 26
+  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 25
        HTML page files including the api-documentation
        index'; exploratory — that a real `./bin/build` run
-       actually emits those 26 files (the seven named
+       actually emits those 25 files (the seven named
        above included) into `site/`, the 18
        directories, the `fusion-angle` executable,
        the hashed `site/assets/app.<hash>.js` and
@@ -1181,8 +1181,8 @@ the second organization.
   expenses" and "Increase incomes" read scored. Drag
   the remaining two sliders. PASS: Create Project
   enables now that every objective is scored; click it
-  — PASS: navigates to project detail for the new
-  project (the baselines commit atomically with project
+  — PASS: the Projects page opens with the new
+  project in its panel (the baselines commit atomically with project
   creation).
   Pin: tests/presenter-idea.test.ts
        'IdeaConversionPresenter enables Create once
@@ -1199,7 +1199,7 @@ the second organization.
        atomically with project creation" clause);
        exploratory — the live pending/scored styling
        contrast, the drag, and the navigation to
-       project detail
+       the new project
 - [ ] **AA23** On the newly converted project (state
   `submitted`), click "Edit". Change Status to
   `under_review` and change the description, click
@@ -2610,8 +2610,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   5/5 on Wayne), click "Create Project" —
   this is the Automated Report Generation
   conversion D16 opened and D22–D23 filled
-  out. PASS: navigates to project detail page
-  for the newly created project. The source
+  out. PASS: the Projects page opens with the
+  newly created project in its panel. The source
   idea's lifecycle state becomes `promoted`
   (list badge label **Promoted**, not
   "Approved") — convert is a promotion, not a
@@ -2628,7 +2628,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        every field and baseline is set' (decides the
        button enables only once every field and
        baseline is set); exploratory — the live
-       navigation to project detail and the
+       navigation to the new project and the
        Promoted-not-Approved badge label
 
 ### Idea Status Filtering (`ideas/index.html`)
@@ -2895,12 +2895,26 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'filteredSortedList renders all when the
        filter is all'; exploratory — the live badge
        click and its visual active state
-- [ ] **E3** Click a project row. PASS: navigates to `projects/detail.html?projectId=<id>`.
-  Pin: exploratory — the live click and navigation
+- [ ] **E3** Click a project card. PASS: the panel
+  beside the list holds that project, its card is the one
+  outlined (`aria-current="true"`), the address gains
+  `?id=<id>` beside `organization=`, and the page does not
+  navigate. Reload. PASS: the same project opens.
+  Cmd/Ctrl-click a card's title. PASS: a new tab opens the
+  Projects page on it.
+  Pin: tests/browser/projects.test.ts 'picking a project
+       fills the panel and names it in the address';
+       tests/project-address.test.ts 'naming a project
+       keeps the other parameters';
+       tests/presenter-projects-organization.test.ts
+       'ProjectPresenter.buildCard links its title to the
+       Projects page naming the project' (decides the link
+       a modified click follows); exploratory — the
+       modified click's new tab
 
-### Project Detail (`projects/detail.html?projectId=<id>`)
+### The open project (`projects/?id=<id>`)
 
-- [ ] **E4** Page loads with project summary
+- [ ] **E4** The panel shows a project summary
   card (description, dates, progress bar) and
   baseline vs. current metrics. PASS: all cards
   render with data. Baseline/current metrics
@@ -2911,10 +2925,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        sections'; exploratory — the dates and
        progress bar rendering, and the em-dash rule
        for the Time, Cost, and Impact metrics
-- [ ] **E5** Sidebar shows the Flows section
+- [ ] **E5** The panel shows the Flows section
   (Team card has been retired with the team
-  data model). PASS: no Team card on the
-  project sidebar.
+  data model). PASS: no Team card in
+  the panel.
   Pin: exploratory — the absence of a Team card
 - [ ] **E6** Flows section shows linked flows with
   node/edge counts. For approved projects, a "New
@@ -2922,7 +2936,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   projects, an info badge "Approve to add flows"
   appears instead and empty state reads "Flow
   creation limited to approved projects only".
-  PASS: correct UI for project status.
+  PASS: correct UI for project status. Click a
+  linked flow, then the designer's Back. PASS: the
+  Projects page opens with that project in its
+  panel.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter offers a New Flow
        button for approved projects and a gating
@@ -2930,6 +2947,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter renders a flow card
        with the flow name and node/edge counts';
+       tests/browser/projects.test.ts 'the flow
+       designer goes back to the project it left';
        exploratory — the zero-flows empty-state
        copy actually painting
 - [ ] **E7** On an approved project, click "New
@@ -2944,21 +2963,25 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        exploratory — the dialog's fields and the
        live navigation to the flow designer
 
-### Project Detail — Edit Mode
+### The open project — Edit Mode
 
-- [ ] **E8** Click "Edit" button on project detail. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
+- [ ] **E8** Click the open project's "Edit" button. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailEditPresenter renders an
        editable title input, state select and
-       Save/Cancel actions'; exploratory — the live
-       click swapping read mode for edit mode
+       Save/Cancel actions';
+       tests/browser/projects.test.ts 'an open edit form
+       keeps its project' (decides the live click swaps
+       read mode for the form)
 - [ ] **E9** Modify a field, click "Save". PASS: project saves successfully, returns to view mode with updated data.
   Pin: tests/adapters-projects.test.ts 'putProject
        updates an existing project';
        tests/projects-detail-reduce.test.ts
        'reduceProjectSave lands in read mode with
        the fresh description and Edit, not Save';
-       exploratory — the live click-Save interaction
+       tests/browser/projects.test.ts 'saving in the panel
+       renames the card' (decides the live click-Save
+       round trip)
 - [ ] **E10** Click "Edit", then "Cancel". PASS: returns to view mode with original data unchanged.
   Pin: exploratory — the live click-Cancel
        interaction restoring the original data
@@ -2968,8 +2991,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   `.hidden` class (`display: none` from
   utilities.css), not the HTML `hidden`
   attribute. The inner `.action-bar` keeps
-  `display:flex`. The objectives section and
-  flows sidebar stay visible in edit mode.
+  `display:flex`. The objectives and Flows
+  sections stay visible in edit mode.
   Pin: exploratory — the action-bar buttons hiding
        on Edit and reappearing on Cancel
 
@@ -2988,6 +3011,90 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        put'; exploratory — the drop indicator's
        appearance and the card visually following
        the pointer mid-drag
+
+### Projects — One page
+
+- [ ] **E12** Navigate to `projects/`. PASS: the first
+  listed card's project is open beside the list, its card
+  outlined, and the address names none. Navigate to
+  `projects/?id=nothing`. PASS: the first card opens.
+  Press a status filter that hides the open project.
+  PASS: the list narrows and the panel keeps its project.
+  Read the cards at 1024 wide. PASS: each title shows
+  whole, wrapping rather than ending in an ellipsis.
+  Pin: tests/browser/projects.test.ts 'the projects page
+       opens the first card beside the list';
+       tests/browser/projects.test.ts 'an id that is not
+       listed opens the first card';
+       tests/browser/projects.test.ts 'the list shows each
+       project title whole'; tests/browser/projects.test.ts
+       'a filter that hides the open project leaves it
+       open'
+- [ ] **E13 — An open form keeps its project.** Press
+  Edit, type in the title, then click another card. PASS:
+  a toast reads "Save or cancel your changes first" and
+  the form keeps the typed value. Change a project in
+  another tab. PASS: the list repaints and the form
+  stays. Press Cancel. PASS: the panel shows the project
+  as it now reads. Save an edited title. PASS: the panel
+  and its card take it.
+  Pin: tests/browser/projects.test.ts 'an open edit form
+       keeps its project'; tests/browser/projects.test.ts
+       'a change elsewhere leaves the edit form open';
+       tests/browser/projects.test.ts 'saving in the panel
+       renames the card'; tests/browser/projects.test.ts
+       'scores saved in the panel repaint it in place';
+       tests/browser/projects.test.ts 'Cancel shows what
+       another tab saved meanwhile'
+- [ ] **E14 — Heading and widths.** At 1280×600 scroll
+  the panel. PASS: the project's title, state, and buttons
+  stay put. At 1280, 1024, 900, and 320 pixels wide,
+  reading and editing, nothing scrolls sideways; below
+  1024 the list sits above the project, and on a phone
+  picking a card scrolls to the project. Below 640 wide,
+  and from 768 to 1279 wide with the sidebar expanded or
+  collapsed, the open project stacks its metrics, its
+  dates, and each objective row's name, gauge, and slider;
+  at 1280 wide they sit side by side.
+  Pin: tests/browser/projects.test.ts 'the project
+       heading stays while the panel scrolls';
+       tests/browser/projects.test.ts 'the projects page
+       fits a 900px viewport'; tests/browser/projects.test.ts
+       'the list sits beside the project from 1024 wide,
+       above it below'; tests/browser/projects.test.ts 'on
+       a phone, picking a card scrolls to its project';
+       tests/browser/projects.test.ts 'a narrow panel
+       stacks each objective row';
+       tests/browser/projects.test.ts 'beside the list and
+       the expanded sidebar at 1264 wide, a narrow panel
+       stacks its parts'; tests/browser/projects.test.ts
+       'beside the list and the collapsed sidebar at 1072
+       wide, a narrow panel stacks its parts';
+       tests/browser/projects.test.ts 'on a 560px phone the
+       panel stacks its parts'; tests/browser/projects.test.ts
+       'at 1280 wide the panel sets its parts side by side'
+- [ ] **E15 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open project move one
+  card at a time and stop at either end. Move an objective
+  slider without saving, focus a card, and press an arrow.
+  PASS: focus moves, and the panel and the slider stay.
+  The same holds while the edit form is open; on a phone
+  the arrows move focus only, and Enter opens the focused
+  card. Focus a card's reorder handle and press Down.
+  PASS: the card moves one slot and the open project
+  stays. With focus on a card, change a project in another
+  tab. PASS: the list repaints and focus stays on that
+  card.
+  Pin: tests/browser/projects.test.ts 'the arrow keys
+       walk the cards and open them';
+       tests/browser/projects.test.ts 'the arrow keys keep
+       an unsaved slider'; tests/browser/projects.test.ts
+       'the arrow keys keep an open form';
+       tests/browser/projects.test.ts 'on a phone the arrow
+       keys move focus and Enter opens';
+       tests/browser/projects.test.ts 'the reorder handle
+       keeps its arrow keys'; tests/browser/projects.test.ts
+       'a repaint keeps focus on its card'
 
 ---
 
@@ -7067,6 +7174,9 @@ layout.
   Pin: tests/command-palette-search.test.ts
        'matchedSearchItems groups in category order'
        (decides the list a typed term's answer paints);
+       tests/command-palette-search.test.ts
+       'projectToSearchItem opens the Projects page on its
+       project' (decides where a project result leads);
        exploratory — the live open, the typed search,
        and the result-click navigation
 - [ ] **I18** Press `Escape`. PASS: command palette closes.
@@ -7369,7 +7479,7 @@ document order with the rest of this section.
        'empty state when no objectives'; exploratory —
        the live wipe/bootstrap/restore ceremony
 
-### K9–K18 — Project detail: inline scoring + Approve
+### K9–K18 — The open project: inline scoring + Approve
 
 The Score and Log-measurement MODALS are retired.
 Baseline and actual scores are edited INLINE in
@@ -7776,7 +7886,7 @@ K30 only describes.
        (decides the presenter places each score under the
        name correct for its own timestamp, GIVEN a
        resolver — the production resolver is inline,
-       unexported glue in web-app/projects/detail.ts and
+       unexported glue in web-app/projects/project-panel.ts and
        carries no test of its own);
        tests/presenter-project-score-history.test.ts
        'revision event row shows the new objective
@@ -8538,7 +8648,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | B | 30 | | | | | |
 | C | 9 | | | | | |
 | D | 42 | | | | | |
-| E | 12 | | | | | |
+| E | 16 | | | | | |
 | F | 75 | | | | | |
 | F2 | 44 | | | | | |
 | FS | 9 | | | | | |

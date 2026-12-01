@@ -524,8 +524,8 @@ export async function init(
                     'success',
                 );
                 navigateTo(
-                    'project-detail',
-                    { projectId },
+                    'projects',
+                    { id: projectId },
                 );
             },
         );
