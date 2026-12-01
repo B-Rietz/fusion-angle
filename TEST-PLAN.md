@@ -2904,8 +2904,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   Projects page on it.
   Pin: tests/browser/projects.test.ts 'picking a project
        fills the panel and names it in the address';
-       tests/project-address.test.ts 'naming a project
-       keeps the other parameters';
+       tests/item-address.test.ts 'opening names the item
+       beside the organization';
        tests/presenter-projects-organization.test.ts
        'ProjectPresenter.buildCard links its title to the
        Projects page naming the project' (decides the link
