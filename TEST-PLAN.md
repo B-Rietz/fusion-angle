@@ -8099,16 +8099,19 @@ applies here.
   both on `ideas/`. Create an idea in tab A. PASS:
   tab B's list gains the card without a reload
   (BroadcastChannel `fusion-angle:data`).
-  Pin: exploratory — the mock seed's ideas list is
-       never empty, so this walks
-       `onIdeasLoaded`'s populated-list subscription
-       (`web-app/ideas/index.ts`'s direct
-       `subscribeIdeaChanges` call), not the
-       empty-list re-init branch
+  Pin: tests/browser/ideas.test.ts 'another tab's
+       write leaves an open edit form as typed'
+       (decides a populated list gains the new card
+       on that bell — `onIdeasLoaded`'s populated-list
+       subscription, `web-app/ideas/index.ts`'s direct
+       `subscribeIdeaChanges` call; the test posts
+       the bell itself);
        tests/ideas-empty-subscribe.test.ts 'an empty
        initial ideas load still subscribes to
-       cross-tab changes' decides; neither branch's
-       test covers the other
+       cross-tab changes' (decides the empty-list
+       re-init branch; neither branch's test covers
+       the other); exploratory — a second tab's own
+       create ringing the bell
 - [ ] **SV9** In tab A, click Sign out. In tab B,
   navigate (sidebar click or reload). PASS: tab B
   lands on `auth` — logout cleared the shared

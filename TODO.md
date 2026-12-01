@@ -2266,13 +2266,6 @@ Off the critical path; each with its oracle.
     firing on a real reload (SV4) — Layer 2, reloading a
     signed-in page and confirming no bounce; only the
     server-side refresh grant is pinned
-  - The ideas page's populated-list cross-tab re-render —
-    `onIdeasLoaded`'s own `subscribeIdeaChanges` call
-    (SV8b) — Layer 1, extending
-    `tests/ideas-empty-subscribe.test.ts` with a
-    non-empty initial load that still hears the bell;
-    only the empty-list re-init branch is decided, and
-    the walk never reaches it
   - The pre-navigation staleness itself (SV10) — Layer 2,
     a third test in `tests/browser/two-jars.test.ts`: B
     sits on `ideas/`, A writes, B's DOM is unchanged
