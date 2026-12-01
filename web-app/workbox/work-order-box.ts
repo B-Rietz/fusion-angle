@@ -155,7 +155,7 @@ export class WorkOrderBox {
     // unless the box is waiting to move on from it. The
     // person's click on it is still heard: the page may
     // have opened it, below a phone's fold.
-    open(id: string, by: Mover = 'person'): void {
+    open(id: string, by: Mover): void {
         if (id === this.#openId && !this.#movingOn) {
             if (by === 'person') this.#events.opened(id, by);
             return;
@@ -170,7 +170,7 @@ export class WorkOrderBox {
 
     // A new work order is there to be worked.
     openNew(id: string): void {
-        this.open(id);
+        this.open(id, 'person');
         this.#tab = 'review';
     }
 

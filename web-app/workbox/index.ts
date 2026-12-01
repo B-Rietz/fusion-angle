@@ -181,7 +181,7 @@ export async function init(
     // keeps the box, and a link can name one.
     const openId = params?.id;
     if (openId !== undefined) {
-        workOrderBox.open(openId);
+        workOrderBox.open(openId, 'person');
     }
     const rowsPromise = getInboxRows(ctx);
     const sequence = listsSequence;
@@ -356,7 +356,7 @@ async function renderInbox(
             if (sequence !== listsSequence) return;
             inboxRows = rows;
             inboxView = { kind: 'all' };
-            paintInbox(page);
+            paintInbox(page, false);
             void loadStepTimes(page, ctx, rows);
         },
     });
@@ -392,7 +392,7 @@ async function loadStepTimes(
     if (signal.aborted) return;
     stepTimes = known;
     if (inboxView.kind === 'failed') return;
-    paintInbox(page);
+    paintInbox(page, false);
 }
 
 // The box decides the read: empty, today's GET; text, its
@@ -437,7 +437,7 @@ async function showAllLists(
     if (sequence !== listsSequence) return;
     inboxRows = rows;
     inboxView = { kind: 'all' };
-    paintInbox(page);
+    paintInbox(page, false);
     openAfterSendOn(page);
 }
 
@@ -468,7 +468,7 @@ async function showMatchedLists(
     if (sequence !== listsSequence) return;
     inboxRows = all;
     inboxView = { kind: 'matched', text, rows };
-    paintInbox(page);
+    paintInbox(page, false);
     openAfterSendOn(page);
 }
 
@@ -498,7 +498,7 @@ function paintListsError(
 // releasedAway says a release just took the open one.
 function paintInbox(
     page: WorkboxPage,
-    releasedAway = false,
+    releasedAway: boolean,
 ): void {
     const openId = page.workOrderBox.openId();
     const wasDrawn = openId !== null
@@ -592,7 +592,7 @@ function openAfterSendOn(page: WorkboxPage): void {
     sentOnId = null;
     const next = nextWorkOrder(drawnSections(), sent);
     if (next.kind === 'open') {
-        page.workOrderBox.open(next.id);
+        page.workOrderBox.open(next.id, 'person');
     } else {
         closeSentOn(page, sent);
     }
@@ -691,7 +691,7 @@ function onPillClick(
         void refreshInboxLists(searchEl, page, ctx);
         return;
     }
-    paintInbox(page);
+    paintInbox(page, false);
 }
 
 // The row whose work order the box holds carries
@@ -725,7 +725,10 @@ function onRowClick(e: MouseEvent, box: WorkOrderBox): void {
     e.preventDefault();
     // The arrow keys walk on from the row that holds focus.
     focusRow(card, { preventScroll: true });
-    box.open(getRequiredAttribute(card, 'data-work-order-card'));
+    box.open(
+        getRequiredAttribute(card, 'data-work-order-card'),
+        'person',
+    );
 }
 
 // Up and down walk the rows as the left box draws them,
@@ -754,6 +757,7 @@ function onRowKey(e: KeyboardEvent, page: WorkboxPage): void {
     }
     page.workOrderBox.open(
         getRequiredAttribute(next, 'data-work-order-card'),
+        'person',
     );
 }
 

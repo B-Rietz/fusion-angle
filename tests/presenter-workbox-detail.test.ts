@@ -384,7 +384,7 @@ Deno.test(
                 at: '2026-04-01T12:00:00.000000Z',
             },
         });
-        const out = presenter.buildPage()
+        const out = presenter.buildPage('review')
             .toString();
         assertMatch(out, /value="from-head"/);
         assertMatch(out, /data-binding="bound"/);
@@ -402,7 +402,7 @@ Deno.test('the binding badge links to its instance', () => {
             instanceId: 'inst-xyz',
             recordTypeId: 'rt-cust',
         },
-    }).buildPage().toString();
+    }).buildPage('review').toString();
     const badge = out.match(
         /<a\b([^>]*data-binding="bound"[^>]*)>([\s\S]*?)<\/a>/,
     );
@@ -458,7 +458,7 @@ Deno.test(
             currentMemberId:
                 'pjQzgITAPDQVyvCVpzpIfQ',
         });
-        const out = presenter.buildPage()
+        const out = presenter.buildPage('review')
             .toString();
         assert(
             !out.includes('data-dialog-open="bind-instance"'),
@@ -682,7 +682,7 @@ Deno.test(
             2,
         );
         const out = presenter
-            .buildPage().toString();
+            .buildPage('review').toString();
         assertMatch(out, /Attributes/);
         assertMatch(out, /Amount \*/);
         assertMatch(out, /Note/);
@@ -738,7 +738,7 @@ Deno.test(
             },
             activeClaim: null,
         });
-        const out = presenter.buildPage()
+        const out = presenter.buildPage('review')
             .toString();
         assertMatch(out, /value="kept"/);
         assertMatch(out, /disabled/);
@@ -780,7 +780,7 @@ Deno.test(
                 at: '2026-04-01T12:00:00.000000Z',
             },
         });
-        const out = presenter.buildPage()
+        const out = presenter.buildPage('review')
             .toString();
         const btn = out.match(
             /data-edge-id="e-ok"[^>]*>/,
@@ -811,7 +811,7 @@ Deno.test(
                 }),
             ],
         });
-        const out = presenter.buildPage().toString();
+        const out = presenter.buildPage('review').toString();
         assert(!out.includes('work-order-fields'));
         assert(!out.includes(
             'work-order-transitions',
@@ -830,7 +830,7 @@ Deno.test(
     + ' history row for a freshly created work order',
     () => {
         const presenter = makePresenter();
-        const out = presenter.buildPage().toString();
+        const out = presenter.buildPage('review').toString();
         assertMatch(out, /History/);
         assertMatch(out, /Created/);
         assertMatch(out, /Triage/);
@@ -895,7 +895,7 @@ Deno.test(
             fieldValues,
             attributes: [amountAttr],
         });
-        const out = presenter.buildPage().toString();
+        const out = presenter.buildPage('review').toString();
         // newest (Triage -> Approved) appears before
         // the creation entry (Created -> Triage).
         assert(
@@ -952,7 +952,7 @@ Deno.test(
                 }),
             ],
         });
-        const out = presenter.buildPage().toString();
+        const out = presenter.buildPage('review').toString();
         // Newest-first in chain order: Bo's move, the
         // chain's last, leads though its clock is
         // earlier than Ada's.
@@ -993,7 +993,7 @@ Deno.test(
                 fieldValuesByEventFromHistory(events),
             attributes: [notesAttr],
         });
-        const out = presenter.buildPage().toString();
+        const out = presenter.buildPage('review').toString();
         assertMatch(
             out,
             new RegExp(
@@ -1172,7 +1172,7 @@ Deno.test(
 Deno.test(
     'the header labels the work order by its id',
     () => {
-        const out = makePresenter().buildPage().toString();
+        const out = makePresenter().buildPage('review').toString();
         assertMatch(
             out,
             /Work order <code class="displayed-id">wo-1<\/code>/,
@@ -1212,7 +1212,7 @@ function claimPlaceOf(out: string): string | null {
 }
 
 Deno.test('the box has no close or back control', () => {
-    const out = makePresenter().buildPage().toString();
+    const out = makePresenter().buildPage('review').toString();
     assert(!out.includes('work-order-close'));
     assert(!out.includes('work-order-back-btn'));
     assert(!out.includes('aria-label="Back"'));
@@ -1223,7 +1223,7 @@ Deno.test(
     () => {
         const place = claimPlaceOf(
             makePresenter({ activeClaim: null })
-                .buildPage().toString(),
+                .buildPage('review').toString(),
         );
         assert(place !== null);
         assertStringIncludes(place, 'data-claim="claim"');
@@ -1239,7 +1239,7 @@ Deno.test('my claim shows my name and Release', () => {
             at: nowUtc(),
         },
         currentMemberId: 'pjQzgITAPDQVyvCVpzpIfQ',
-    }).buildPage().toString());
+    }).buildPage('review').toString());
     assert(place !== null);
     assertStringIncludes(place, 'Claimed by Ada Park');
     assertStringIncludes(place, 'data-claim="release"');
@@ -1255,7 +1255,7 @@ Deno.test(
                 at: nowUtc(),
             },
             currentMemberId: 'pjQzgITAPDQVyvCVpzpIfQ',
-        }).buildPage().toString());
+        }).buildPage('review').toString());
         assert(place !== null);
         assertStringIncludes(place, 'Claimed by Bo Park');
         assert(!place.includes('<button'));
@@ -1274,14 +1274,14 @@ Deno.test('an archived work order has no claim place', () => {
             memberId: 'pjQzgITAPDQVyvCVpzpIfQ',
             at: nowUtc(),
         },
-    }).buildPage().toString();
+    }).buildPage('review').toString();
     assertStrictEquals(claimPlaceOf(out), null);
     assert(!out.includes('work-order-claim-btn'));
 });
 
 Deno.test('the box shows one of its two views', () => {
     const presenter = makePresenter();
-    const review = presenter.buildPage().toString();
+    const review = presenter.buildPage('review').toString();
     assertMatch(
         review, /class="work-order-tab active"\s+data-tab="review"/,
     );

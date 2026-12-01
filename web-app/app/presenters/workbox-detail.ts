@@ -364,7 +364,7 @@ export class WorkboxDetailPresenter {
 
     // Both views are in the page, so typed values outlast
     // a look at the history; initTabs shows one at a time.
-    buildPage(tab: WorkOrderTab = 'review'): SafeHtml {
+    buildPage(tab: WorkOrderTab): SafeHtml {
         const complete = this.isArchive();
 
         const fields = complete
