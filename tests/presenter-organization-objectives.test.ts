@@ -74,4 +74,3 @@ Deno.test('edit and archive are icon buttons named for their row',
         'aria-label="Archive Lower expenses"'));
     assert(!html.includes('aria-label="Edit Old Quarterly"'));
 });
-
