@@ -24,7 +24,7 @@
 }
 
 /* The panel's own width, not the window's, decides when an
-    attribute's editor stacks. */
+    attribute's editor stacks: below sm. */
 .record-panel {
     container-type: inline-size;
 }
@@ -244,7 +244,7 @@
     color: hsl(var(--foreground));
 }
 
-@container (max-width: 40rem) {
+@container (max-width: 639px) {
     .record-attribute-edit-row {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
