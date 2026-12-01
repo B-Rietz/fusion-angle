@@ -516,7 +516,7 @@ Deno.test(
                 const top = (el) => Math.round(
                     el.getBoundingClientRect().top);
                 return [
-                    top(panel.querySelector('.idea-panel-head'))
+                    top(panel.querySelector('.list-detail-head'))
                         - top(panel),
                     top(panel.querySelector('.idea-cards-slot')),
                     panel.scrollTop,
@@ -559,13 +559,13 @@ Deno.test(
                 // from.
                 await page.evaluate(`(() => {
                     scrollTo(0, scrollY + document.querySelector(
-                        '.idea-panel-head')
+                        '.list-detail-head')
                         .getBoundingClientRect().bottom);
                     return true;
                 })()`);
                 const [heading, headerBottom] =
                     await page.evaluate<[number, number]>(
-                        `[document.querySelector('.idea-panel-head')
+                        `[document.querySelector('.list-detail-head')
                             .getBoundingClientRect().top,
                         document.querySelector('${header}')
                             .getBoundingClientRect().bottom]
