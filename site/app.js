@@ -162,8 +162,10 @@
         }
         const selectable = lists.flatMap(([, rows]) => rows);
         let current = all.find((p) => String(p.number) === String(state.id));
-        if (!current || !selectable.includes(current)) current = selectable[0] || null;
-        const rowOf = (p) => p.merged ? mergedRow(p, p === current, p.live) : prRow(p, p === current);
+        // Match by number: the groups and the open list are separate copies in data.json.
+        const isCurrent = (p) => current != null && p.number === current.number && !!p.merged === !!current.merged;
+        if (!current || !selectable.some(isCurrent)) current = selectable[0] || null;
+        const rowOf = (p) => p.merged ? mergedRow(p, isCurrent(p), p.live) : prRow(p, isCurrent(p));
         const listHtml = lists.map(([title, rows, empty], i) => section(title, rows.map(rowOf), empty, i === 0)).join('');
         const legend = `<ul class="workbox-legend mb-3" aria-label="Row colours" title="${esc(d.prs.age.rule)}"><li data-legend="normal">Usual wait</li><li data-legend="soon">Slower than usual</li><li data-legend="late">Much slower than usual</li></ul>`;
         const pillsHtml = `<div class="flex flex-wrap items-center gap-2 mb-4 filter-pills" role="group" aria-label="Filter pull requests">${pills.map(([k, label, n]) => `<button type="button" class="badge ${state.filter === k ? 'badge-primary' : 'badge-secondary'}" aria-pressed="${state.filter === k}" data-filter="${k}"${state.filter !== 'all' && state.filter !== k ? ' data-dimmed="true"' : ''}>${esc(label)} <span class="pill-count">${n}</span></button>`).join('')}</div>`;

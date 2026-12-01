@@ -7,6 +7,7 @@ Reads only public sources: the GitHub API, the upstream git history and the
 public status page. GITHUB_TOKEN, when set, raises the API rate limit.
 """
 import glob
+import hashlib
 import json
 import os
 import random
@@ -364,6 +365,27 @@ def copy_assets(repo, here):
             shutil.copy(path, out)
 
 
+VERSIONED = ("app.js", "dashboard.css", "assets/fa.css")
+
+
+def version_links(here):
+    """Stamp each script and stylesheet link with a hash of its content, so a
+    browser holding a cached copy fetches the new one whenever it changes.
+    The stamped index.html is published but never committed."""
+    site = os.path.join(here, "site")
+    path = os.path.join(site, "index.html")
+    with open(path) as f:
+        html = f.read()
+    for name in VERSIONED:
+        with open(os.path.join(site, name), "rb") as f:
+            stamp = hashlib.sha256(f.read()).hexdigest()[:10]
+        html, n = re.subn(rf'(["\']){re.escape(name)}(\?v=[0-9a-f]*)?(["\'])', rf"\g<1>{name}?v={stamp}\g<3>", html)
+        if n == 0:
+            raise RuntimeError(f"index.html does not link {name}")
+    with open(path, "w") as f:
+        f.write(html)
+
+
 # ---------------------------------------------------------------- README
 
 def readme(data):
@@ -443,6 +465,7 @@ def main():
     }
     here = os.path.dirname(os.path.abspath(__file__))
     copy_assets(repo, here)
+    version_links(here)
     with open(os.path.join(here, "site", "data.json"), "w") as f:
         json.dump(data, f, indent=1)
     with open(os.path.join(here, "README.md"), "w") as f:
