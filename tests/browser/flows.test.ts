@@ -2,6 +2,7 @@ import { assert, assertStrictEquals } from '@std/assert';
 import {
     useBrowser,
     withAdminPage,
+    withHeldRequests,
     type Origin,
     type Page,
 } from './fixtures.ts';
@@ -20,6 +21,8 @@ import {
 
 const browser = useBrowser();
 const LEAD_TO_CLOSE = 'Lead-to-Close';
+// The record the seed binds Lead-to-Close to.
+const BOUND_RECORD = 'Customer Profile';
 const PANEL_NAME = `document.querySelector(`
     + `'#flow-panel h2')?.textContent.trim()`;
 
@@ -177,6 +180,69 @@ Deno.test(
                     assertStrictEquals(glyph, token);
                 }
             }
+        });
+    },
+);
+
+const PANEL_TEXT =
+    `document.querySelector('#flow-panel').textContent`;
+
+Deno.test(
+    'the panel names the record its flow is bound to',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const bound = await cardIdOf(page, LEAD_TO_CLOSE);
+            const unbound = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + bound);
+            await untilPanelNames(page, LEAD_TO_CLOSE);
+            assert(await page.evaluate<boolean>(
+                `${PANEL_TEXT}.includes('Record: ${BOUND_RECORD}')`,
+            ));
+            await page.click(
+                `[data-flow-card="${unbound}"] .flex-fill`,
+            );
+            await untilPanelNames(page, LAYOUT_TEST);
+            assert(await page.evaluate<boolean>(
+                `${PANEL_TEXT}.includes('No record bound')`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'a flow whose record names cannot be read says so, and'
+    + ' Try Again reads them',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LEAD_TO_CLOSE);
+            await withHeldRequests(
+                page,
+                '*/record-types/*',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'flows', 'id=' + id,
+                    ));
+                    await hold.fail(await hold.next());
+                    const retry = '#flow-panel [data-retry-btn]';
+                    await page.waitFor(retry);
+                    assertStrictEquals(
+                        await page.evaluate<boolean>(
+                            `${PANEL_TEXT}.includes('No record bound')`,
+                        ),
+                        false,
+                    );
+                    hold.stopHolding();
+                    await page.click(retry);
+                    await untilPanelNames(page, LEAD_TO_CLOSE);
+                    assert(await page.evaluate<boolean>(
+                        `${PANEL_TEXT}.includes(`
+                        + `'Record: ${BOUND_RECORD}')`,
+                    ));
+                },
+            );
         });
     },
 );

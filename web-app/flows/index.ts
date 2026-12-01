@@ -18,7 +18,6 @@ import {
     iconGitBranch,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
-import { log } from '../app/logger.ts';
 import {
     getHref,
     putAddress,
@@ -34,6 +33,12 @@ import {
     type FlowWithProjectName,
 } from '../../client/index.ts';
 import type { FlowGraph } from '../../client/flow-queries.ts';
+import type {
+    RecordEntity,
+    RecordId,
+} from '../../shared/types.ts';
+import type { HttpMessage } from
+    '../../shared/http-message/http-message.ts';
 import { sessionContext } from '../app/client.ts';
 import { getRenderableFlowGraph } from '../app/flow-graph-layout.ts';
 import { arrangeFlow } from '../app/flow-arrangement.ts';
@@ -53,11 +58,9 @@ const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
 // reach past them.
 const PREVIEW_MARGIN = 48;
 
-// What the page holds: the flows as listed, the records by
-// id (for the bound record's name), and the flow the panel
-// shows, with the graph its drawing is painted from.
+// What the page holds: the flows as listed, and the flow the
+// panel shows, with the graph its drawing is painted from.
 let flows: readonly FlowWithProjectName[] = [];
-let recordNames = new Map<string, string>();
 let openId: string | null = null;
 let openGraph: FlowGraph | null = null;
 let listEl: HTMLElement | null = null;
@@ -131,19 +134,6 @@ async function onFlowsLoaded(
     );
     subscribeFlowChanges(() => void refresh());
 
-    // A record's name is a label here, never a reason the
-    // flow cannot open: an unreadable list names none, and
-    // says why in the log.
-    recordNames = await getRecordEntities(sessionContext())
-        .then(rows => new Map(rows.map((m) => {
-            const r = m.body().toValue();
-            return [r.id, r.name];
-        })))
-        .catch((err: unknown) => {
-            log.warn('record names unreadable', 'flows', err);
-            return new Map<string, string>();
-        });
-
     const named = params?.id;
     const id = named !== undefined && isListed(named)
         ? named
@@ -180,8 +170,10 @@ function markOpenFlow(): void {
 }
 
 // Open a flow in the panel: its graph for the readiness and
-// the drawing, and its bound record. A slower answer for a
-// flow since left behind is dropped.
+// the drawing, and its bound record, read beside the
+// organization's records for its name as the designer reads
+// them. A slower answer for a flow since left behind is
+// dropped.
 async function openFlow(id: string): Promise<void> {
     const panel = panelEl;
     if (!panel) return;
@@ -197,9 +189,10 @@ async function openFlow(id: string): Promise<void> {
         fetch: () => Promise.all([
             getRenderableFlowGraph(ctx, id),
             getRecordForFlow(ctx, id),
+            getRecordEntities(ctx),
         ]),
         retry: () => void openFlow(id),
-        onData: ([graph, recordId]) => {
+        onData: ([graph, recordId, records]) => {
             if (openId !== id) return;
             openGraph = graph;
             setHtml(panel, buildFlowPanel({
@@ -210,7 +203,7 @@ async function openFlow(id: string): Promise<void> {
                 edgeCount: graph.edges.length,
                 recordName: recordId === null
                     ? null
-                    : recordNames.get(recordId) ?? null,
+                    : recordNameOf(records, recordId),
                 problems: problemsOf(graph),
             }));
             paintPreview();
@@ -221,6 +214,18 @@ async function openFlow(id: string): Promise<void> {
                 : subscribeResize(preview, paintPreview);
         },
     });
+}
+
+// A bound record is one of the organization's: a record a
+// flow names cannot be deleted (api/record-type-refs.ts).
+function recordNameOf(
+    records: readonly HttpMessage<RecordEntity>[],
+    id: RecordId,
+): string {
+    return records
+        .map(message => message.body().toValue())
+        .find(record => record.id === id)!
+        .name;
 }
 
 // The designer's readiness rule (flow-publish.ts), with each
