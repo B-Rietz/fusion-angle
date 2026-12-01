@@ -171,6 +171,20 @@ Deno.test(
 );
 
 Deno.test(
+    'ProjectPresenter.buildCard links its title to the'
+    + ' Projects page naming the project',
+    () => {
+        const p = new ProjectPresenter(
+            makeProject({ id: 'pr-7', title: 'Gemini' }),
+        );
+        assertMatch(
+            p.buildCard(false).toString(),
+            /<a href="\.\.\/projects\/index\.html\?id=pr-7">Gemini<\/a>/,
+        );
+    },
+);
+
+Deno.test(
     'ProjectPresenter.buildStateBadge carries'
     + ' state and dimmed data attributes',
     () => {

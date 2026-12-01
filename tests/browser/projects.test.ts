@@ -20,6 +20,8 @@ const TITLE_INPUT = `document.getElementById(`
     + `'project-edit-title')`;
 const SAVE_SCORES = `document.querySelector(`
     + `'#project-panel [data-action="save-objectives"]')`;
+// layout.css's .mobile-header: 3.5rem at a 16px root.
+const PHONE_HEADER_PX = 56;
 
 function card(id: string): string {
     return `[data-project-card="${id}"]`;
@@ -159,6 +161,37 @@ Deno.test('an id that is not listed opens the first card', async () => {
     });
 });
 
+Deno.test(
+    'a filter that hides the open project leaves it open',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(
+                page, origin, 'id=' + CUSTOMER_SEGMENTATION,
+            );
+            await untilPanelHolds(page, CUSTOMER_SEGMENTATION);
+            const name = await page.evaluate<string>(PANEL_NAME);
+            // The open project is approved, so this hides it.
+            const filter = '#status-badges'
+                + ' [data-state="under_review"]';
+            await press(page, filter);
+            const listed = await page.evaluate<string[]>(CARD_IDS);
+            assert(listed.length > 0);
+            assert(!listed.includes(CUSTOMER_SEGMENTATION));
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_NAME), name,
+            );
+            assertStrictEquals(
+                await addressId(page), CUSTOMER_SEGMENTATION,
+            );
+            await press(page, filter);
+            assertStrictEquals(
+                await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+                CUSTOMER_SEGMENTATION,
+            );
+        });
+    },
+);
+
 Deno.test('an open edit form keeps its project', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         await openProjects(page, origin);
@@ -206,6 +239,56 @@ Deno.test(
             );
             await press(page, '#project-cancel-btn');
             await page.waitFor('#project-edit-btn');
+        });
+    },
+);
+
+Deno.test(
+    'Cancel shows what another tab saved meanwhile',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const named = 'id=' + CUSTOMER_SEGMENTATION;
+            await openProjects(page, origin, named);
+            const objectives = '#project-objectives-section';
+            await page.waitFor(`${objectives} > *`);
+            await press(page, '#project-edit-btn');
+            await page.waitFor('#project-edit-title');
+            await type(page, '#project-edit-title', 'Half typed');
+            await page.evaluate(
+                `document.querySelector('${objectives} > *')`
+                + `.dataset.painted = 'before'`,
+            );
+            // Same browser context — same cookie jar and same
+            // bell — as the first tab; disposed with it.
+            const other = await browser.get().newPageIn(
+                page.contextId,
+            );
+            await openProjects(other, origin, named);
+            await press(other, '#project-edit-btn');
+            await other.waitFor('#project-edit-title');
+            await type(
+                other, '#project-edit-title', 'Renamed Elsewhere',
+            );
+            await press(other, '#project-save-btn');
+            await untilToast(other, 'Project saved');
+            // The first tab has read the project again, behind
+            // its open form.
+            await page.until(
+                `${nameOnCard(CUSTOMER_SEGMENTATION)}`
+                + ` === 'Renamed Elsewhere'`
+                + ` && document.querySelector(`
+                + `'${objectives} [data-painted]') === null`,
+                'the card renamed and the objectives repainted',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(`${TITLE_INPUT}.value`),
+                'Half typed',
+            );
+            await press(page, '#project-cancel-btn');
+            await page.until(
+                `${PANEL_NAME} === 'Renamed Elsewhere'`,
+                'the panel reads the saved name',
+            );
         });
     },
 );
@@ -326,6 +409,63 @@ for (const width of [1280, 1024, 900, 320]) {
 }
 
 Deno.test(
+    'the list sits beside the project from 1024 wide, above'
+    + ' it below',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(1024, 800, false);
+            await openProjects(page, origin);
+            const beside = await page.rect('#projects-list');
+            assert(
+                beside.x + beside.width
+                    <= (await page.rect('#project-panel')).x,
+                'the project is not beside the list',
+            );
+            await page.setViewport(1023, 800, false);
+            const above = await page.rect('#projects-list');
+            assert(
+                above.y + above.height
+                    <= (await page.rect('#project-panel')).y,
+                'the project is not under the list',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'on a phone, picking a card scrolls to its project',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(320, 800, false);
+            await openProjects(page, origin);
+            const [, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(second !== undefined);
+            const panelTop = `document.getElementById(`
+                + `'project-panel').getBoundingClientRect().top`;
+            await page.evaluate(
+                `document.querySelector('${card(second)}')`
+                + `.scrollIntoView({ block: 'center' })`,
+            );
+            assert(await page.evaluate<boolean>(
+                `${panelTop} > innerHeight`,
+            ));
+            await page.click(card(second));
+            await untilPanelHolds(page, second);
+            // In view, and clear of the phone's fixed header.
+            assert(
+                await page.evaluate<boolean>(
+                    `${panelTop} >= ${PHONE_HEADER_PX}`
+                    + ` && ${panelTop} < innerHeight`,
+                ),
+                'the project is out of view',
+            );
+        });
+    },
+);
+
+Deno.test(
     'a narrow panel stacks each objective row',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
@@ -360,6 +500,13 @@ function cardFocused(id: string): string {
     return `document.activeElement?.closest(`
         + `'[data-project-card]')`
         + `?.dataset.projectCard === ${JSON.stringify(id)}`;
+}
+
+// As Tab would leave it: focus on the card's title link.
+function focusCard(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `document.querySelector('${card(id)} a[href]').focus()`,
+    );
 }
 
 Deno.test('the arrow keys walk the cards and open them', async () => {
@@ -419,6 +566,82 @@ Deno.test('the arrow keys keep an unsaved slider', async () => {
     });
 });
 
+Deno.test('the arrow keys keep an open form', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openProjects(page, origin);
+        const [first, second] = await page.evaluate<string[]>(
+            CARD_IDS,
+        );
+        assert(first !== undefined && second !== undefined);
+        await press(page, '#project-edit-btn');
+        await page.waitFor('#project-edit-title');
+        await type(page, '#project-edit-title', 'Half typed');
+        await focusCard(page, first);
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+        assertStrictEquals(
+            await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+            first,
+        );
+        assertStrictEquals(
+            await page.evaluate<string>(`${TITLE_INPUT}.value`),
+            'Half typed',
+        );
+        // Only focus moved: no notice asks to save first.
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `document.querySelectorAll('.toast').length`,
+            ),
+            0,
+        );
+    });
+});
+
+Deno.test(
+    'on a phone the arrow keys move focus and Enter opens',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(320, 800, false);
+            await openProjects(page, origin);
+            const [first, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(first !== undefined && second !== undefined);
+            await focusCard(page, first);
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second)));
+            assertStrictEquals(
+                await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+                first,
+            );
+            assertStrictEquals(await addressId(page), null);
+            await page.key('Enter');
+            await untilPanelHolds(page, second);
+            assertStrictEquals(await addressId(page), second);
+        });
+    },
+);
+
+Deno.test('a repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openProjects(page, origin);
+        const [, second] = await page.evaluate<string[]>(CARD_IDS);
+        assert(second !== undefined);
+        await focusCard(page, second);
+        await page.evaluate(
+            `document.querySelector('[data-project-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-project-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});
+
 Deno.test(
     'the reorder handle keeps its arrow keys',
     async () => {
@@ -461,3 +684,38 @@ Deno.test('the list shows each project title whole', async () => {
     });
 });
 
+Deno.test(
+    'the flow designer goes back to the project it left',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(page, origin);
+            // Seeded with the Lead-to-Close flow.
+            const id = await page.evaluate<string>(
+                `[...document.querySelectorAll(`
+                + `'[data-project-card]')].find(c => c`
+                + `.querySelector('h3').textContent.trim()`
+                + ` === 'Sales Pipeline Modernization')`
+                + `.dataset.projectCard`,
+            );
+            await pick(page, id);
+            await untilPanelHolds(page, id);
+            await page.waitFor('#project-panel [data-flow-id]');
+            await press(page, '#project-panel [data-flow-id]');
+            await page.until(
+                `location.pathname.endsWith('/flows/detail.html')`,
+                'the flow designer',
+            );
+            await page.ready('flow-detail');
+            await page.waitFor('#flow-back-btn');
+            await press(page, '#flow-back-btn');
+            await page.until(
+                `location.pathname`
+                + `.endsWith('/projects/index.html')`,
+                'the projects page',
+            );
+            await page.ready('projects');
+            await untilPanelHolds(page, id);
+            assertStrictEquals(await addressId(page), id);
+        });
+    },
+);

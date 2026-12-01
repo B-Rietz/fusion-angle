@@ -2848,7 +2848,11 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   Pin: tests/browser/projects.test.ts 'picking a project
        fills the panel and names it in the address';
        tests/project-address.test.ts 'naming a project
-       keeps the other parameters'; exploratory — the
+       keeps the other parameters';
+       tests/presenter-projects-organization.test.ts
+       'ProjectPresenter.buildCard links its title to the
+       Projects page naming the project' (decides the link
+       a modified click follows); exploratory — the
        modified click's new tab
 
 ### The open project (`projects/?id=<id>`)
@@ -2875,7 +2879,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   projects, an info badge "Approve to add flows"
   appears instead and empty state reads "Flow
   creation limited to approved projects only".
-  PASS: correct UI for project status.
+  PASS: correct UI for project status. Click a
+  linked flow, then the designer's Back. PASS: the
+  Projects page opens with that project in its
+  panel.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter offers a New Flow
        button for approved projects and a gating
@@ -2883,6 +2890,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter renders a flow card
        with the flow name and node/edge counts';
+       tests/browser/projects.test.ts 'the flow
+       designer goes back to the project it left';
        exploratory — the zero-flows empty-state
        copy actually painting
 - [ ] **E7** On an approved project, click "New
@@ -2957,7 +2966,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/browser/projects.test.ts 'an id that is not
        listed opens the first card';
        tests/browser/projects.test.ts 'the list shows each
-       project title whole'; exploratory — the filter
+       project title whole'; tests/browser/projects.test.ts
+       'a filter that hides the open project leaves it
+       open'
 - [ ] **E13 — An open form keeps its project.** Press
   Edit, type in the title, then click another card. PASS:
   a toast reads "Save or cancel your changes first" and
@@ -2972,7 +2983,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/browser/projects.test.ts 'saving in the panel
        renames the card'; tests/browser/projects.test.ts
        'scores saved in the panel repaint it in place';
-       exploratory — the fresh read after Cancel
+       tests/browser/projects.test.ts 'Cancel shows what
+       another tab saved meanwhile'
 - [ ] **E14 — Heading and widths.** At 1280×600 scroll
   the panel. PASS: the project's title, state, and buttons
   stay put. At 1280, 1024, 900, and 320 pixels wide,
@@ -2985,24 +2997,33 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        heading stays while the panel scrolls';
        tests/browser/projects.test.ts 'the projects page
        fits a 900px viewport'; tests/browser/projects.test.ts
-       'a narrow panel stacks each objective row';
-       exploratory — the phone scroll
-
+       'the list sits beside the project from 1024 wide,
+       above it below'; tests/browser/projects.test.ts 'on
+       a phone, picking a card scrolls to its project';
+       tests/browser/projects.test.ts 'a narrow panel
+       stacks each objective row'
 - [ ] **E15 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open project move one
   card at a time and stop at either end. Move an objective
   slider without saving, focus a card, and press an arrow.
   PASS: focus moves, and the panel and the slider stay.
   The same holds while the edit form is open; on a phone
-  the arrows move focus only. Focus a card's reorder
-  handle and press Down. PASS: the card moves one slot and
-  the open project stays.
+  the arrows move focus only, and Enter opens the focused
+  card. Focus a card's reorder handle and press Down.
+  PASS: the card moves one slot and the open project
+  stays. With focus on a card, change a project in another
+  tab. PASS: the list repaints and focus stays on that
+  card.
   Pin: tests/browser/projects.test.ts 'the arrow keys
        walk the cards and open them';
        tests/browser/projects.test.ts 'the arrow keys keep
        an unsaved slider'; tests/browser/projects.test.ts
-       'the reorder handle keeps its arrow keys';
-       exploratory — the open form and the phone width
+       'the arrow keys keep an open form';
+       tests/browser/projects.test.ts 'on a phone the arrow
+       keys move focus and Enter opens';
+       tests/browser/projects.test.ts 'the reorder handle
+       keeps its arrow keys'; tests/browser/projects.test.ts
+       'a repaint keeps focus on its card'
 
 ---
 
@@ -6843,6 +6864,9 @@ layout.
   Pin: tests/command-palette-search.test.ts
        'matchedSearchItems groups in category order'
        (decides the list a typed term's answer paints);
+       tests/command-palette-search.test.ts
+       'projectToSearchItem opens the Projects page on its
+       project' (decides where a project result leads);
        exploratory — the live open, the typed search,
        and the result-click navigation
 - [ ] **I18** Press `Escape`. PASS: command palette closes.
