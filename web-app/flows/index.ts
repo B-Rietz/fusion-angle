@@ -18,6 +18,7 @@ import {
     iconGitBranch,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
+import { log } from '../app/logger.ts';
 import {
     getHref,
     putAddress,
@@ -131,13 +132,17 @@ async function onFlowsLoaded(
     subscribeFlowChanges(() => void refresh());
 
     // A record's name is a label here, never a reason the
-    // flow cannot open: an unreadable list names none.
+    // flow cannot open: an unreadable list names none, and
+    // says why in the log.
     recordNames = await getRecordEntities(sessionContext())
         .then(rows => new Map(rows.map((m) => {
             const r = m.body().toValue();
             return [r.id, r.name];
         })))
-        .catch(() => new Map<string, string>());
+        .catch((err: unknown) => {
+            log.warn('record names unreadable', 'flows', err);
+            return new Map<string, string>();
+        });
 
     const named = params?.id;
     const id = named !== undefined && isListed(named)
