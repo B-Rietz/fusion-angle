@@ -4502,8 +4502,22 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        action is emitted); tests/browser/canvas-pan.test.ts
        'Space under Auto-Fit toasts and does not enter pan'
        (decides the real toast text appears and the wrap
-       never gains `flow-pan-cursor`); exploratory — the
-       2000 ms cooldown
+       never gains `flow-pan-cursor`);
+       tests/browser/canvas-pan.test.ts 'Space toggles pan
+       after a node body drag' (decides that with Auto-Fit
+       off, once a body drag's position is stored, Space
+       on the canvas gives the wrap `flow-pan-cursor`);
+       tests/browser/canvas-pan.test.ts 'Space after a node
+       body drag still toasts under Auto-Fit' (decides
+       that once a body drag's position is stored, Space
+       on the canvas still shows the real toast text and
+       the wrap lacks `flow-pan-cursor`);
+       tests/browser/canvas-gestures.test.ts 'a marquee
+       after a node body drag moves no node' (decides that
+       once a body drag's position is stored, a marquee
+       over the canvas selects every node and the dragged
+       node's stored position holds for 600 ms after);
+       exploratory — the 2000 ms cooldown
 - [ ] **F56** Pan mode cannot be entered while Auto Fit is
   on — that is the covenant F55 just proved — so build the
   starting state in this order: Auto Fit **off**, focus
