@@ -909,3 +909,18 @@ Deno.test(
         });
     },
 );
+
+Deno.test('the open idea loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'ideas'));
+        await page.ready('ideas');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:idea-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

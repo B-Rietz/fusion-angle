@@ -1030,3 +1030,18 @@ Deno.test(
         });
     },
 );
+
+Deno.test('the open project loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'projects'));
+        await page.ready('projects');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:project-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

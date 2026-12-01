@@ -262,6 +262,9 @@ export async function openProject(id: string): Promise<void> {
     state = null;
     stale = false;
     const next = createElement('div');
+    // The id names this load's phases in the page's
+    // measurements.
+    next.id = 'project-panel-content';
     host = next;
     repaintPanel(panel, () => panel.replaceChildren(next));
     // A project opens at its top, wherever the panel's own

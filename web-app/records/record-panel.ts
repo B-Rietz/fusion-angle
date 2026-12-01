@@ -130,6 +130,9 @@ export async function openRecord(
     pendingDeleteInstanceId = null;
     loadedInstances = [];
     const next = createElement('div');
+    // The id names this load's phases in the page's
+    // measurements.
+    next.id = 'record-panel-content';
     host = next;
     repaintPanel(panel, () => panel.replaceChildren(next));
     // A record opens at its top, wherever the panel's own

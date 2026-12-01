@@ -887,3 +887,18 @@ Deno.test('a list repaint keeps focus on its card', async () => {
         assert(await page.evaluate<boolean>(cardFocused(second)));
     });
 });
+
+Deno.test('the open record loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'records'));
+        await page.ready('records');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:record-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

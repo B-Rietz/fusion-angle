@@ -151,6 +151,9 @@ export async function openIdea(id: string): Promise<void> {
     ideaId = id;
     state = null;
     const next = createElement('div');
+    // The id names this load's phases in the page's
+    // measurements.
+    next.id = 'idea-panel-content';
     host = next;
     repaintPanel(panel, () => panel.replaceChildren(next));
     // An idea opens at its top, wherever the panel's own
