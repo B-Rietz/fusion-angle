@@ -557,3 +557,26 @@ Deno.test(
         });
     },
 );
+
+Deno.test(
+    'an unknown record id fails in the panel beside the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'records',
+                'id=' + generateIdentifier(),
+            ));
+            await page.ready('records');
+            await page.waitFor('#record-panel [data-retry-btn]');
+            await page.waitFor(card(SEED_RECORD_TYPE_ID));
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(`
+                    + `'[data-record-card][aria-current]')`
+                    + `.length`,
+                ),
+                0,
+            );
+        });
+    },
+);

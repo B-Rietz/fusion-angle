@@ -7888,6 +7888,9 @@ K30 only describes.
   `organization=`, and the page does not navigate. Reload.
   PASS: the same record opens. Cmd/Ctrl-click a card's
   title. PASS: a new tab opens the Records page on it.
+  Load `?id=` naming no record. PASS: the panel reads
+  "Something went wrong" with Try Again, the list stays,
+  and no card is outlined.
   With no record, "No Records Yet" has the page's width
   and there is no panel; Stark is never empty on this
   seed, so the pin alone decides that.
@@ -7900,8 +7903,9 @@ K30 only describes.
        'with no records the empty state takes the page';
        tests/browser/records.test.ts 'a card's title links
        to the Records page with its id' (decides where the
-       link leads); exploratory — the modified click's new
-       tab
+       link leads); tests/browser/records.test.ts 'an
+       unknown record id fails in the panel beside the
+       list'; exploratory — the modified click's new tab
 - [ ] **R24 — An open form keeps its record.** Press
   Edit, then click another record's card. PASS: a toast
   reads "Save or cancel your changes first" and the form
