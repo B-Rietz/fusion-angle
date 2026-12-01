@@ -54,7 +54,7 @@ function addressId(page: Page): Promise<string | null> {
 }
 
 async function openIdeas(
-    page: Page, origin: Origin, query = '',
+    page: Page, origin: Origin, query?: string,
 ): Promise<void> {
     await page.navigate(
         registryUrl(origin.baseUrl, 'ideas', query),
