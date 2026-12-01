@@ -5,6 +5,7 @@
 // pure; applying them only toggles classes, so the canvas
 // markup and its rebuilds stay as they are.
 import type { Selection } from './flow-interactions.ts';
+import { getRequiredAttribute } from './dom.ts';
 
 interface FocusEdge {
     readonly id: string;
@@ -64,13 +65,13 @@ export function applyStepFocus(
 ): void {
     svg.classList.toggle('flow-focusing', focus !== null);
     for (const el of svg.querySelectorAll('[data-node-id]')) {
-        const id = el.getAttribute('data-node-id') ?? '';
+        const id = getRequiredAttribute(el, 'data-node-id');
         el.classList.toggle(
             'flow-lit', focus?.nodeIds.has(id) ?? false,
         );
     }
     for (const el of svg.querySelectorAll('[data-edge-id]')) {
-        const id = el.getAttribute('data-edge-id') ?? '';
+        const id = getRequiredAttribute(el, 'data-edge-id');
         el.classList.toggle(
             'flow-lit', focus?.edgeIds.has(id) ?? false,
         );
