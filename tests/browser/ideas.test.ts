@@ -303,3 +303,32 @@ Deno.test(
         });
     },
 );
+
+Deno.test(
+    'a filter that hides the open card keeps its idea open',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Stay open');
+            await openIdeas(page, origin, 'id=' + id);
+            await untilPanelNames(page, 'Stay open');
+            await page.click('#status-badges [data-state="active"]');
+            await page.until(
+                `!document.querySelector(`
+                + `'[data-idea-card="${id}"]')`
+                + ` && !!document.querySelector('[data-idea-card]')`,
+                'the list without the open card',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), 'Stay open',
+            );
+            assertStrictEquals(await addressId(page), id);
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '[data-idea-card][aria-current]').length`,
+                ),
+                0,
+            );
+        });
+    },
+);

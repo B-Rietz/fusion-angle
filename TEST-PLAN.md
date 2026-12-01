@@ -2842,8 +2842,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
 - [ ] **D41** With an idea open, click a status
   filter badge that hides its card. PASS: the list
   narrows; the open idea stays open in the panel.
-  Pin: exploratory — the live filter beside the
-       open idea
+  Pin: tests/browser/ideas.test.ts 'a filter that
+       hides the open card keeps its idea open'
 
 ---
 
