@@ -1982,8 +1982,9 @@ Off the critical path; each with its oracle.
     `problemCount` and nothing connects that to the page
     glue's rendered string), and the click handler's
     `data-flow-id`-absence guard (Layer 2) (WB4, WB4a)
-  - The collapsible toggle interaction and the
-    relative-timestamp formatting (WB10) — Layer 2
+  - The relative-timestamp formatting, a newly created
+    work order's tab, and the Left and Right keys between
+    the tabs (WB10) — Layer 2
   - The message plane's append-only invariant — no app
     code path mutates an existing pair (WB16, WB19) —
     Layer 1 in its closest expressible form: a test that

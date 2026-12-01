@@ -5140,7 +5140,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   have scored lines in the checkpoint: this case
   archives their subject. If either has no line yet,
   drive it now, then come back. If the work order is
-  not claimed-by-me, first turn its claim switch on
+  not claimed-by-me, first press "Claim"
   (WB13a): without a live claim its transition buttons
   are disabled (WB10b). Transition it to the completion
   (Archive) node (its `isArchive` is true) — on Review
@@ -5156,11 +5156,14 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        the box's move
 - [ ] **WB15** Press "Archived by Me" and click a
   completed row. PASS: the box shows the read-only view
-  — its badges and history, no attributes, transition
-  buttons, or claim place.
+  — its badges, "This work order is complete" under
+  Review, and its history under History; no attributes,
+  transition buttons, or claim place.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        on a complete work order hides the attributes
        card, transition buttons, and release button';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
        tests/presenter-workbox-detail.test.ts 'an archived
        work order has no claim place'; exploratory — the
        live read-only render
