@@ -561,10 +561,10 @@ limit that note already names.
 | H. Reference & System | 2 |
 | I. Cross-Cutting Concerns | 24 |
 | K. Objectives & Scoring | 30 |
-| R. Records | 26 |
+| R. Records | 30 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **407** |
+| **Total** | **411** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 407 distinct
+The per-section table above counts 411 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -732,16 +732,16 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
 - [ ] **A1** Run `./bin/build` from a clean working directory. PASS: exits 0, prints no errors, creates `~/Desktop/fusion-angle-${SHA}.zip`.
   Pin: exploratory — the exit code and the ZIP
        file appearing on disk
-- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 28 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `records/detail.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 28.
-  The 28 are the `PAGE_REGISTRY` HTML files; do
-  **not** count root `index.html` inside the 28
+- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 27 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 27.
+  The 27 are the `PAGE_REGISTRY` HTML files; do
+  **not** count root `index.html` inside the 27
   (it stays the separate "plus root `index.html`");
   do **not** count the samples under
   `api-documentation/samples/`.
-  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 28
+  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 27
        HTML page files including the api-documentation
        index'; exploratory — that a real `./bin/build` run
-       actually emits those 28 files (the eight named
+       actually emits those 27 files (the seven named
        above included) into `site/`, the 18
        directories, the `fusion-angle` executable,
        the hashed `site/assets/app.<hash>.js` and
@@ -4814,8 +4814,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   "Bind instance" button, no bind-instance dialog, and
   no bind-prompt title. A bound instance may still show
   an Instance badge that identifies the record; the
-  badge is a link (`?instance=<id>`) to the record
-  type's detail, which opens with that instance's row
+  badge is a link (`?instance=<id>`) to its record on
+  the Records page, which opens with that instance's row
   scrolled into view.
   Pin: tests/presenter-workbox-detail.test.ts
        'buildPage claimed-by-me enables fields and omits
@@ -4843,7 +4843,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   PASS: that work order opens. Cmd/Ctrl-click a row's
   title. PASS: a new tab opens
   `workbox/index.html?id=<id>` with it open. From
-  Customer Profile's record detail, click a work order
+  Customer Profile on the Records page, click a work order
   link. PASS: the workbox opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
@@ -5075,8 +5075,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   before WB14. If the WO is already archived,
   DEFERRED on WB14 — not FAIL. Open it in the box
   in two tabs.
-  In tab 2, open the bound record's detail. The
-  Instances section sits below the fold at
+  In tab 2, open the bound record on the Records page.
+  The Instances section sits below the fold at
   1280×800 — `scrollIntoView` the row's
   `[data-action="edit-instance"]` (`block:
   "center"`), then click it. Do not click the
@@ -5105,20 +5105,20 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   WB11–WB13. Drive before WB14. If the WO is already
   archived, DEFERRED on WB14 — not FAIL. With a bound
   WO open in the box, PATCH the same
-  instance from the record detail UI (save) so the
+  instance from the Records page (save) so the
   head advances; then attempt a value-bearing
   transition in the stale box. PASS: same 412
   recovery shape as WB19a. Conversely, after a successful
   **value-bearing** transition (set/clear + If-Match —
   Review fills Reviewer Notes), a stale instance Save on
-  record detail 412s and recovers — drive the converse as
-  a plain instance Save from record detail, never as a WO
+  the Records page 412s and recovers — drive the converse
+  as a plain instance Save from that page, never as a WO
   transition: Review has two outgoing edges, and its
   `approve` edge archives the WO — exactly the transition
   WB14 still needs to drive later (value-bearing, with
   Reviewer Notes), so do not pre-empt it here. Open the
-  instance Edit form on record detail BEFORE the
-  transition and keep it open: a record detail in reading
+  instance Edit form on the Records page BEFORE the
+  transition and keep it open: a record panel in reading
   state reloads on the data broadcast, and an Edit opened
   after the transition reads the fresh head, so that Save
   is 200 — not a FAIL. A **pure move** (no set/clear,
@@ -5136,7 +5136,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        'pure move does not advance instance etag; held
        If-Match PATCH is 200';
        tests/presenter-record-instances.test.ts 'edit form
-       surfaces 412 conflict notice' (record detail's own
+       surfaces 412 conflict notice' (the record panel's own
        conflict-notice render); exploratory — the live
        re-present and warning toast in the workbox's box
        specifically
@@ -7670,7 +7670,9 @@ K30 only describes.
 - [ ] **R1** Sidebar shows a Records entry; click navigates
   to `records/`. PASS: under the active org (Stark, org 1)
   the list renders Customer Profile; Project Brief is
-  seeded under org 2 and is correctly hidden here.
+  seeded under org 2 and is correctly hidden here. The
+  first listed record is open in the panel beside the
+  list, its card outlined (`aria-current="true"`).
   Pin: exploratory — the sidebar entry, the live
        navigation, and the org-scoped list contents
 - [ ] **R2** Click "Add Record" (desktop) / "New Record"
@@ -7678,12 +7680,12 @@ K30 only describes.
   (`records/create.html`) with Name and Description
   fields (not a dialog). Type values, click "Create Record".
   PASS: new Record appears at the bottom of the list and the
-  app navigates to its detail page.
+  app opens it on the Records page.
   Pin: tests/adapters-records.test.ts 'postRecordChange
        create writes the row and the initial state
        event'; tests/adapters-refresh-mutex.test.ts 'a
        boot refresh asked for Stark keeps Stark when a
-       Wayne tab broadcasts' (decides the detail page
+       Wayne tab broadcasts' (decides the Records page
        boots in the organization the create wrote
        under, even when a same-jar tab in another
        organization refreshes during the navigation);
@@ -7692,8 +7694,9 @@ K30 only describes.
        exchanges it back to Stark'; exploratory — the
        create page's fields, the live navigation, and
        the new card's position at the bottom of the
-       list
-- [ ] **R3** Open Customer Profile detail. PASS: read mode
+       list; tests/browser/records.test.ts 'creating a
+       record opens it'
+- [ ] **R3** Open Customer Profile. PASS: read mode
   shows name + description + attribute table sorted by
   sort_order + Bound flows (Customer Onboarding, Lead-to-
   Close) + Work orders using this Record list.
@@ -7778,7 +7781,9 @@ K30 only describes.
   Pin: tests/adapters-records.test.ts 'postRecordChange
        edit replaces removed attributes with new ones';
        tests/adapters-records.test.ts 'putRecord
-       overwrites an existing row'; exploratory — the
+       overwrites an existing row';
+       tests/browser/records.test.ts 'saving in the panel
+       renames the card'; exploratory — the
        live return to read mode and the rendered
        constraint summaries
 - [ ] **R10a** Save a Record edit and watch the toast.
@@ -7883,8 +7888,8 @@ K30 only describes.
        with one collectable input per option';
        exploratory — the live selection and the
        transition that records the value
-- [ ] **R15** Open the R2-created Record's detail
-  page — never Customer Profile (R16–R20 read it).
+- [ ] **R15** Open the R2-created Record — never
+  Customer Profile (R16–R20 read it).
   Click Archive; confirm in the house dialog
   (`data-dialog-open="confirm-archive"`). PASS: a
   "Record archived" toast appears, the header badge
@@ -7898,10 +7903,12 @@ K30 only describes.
        Archived'; tests/adapters-records.test.ts
        'postRecordStateChange records a new event
        without changing non-lifecycle entity fields
-       on GET'; exploratory — the toast, the
-       records/ card and chip rendering, and the
-       chip's live toggle
-- [ ] **R16** Open Customer Profile detail. PASS: an
+       on GET'; tests/browser/records.test.ts 'a record
+       is archived from the panel' (the toast, the badge,
+       and the button gone); exploratory — the records/
+       card and chip rendering, and the chip's live
+       toggle
+- [ ] **R16** Open Customer Profile. PASS: an
   Instances section lists at least one
   instance (id + readable values) and a "New instance"
   control. The genesis Company Name is "Acme Corp";
@@ -7966,8 +7973,10 @@ K30 only describes.
   (spent id).
   Pin: tests/adapters-record-instances.test.ts 'instance
        create → list → patch → 412 → retry → delete →
-       history'; exploratory — the live confirm dialog
-       and the list's removal
+       history'; tests/browser/records.test.ts 'an
+       instance is saved and deleted in the panel';
+       exploratory — the live confirm dialog and the
+       list's removal
 - [ ] **R21** ACL projection (member vs admin). The New
   instance form's per-attribute access
   (`data-access="writable"` / `"readonly"` / omitted)
@@ -8036,6 +8045,95 @@ K30 only describes.
        form surfaces 412 conflict notice';
        exploratory — the two live tabs, the re-GET
        repaint, and the toast
+
+- [ ] **R23 — One page.** Click another record's card.
+  PASS: the panel holds that record, its card is the one
+  outlined, the address gains `?id=<id>` beside
+  `organization=`, and the page does not navigate. Reload.
+  PASS: the same record opens. Cmd/Ctrl-click a card's
+  title. PASS: a new tab opens the Records page on it.
+  Arrive by a work order's Instance badge
+  (`?id=<id>&instance=<id>`) and click another card.
+  PASS: `instance` leaves the address.
+  Load `?id=` naming no record. PASS: the panel reads
+  "Something went wrong" with Try Again, the list stays,
+  and no card is outlined.
+  With no record, "No Records Yet" has the page's width
+  and there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
+  Pin: tests/browser/records.test.ts 'the records page
+       opens the first record beside the list';
+       tests/browser/records.test.ts 'picking a record
+       fills the panel and names it in the address';
+       tests/record-address.test.ts 'naming a record keeps
+       the other parameters'; tests/record-address.test.ts
+       'naming another record drops the linked instance';
+       tests/browser/records.test.ts 'with no records the
+       empty state takes the page';
+       tests/browser/records.test.ts 'a card's title links
+       to the Records page with its id' (decides where the
+       link leads); tests/browser/records.test.ts 'an
+       unknown record id fails in the panel beside the
+       list'; exploratory — the modified click's new tab
+- [ ] **R24 — An open form keeps its record.** Press
+  Edit, then click another record's card. PASS: a toast
+  reads "Save or cancel your changes first" and the form
+  stays with its typed values. Cancel, then click the
+  card. PASS: it opens. The same holds while an instance
+  is being edited. A record picked while New instance is
+  still writing opens with no failure toast; the walk
+  cannot hold that write open, so its pin alone decides
+  it.
+  Pin: tests/browser/records.test.ts 'an open record form
+       keeps its record'; tests/browser/records.test.ts
+       'after switching records one press adds one
+       attribute'; tests/browser/records.test.ts 'an open
+       instance form keeps its record';
+       tests/browser/records.test.ts 'picking a record
+       while an instance is created reports no failure';
+       exploratory — the pick after Cancel
+- [ ] **R25 — Heading and widths.** At 1280×500 scroll
+  the panel. PASS: the record's name, state, and buttons
+  stay put. At 1024, 900, and 320 pixels wide, reading
+  and editing, nothing scrolls sideways; below 1024 the
+  list sits above the record, and on a phone picking a
+  card scrolls to the record.
+  Press Edit with the sidebar collapsed at 1152 wide, and
+  on a phone. PASS: each attribute's editor stacks its
+  fields two to a row. Collapsed at 900 and 1440 wide,
+  PASS: each editor lies on one row. With the sidebar
+  open it stacks at every width.
+  Pin: tests/browser/records.test.ts 'the record heading
+       stays while the panel scrolls';
+       tests/browser/records.test.ts 'the records page
+       fits a 1024px viewport', 'the records page fits a
+       900px viewport', and 'the records page fits a 320px
+       viewport'; tests/browser/records.test.ts 'on a
+       phone picking a card scrolls to its record';
+       tests/browser/records.test.ts 'an attribute's
+       editor stacks in a narrow panel beside the list',
+       'an attribute's editor stacks on a phone', 'an
+       attribute's editor keeps one row in a wide panel'
+       (1440 wide), and 'with the sidebar open an
+       attribute's editor stacks in a wide panel' (1440
+       wide); exploratory — the list above the record
+       below 1024, and the editor at 900 collapsed
+
+- [ ] **R26 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open record move one
+  card at a time and stop at either end. Press Edit,
+  focus a card, and press Down. PASS: focus moves and the
+  form stays. On a phone the arrows move focus only, and
+  Enter opens the focused card.
+  Focus a card's reorder handle and press Down. PASS: the
+  card moves down one slot and the open record stays.
+  Pin: tests/browser/records.test.ts 'the arrow keys walk
+       the cards and open them';
+       tests/browser/records.test.ts 'the arrow keys leave
+       an open form alone'; tests/browser/records.test.ts
+       'the arrow keys on a reorder handle move its card
+       and open nothing'; tests/browser/records.test.ts
+       'on a phone the arrow keys move focus only'
 
 ## J. Teardown
 
@@ -8311,7 +8409,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | H | 2 | | | | | |
 | I | 24 | | | | | |
 | K | 29 (skip K8) | | | | | |
-| R | 26 | | | | | |
+| R | 30 | | | | | |
 | SV | 9 (A3=SV1) | | | | | |
 | K8 | 1 | | | | | |
 | J | 3 | | | | | |
