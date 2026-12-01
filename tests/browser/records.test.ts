@@ -189,7 +189,7 @@ Deno.test(
             await page.setViewport(1280, 500, false);
             await openRecords(page, origin);
             const headTop = `document.querySelector(`
-                + `'.record-panel-head')`
+                + `'.list-detail-head')`
                 + `.getBoundingClientRect().top`;
             await page.evaluate(
                 `document.getElementById('record-panel')`
@@ -405,7 +405,7 @@ Deno.test('a record is archived from the panel', async () => {
             `document.querySelector('#record-archive-btn')`
             + ` === null`
             + ` && document.querySelector(`
-            + `'.record-panel-head .badge')`
+            + `'.list-detail-head .badge')`
             + `?.textContent.trim() === 'Archived'`,
             'the panel reads Archived',
         );
@@ -512,7 +512,7 @@ async () => {
         );
         assertStrictEquals(
             await page.evaluate<number>(width('#records-list')),
-            await page.evaluate<number>(width('.records-columns')),
+            await page.evaluate<number>(width('.list-detail')),
         );
     });
 });
@@ -659,7 +659,7 @@ async () => {
 const SM = 640;
 const PANEL_WIDTH = width('#record-panel');
 const COLUMN_TRACKS = `getComputedStyle(document.querySelector(`
-    + `'.records-columns')).gridTemplateColumns.split(' ').length`;
+    + `'.list-detail')).gridTemplateColumns.split(' ').length`;
 const EDIT_ROW_TRACKS = `getComputedStyle(document.querySelector(`
     + `'.record-attribute-edit-row')).gridTemplateColumns`
     + `.split(' ').length`;

@@ -463,7 +463,7 @@ export class RecordDetailPresenter {
         const cfg = RECORD_STATE_CONFIG[state];
         return html`<div class="entity">
             <div class="${
-                'record-panel-head flex flex-wrap'
+                'list-detail-head flex flex-wrap'
                 + ' items-start justify-between gap-4'
                 + ' mb-6'
             }">
@@ -682,7 +682,7 @@ export class RecordDetailEditPresenter {
     buildPage(): SafeHtml {
         return html`<div class="entity">
             <div class="${
-                'record-panel-head flex items-start'
+                'list-detail-head flex items-start'
                 + ' justify-between gap-4 mb-6'
             }">
                 <div class="${
