@@ -52,7 +52,7 @@ export function focusedStepOf(
         selection.kind === 'nodes'
         && selection.nodeIds.size === 1
     ) {
-        return [...selection.nodeIds][0] ?? null;
+        return [...selection.nodeIds][0]!;
     }
     return null;
 }

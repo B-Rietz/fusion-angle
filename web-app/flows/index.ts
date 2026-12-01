@@ -235,7 +235,7 @@ function problemsOf(graph: FlowGraph): FlowPanelProblem[] {
     return validateFlowForCreation(graph.message).problems
         .map(p => ({
             kind: p.kind,
-            stateName: names.get(p.nodeId) ?? p.nodeId,
+            stateName: names.get(p.nodeId)!,
         }));
 }
 
