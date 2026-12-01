@@ -8309,8 +8309,8 @@ K30 only describes.
        opens the first record beside the list';
        tests/browser/records.test.ts 'picking a record
        fills the panel and names it in the address';
-       tests/record-address.test.ts 'naming a record keeps
-       the other parameters'; tests/record-address.test.ts
+       tests/item-address.test.ts 'opening names the item
+       beside the organization'; tests/item-address.test.ts
        'naming another record drops the linked instance';
        tests/browser/records.test.ts 'with no records the
        empty state takes the page';

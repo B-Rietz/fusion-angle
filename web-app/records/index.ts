@@ -1,5 +1,5 @@
 import {
-    $, $$, $required, getRequiredAttribute,
+    $, $required, getRequiredAttribute,
     populateIcons,
 } from '../app/dom.ts';
 import {
@@ -13,10 +13,10 @@ import {
     iconPlus, iconDatabase,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
-import { showToast } from '../app/toast.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
-import { recordAddress } from '../app/record-address.ts';
+import { addressWithout } from '../app/item-address.ts';
+import { CardPicker } from '../app/card-picker.ts';
 import {
     initRecordPanel,
     openRecord,
@@ -50,9 +50,7 @@ let recordState: RecordListState | null = null;
 let listEl: HTMLElement | null = null;
 let badgesEl: HTMLElement | null = null;
 let panelEl: HTMLElement | null = null;
-
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
-const EDITING_NOTICE = 'Save or cancel your changes first';
+let picker: CardPicker | null = null;
 
 export async function init(
     params?: Record<string, string>,
@@ -130,6 +128,18 @@ function onRecordsLoaded(
         buildInitialRecordListState(records);
     listEl = recordsListEl;
     badgesEl = $('#status-badges', document);
+    const panel = $required('#record-panel', document);
+    const cards: CardPicker = new CardPicker({
+        list: recordsListEl,
+        panel,
+        cardAttribute: 'data-record-card',
+        openId: openRecordId,
+        holdsInput: recordIsEditing,
+        pick: (id) => {
+            cards.pickBeside(id, recordIsEditing, openPicked);
+        },
+    }, signal);
+    picker = cards;
 
     rerenderRecords();
     if (badgesEl) {
@@ -138,15 +148,6 @@ function onRecordsLoaded(
             { signal },
         );
     }
-    listEl.addEventListener(
-        'click', onCardClick,
-        { signal },
-    );
-    listEl.addEventListener(
-        'keydown', onCardKey,
-        { signal },
-    );
-    const panel = $required('#record-panel', document);
     panel.classList.remove('hidden');
     initRecordPanel(panel, signal);
 
@@ -196,33 +197,26 @@ function onRecordsLoaded(
     const id = params?.id ?? first;
     if (id === null) return Promise.resolve();
     const opened = openRecord(id, params?.instance);
-    markOpenRecord();
+    cards.markOpen();
     return opened;
 }
 
+// A linked instance belongs to the record the link opened:
+// another record's open takes it out of the address.
+function openPicked(id: string): void {
+    putAddress(addressWithout(getHref(), 'instance'));
+    void openRecord(id);
+}
+
 function rerenderRecords(): void {
-    if (!recordState || !listEl) return;
+    if (!recordState || !listEl || !picker) return;
     const presenter =
         new RecordListPresenter(recordState);
     if (badgesEl) {
         presenter.renderBadges(badgesEl);
     }
     presenter.renderList(listEl);
-    markOpenRecord();
-}
-
-// The card whose record the panel holds carries
-// aria-current; no other card does.
-function markOpenRecord(): void {
-    if (!listEl) return;
-    const openId = openRecordId();
-    for (const card of $$('[data-record-card]', listEl)) {
-        if (card.getAttribute('data-record-card') === openId) {
-            card.setAttribute('aria-current', 'true');
-        } else {
-            card.removeAttribute('aria-current');
-        }
-    }
+    picker.markOpen();
 }
 
 function onBadgeClick(e: MouseEvent): void {
@@ -243,82 +237,4 @@ function onBadgeClick(e: MouseEvent): void {
         recordState, s,
     );
     rerenderRecords();
-}
-
-// A plain click opens the card's record in the panel; a
-// modified click on its title follows the link, as any
-// link does.
-function onCardClick(e: MouseEvent): void {
-    if (
-        !(e.target instanceof Element)
-    ) return;
-    // The reorder handle is not navigation.
-    if (e.target.closest('.drag-handle')) return;
-    const card = e.target.closest<HTMLElement>(
-        '[data-record-card]',
-    );
-    if (!card) return;
-    if (e.target.closest('a[href]') && isModified(e)) {
-        return;
-    }
-    e.preventDefault();
-    // The arrow keys walk on from the card that holds focus.
-    focusCard(card, { preventScroll: true });
-    selectRecord(
-        getRequiredAttribute(card, 'data-record-card'),
-    );
-}
-
-// An open form is never dropped by picking another record.
-function selectRecord(id: string): void {
-    if (id !== openRecordId()) {
-        if (recordIsEditing()) {
-            showToast(EDITING_NOTICE, 'info');
-            return;
-        }
-        void openRecord(id);
-        putAddress(recordAddress(getHref(), id));
-        markOpenRecord();
-    }
-    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
-        panelEl?.scrollIntoView({ block: 'start' });
-    }
-}
-
-// Up and down walk the cards as listed, stopping at either
-// end. Each step opens its record, except where that would
-// cost the person something: an open form, or a phone's
-// scroll away from the list. There only focus moves, and
-// Enter opens.
-function onCardKey(e: KeyboardEvent): void {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (isModified(e) || !listEl) return;
-    if (!(e.target instanceof Element)) return;
-    // The reorder handle's arrows move its card.
-    if (e.target.closest('.drag-handle')) return;
-    const card = e.target.closest('[data-record-card]');
-    if (!card) return;
-    e.preventDefault();
-    const cards = $$('[data-record-card]', listEl);
-    const at = cards.findIndex((each) => each === card);
-    const next = cards[at + (e.key === 'ArrowDown' ? 1 : -1)];
-    if (next === undefined) return;
-    focusCard(next, {});
-    if (
-        matchMedia(MOBILE_MEDIA_QUERY).matches
-        || recordIsEditing()
-    ) {
-        return;
-    }
-    selectRecord(
-        getRequiredAttribute(next, 'data-record-card'),
-    );
-}
-
-function focusCard(card: Element, options: FocusOptions): void {
-    card.querySelector<HTMLElement>('a[href]')?.focus(options);
-}
-
-function isModified(e: MouseEvent | KeyboardEvent): boolean {
-    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
