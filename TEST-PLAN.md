@@ -5223,7 +5223,11 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   title. PASS: a new tab opens
   `workbox/index.html?id=<id>` with it open. From
   Customer Profile on the Records page, click a work order
-  link. PASS: the workbox opens it in the box.
+  link. The link shows while the record is open for
+  reading, not in its edit form, and its card is drawn
+  below the panel's others: `scrollIntoView` the link
+  (`block: "center"`) before the click. PASS: the workbox
+  opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
        tests/browser/workbox-box.test.ts 'loading the page
