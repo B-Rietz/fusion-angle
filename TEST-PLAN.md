@@ -7911,9 +7911,11 @@ K30 only describes.
   Pin: tests/browser/records.test.ts 'an open record form
        keeps its record'; tests/browser/records.test.ts
        'after switching records one press adds one
-       attribute'; tests/browser/records.test.ts 'picking
-       a record while an instance is created reports no
-       failure'; exploratory — the instance form
+       attribute'; tests/browser/records.test.ts 'an open
+       instance form keeps its record';
+       tests/browser/records.test.ts 'picking a record
+       while an instance is created reports no failure';
+       exploratory — the pick after Cancel
 - [ ] **R25 — Heading and widths.** At 1280×500 scroll
   the panel. PASS: the record's name, state, and buttons
   stay put. At 1024, 900, and 320 pixels wide, reading

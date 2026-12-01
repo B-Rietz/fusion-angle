@@ -516,3 +516,26 @@ async () => {
         );
     });
 });
+
+const INSTANCE_FIELD = 'input[data-action="instance-field-value"]';
+
+Deno.test('an open instance form keeps its record', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const second = await secondRecord(origin);
+        await openRecords(page, origin);
+        await press(page, '#record-new-instance-btn');
+        await page.waitFor('#record-instance-save-btn');
+        await type(page, INSTANCE_FIELD, 'Typed value');
+        await press(page, card(second));
+        await untilToast(page, 'Save or cancel your changes first');
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `document.querySelector(${
+                    JSON.stringify(INSTANCE_FIELD)
+                }).value`,
+            ),
+            'Typed value',
+        );
+        assertStrictEquals(await addressId(page), null);
+    });
+});
