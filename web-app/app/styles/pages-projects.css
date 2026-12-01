@@ -97,7 +97,7 @@
     display: none;
 }
 
-/* Inline Objectives section on project detail.
+/* Inline Objectives section of the open project.
     * Card wrapper + per-row gauge + one phase slider. */
 .project-objectives-card {
     margin-top: var(--space-6);
