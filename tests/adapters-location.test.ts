@@ -1,0 +1,188 @@
+import { assertEquals, assertStrictEquals } from '@std/assert';
+import {
+    skipViewTransitionsIntoRoot,
+} from '../web-app/app/adapters/location.ts';
+
+const ORIGIN = 'http://fusion-angle.test';
+const ROOT_PAGE = ORIGIN + '/';
+const APP_PAGE = ORIGIN + '/dashboard/index.html';
+
+// What the browser hands a pageswap listener, as far as the
+// adapter reads it.
+type PageSwap = {
+    readonly viewTransition: {
+        readonly ready: Promise<undefined>;
+        skipTransition(): void;
+    } | null;
+    readonly activation: {
+        readonly entry: { readonly url: string | null };
+    } | null;
+};
+
+// The rejection a browser gives a skipped transition's
+// `ready`.
+function skipAbort(): DOMException {
+    return new DOMException(
+        'Transition was skipped. skipTransition() called',
+        'AbortError',
+    );
+}
+
+// A view transition whose `ready` rejects with `fault` once
+// the page skips it, as a browser's does, and the count of
+// its skips.
+function transitionRejecting(fault: unknown): {
+    readonly transition: NonNullable<PageSwap['viewTransition']>;
+    skips(): number;
+} {
+    const ready = Promise.withResolvers<undefined>();
+    let skips = 0;
+    return {
+        transition: {
+            ready: ready.promise,
+            skipTransition(): void {
+                skips += 1;
+                ready.reject(fault);
+            },
+        },
+        skips: () => skips,
+    };
+}
+
+// Runs one body against a window that takes the adapter's
+// pageswap listener, and returns every rejection the body
+// left unhandled. The runtime reports those after the
+// microtasks that could still handle them, so one timer
+// later they are all in.
+async function withPageSwap(
+    body: (swap: (event: PageSwap) => void) => void,
+): Promise<unknown[]> {
+    const g = globalThis as Record<string, unknown>;
+    const previousWindow = g.window;
+    const listeners: ((event: PageSwap) => void)[] = [];
+    g.window = {
+        addEventListener(
+            type: string,
+            listener: (event: PageSwap) => void,
+        ): void {
+            if (type === 'pageswap') listeners.push(listener);
+        },
+    };
+    const unhandled: unknown[] = [];
+    const collect = (event: PromiseRejectionEvent): void => {
+        event.preventDefault();
+        unhandled.push(event.reason);
+    };
+    globalThis.addEventListener('unhandledrejection', collect);
+    try {
+        skipViewTransitionsIntoRoot();
+        body((event) => {
+            for (const listener of listeners) listener(event);
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+        globalThis.removeEventListener(
+            'unhandledrejection', collect,
+        );
+        g.window = previousWindow;
+    }
+    return unhandled;
+}
+
+Deno.test(
+    'a move into the root page skips its view transition',
+    async () => {
+        const move = transitionRejecting(skipAbort());
+        await withPageSwap((swap) => {
+            swap({
+                viewTransition: move.transition,
+                activation: { entry: { url: ROOT_PAGE } },
+            });
+        });
+        assertStrictEquals(move.skips(), 1);
+    },
+);
+
+Deno.test(
+    "the skip's own abort is no unhandled rejection",
+    async () => {
+        const move = transitionRejecting(skipAbort());
+        const unhandled = await withPageSwap((swap) => {
+            swap({
+                viewTransition: move.transition,
+                activation: { entry: { url: ROOT_PAGE } },
+            });
+        });
+        assertEquals(unhandled, []);
+    },
+);
+
+Deno.test(
+    'another fault on the skipped transition still surfaces',
+    async () => {
+        const fault = new DOMException(
+            'Transition was aborted because of invalid state',
+            'InvalidStateError',
+        );
+        const move = transitionRejecting(fault);
+        const unhandled = await withPageSwap((swap) => {
+            swap({
+                viewTransition: move.transition,
+                activation: { entry: { url: ROOT_PAGE } },
+            });
+        });
+        assertStrictEquals(unhandled.length, 1);
+        assertStrictEquals(unhandled[0], fault);
+    },
+);
+
+Deno.test(
+    'a move to an app page keeps its view transition',
+    async () => {
+        const move = transitionRejecting(skipAbort());
+        const unhandled = await withPageSwap((swap) => {
+            swap({
+                viewTransition: move.transition,
+                activation: { entry: { url: APP_PAGE } },
+            });
+        });
+        assertStrictEquals(move.skips(), 0);
+        assertEquals(unhandled, []);
+    },
+);
+
+Deno.test(
+    'a move that names no destination keeps its view'
+    + ' transition',
+    async () => {
+        const unnamed = transitionRejecting(skipAbort());
+        const withheld = transitionRejecting(skipAbort());
+        const unhandled = await withPageSwap((swap) => {
+            swap({
+                viewTransition: unnamed.transition,
+                activation: null,
+            });
+            swap({
+                viewTransition: withheld.transition,
+                activation: { entry: { url: null } },
+            });
+        });
+        assertStrictEquals(unnamed.skips(), 0);
+        assertStrictEquals(withheld.skips(), 0);
+        assertEquals(unhandled, []);
+    },
+);
+
+Deno.test(
+    'a move into the root page with no view transition'
+    + ' raises nothing',
+    async () => {
+        const unhandled = await withPageSwap((swap) => {
+            swap({
+                viewTransition: null,
+                activation: { entry: { url: ROOT_PAGE } },
+            });
+        });
+        assertEquals(unhandled, []);
+    },
+);
