@@ -2994,9 +2994,11 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   stay put. At 1280, 1024, 900, and 320 pixels wide,
   reading and editing, nothing scrolls sideways; below
   1024 the list sits above the project, and on a phone
-  picking a card scrolls to the project. At 1024 wide,
-  each objective row of the open project stacks its name,
-  gauge, and slider.
+  picking a card scrolls to the project. Below 640 wide,
+  and from 768 to 1279 wide with the sidebar expanded or
+  collapsed, the open project stacks its metrics, its
+  dates, and each objective row's name, gauge, and slider;
+  at 1280 wide they sit side by side.
   Pin: tests/browser/projects.test.ts 'the project
        heading stays while the panel scrolls';
        tests/browser/projects.test.ts 'the projects page
@@ -3005,7 +3007,15 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        above it below'; tests/browser/projects.test.ts 'on
        a phone, picking a card scrolls to its project';
        tests/browser/projects.test.ts 'a narrow panel
-       stacks each objective row'
+       stacks each objective row';
+       tests/browser/projects.test.ts 'beside the list and
+       the expanded sidebar at 1264 wide, a narrow panel
+       stacks its parts'; tests/browser/projects.test.ts
+       'beside the list and the collapsed sidebar at 1072
+       wide, a narrow panel stacks its parts';
+       tests/browser/projects.test.ts 'on a 560px phone the
+       panel stacks its parts'; tests/browser/projects.test.ts
+       'at 1280 wide the panel sets its parts side by side'
 - [ ] **E15 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open project move one
   card at a time and stop at either end. Move an objective
