@@ -129,7 +129,7 @@ function clickedOutside(
 // A click's dialog intent, or null when the target is not a
 // dialog control. Pure: reads the target's data attributes and
 // returns what to do; the caller drives openDialog/closeDialog.
-// The identical predicate the idea and project detail pages
+// The identical predicate the idea and project panels
 // otherwise hand-roll.
 export type DialogIntent =
     | { readonly kind: 'open'; readonly id: string }
