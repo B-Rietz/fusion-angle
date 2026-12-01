@@ -19,6 +19,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 
 const browser = useBrowser();
 const PANEL_TITLE = `document.querySelector(`
@@ -846,3 +847,65 @@ Deno.test('a list repaint keeps focus on its card', async () => {
         assert(await page.evaluate<boolean>(cardFocused(second)));
     });
 });
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+function widthOf(element: string): string {
+    return `${element}.getBoundingClientRect().width`;
+}
+
+// With no item there is nothing for a panel to hold.
+Deno.test(
+    'with no ideas the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/ideas/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'ideas'),
+                    );
+                    // The header's count and the page each
+                    // read the ideas: answer every read as
+                    // an organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#ideas-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            const list = `document.getElementById('ideas-list')`;
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.getElementById(`
+                    + `'idea-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(widthOf(list)),
+                await page.evaluate<number>(
+                    widthOf(`${list}.parentElement`),
+                ),
+            );
+        });
+    },
+);

@@ -2843,7 +2843,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   scrolls with the page. Below 1024px the panel sits
   under the list and its header sticks under the top
   bar; there a card click scrolls to the panel, clear
-  of the page's header, at 900px as on a phone.
+  of the page's header, at 900px as on a phone. With
+  no idea, "No Ideas Yet" has the row's width and
+  there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
   Pin: tests/browser/ideas.test.ts 'the open idea
        sits beside the list from 1024px and under it
        below'; 'the open idea's heading stays in view
@@ -2853,8 +2856,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        below the page's header' (at 1023px and on a
        phone); 'on a phone a card click scrolls to the
        panel'; 'under the list a card click scrolls to
-       the panel' (at 900px); exploratory — the list
-       scrolling with the page
+       the panel' (at 900px); 'with no ideas the empty
+       state takes the row and no panel shows';
+       exploratory — the list scrolling with the page
 - [ ] **D40** Click "Edit" on the open idea, then
   click another card. PASS: an info toast reads "Save
   or cancel your changes first"; the form, its typed
@@ -3046,8 +3050,13 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   PASS: the list narrows and the panel keeps its project.
   Read the cards at 1024 wide. PASS: each title shows
   whole, wrapping rather than ending in an ellipsis.
+  With no project, "No Projects Yet" has the row's width
+  and there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
   Pin: tests/browser/projects.test.ts 'the projects page
        opens the first card beside the list';
+       tests/browser/projects.test.ts 'with no projects
+       the empty state takes the row and no panel shows';
        tests/browser/projects.test.ts 'an id that is not
        listed opens the first card';
        tests/browser/projects.test.ts 'the list shows each

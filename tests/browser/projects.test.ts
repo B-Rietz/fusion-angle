@@ -1,8 +1,11 @@
 import { assert, assertStrictEquals } from '@std/assert';
-import { useBrowser, withAdminPage, type Origin, type Page } from
-    './fixtures.ts';
+import {
+    useBrowser, withAdminPage, withHeldRequests,
+    type Origin, type Page,
+} from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 
 const browser = useBrowser();
 // A seeded approved, baseline-scored Stark project: its
@@ -961,6 +964,68 @@ Deno.test(
             assert(
                 await page.evaluate<boolean>(FOCUS_ON_PANEL),
                 'after the bell',
+            );
+        });
+    },
+);
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+function widthOf(element: string): string {
+    return `${element}.getBoundingClientRect().width`;
+}
+
+// With no item there is nothing for a panel to hold.
+Deno.test(
+    'with no projects the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/projects/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'projects'),
+                    );
+                    // The header's count and the page each
+                    // read the projects: answer every read as
+                    // an organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#projects-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            const list = `document.getElementById('projects-list')`;
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.getElementById(`
+                    + `'project-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(widthOf(list)),
+                await page.evaluate<number>(
+                    widthOf(`${list}.parentElement`),
+                ),
             );
         });
     },

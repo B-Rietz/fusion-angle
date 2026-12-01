@@ -1534,18 +1534,18 @@ Off the critical path; each with its oracle.
 - The walk's stop path still has gaps a FAIL can
   slip through. J2's DEFERRED branch says the master
   tears the stack down "out of band"
-  (`TEST-PLAN.md:8512`) and names no method, so the
+  (`TEST-PLAN.md:8521`) and names no method, so the
   master may reach for the `kill` the walk bans; name
   `docker compose down` for the walk's project. K8's
-  already-exited branch scores J1 FAIL (`:7574`) and
+  already-exited branch scores J1 FAIL (`:7583`) and
   leaves K8's own score unstated; mark it DEFERRED.
-  J1 blames "a detached launch (A3)" (`:8502`), but a
+  J1 blames "a detached launch (A3)" (`:8511`), but a
   detached K8 restore fails the same way; name both.
-  J1's EPERM sentence is circular (`:8503`, "FAIL if
+  J1's EPERM sentence is circular (`:8512`, "FAIL if
   the harness stop itself fails"); say a sandbox
   EPERM that fails the harness stop is FAIL. J1's
   output "ends with `Terminated: 15`, then" the
-  `Removed` lines (`:8500`); say it shows the one and
+  `Removed` lines (`:8509`); say it shows the one and
   ends with the other. Oracle: a walk scores J1 and
   J2 from the text alone, with no `kill` in the
   master's transcript.
