@@ -42,7 +42,7 @@ import type { HttpMessage } from
 // host element, so a read that lands after another idea was
 // opened paints into a detached node and changes nothing.
 
-type PageState =
+type PanelState =
     | {
         kind: 'reading';
         view: IdeaWithSubmission;
@@ -53,7 +53,7 @@ type PageState =
         draft: IdeaDraftFields;
     };
 
-let state: PageState | null = null;
+let state: PanelState | null = null;
 let ideaId: string | null = null;
 let panelEl: HTMLElement | null = null;
 let host: HTMLElement | null = null;
