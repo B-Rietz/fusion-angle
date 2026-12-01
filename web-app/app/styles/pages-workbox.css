@@ -209,7 +209,7 @@
 }
 
 /* The key above the lists: a swatch in each waiting tint,
-    then the days that earn it. */
+    then what that tint says of a row. */
 .workbox-legend {
     display: flex;
     flex-wrap: wrap;
