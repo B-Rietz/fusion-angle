@@ -1935,8 +1935,9 @@ the second organization.
   both live on the Members page.)
   Pin: tests/nav-items.test.ts 'sidebar links sit
        under their headings in order';
-       exploratory — the rendered styling and the
-       collapsed state
+       tests/browser/sidebar.test.ts 'collapsed, the
+       headings hide and a rule parts the groups';
+       exploratory — the rendered styling
 - [ ] **C2a** Open API from the sidebar. PASS: the
   view-as switch (Everyone chosen), the search box, the
   Start here card, and the elevation SVG in
