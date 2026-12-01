@@ -1,77 +1,77 @@
 {
     "api-documentation": {
-        "readyMs": 34
-    },
-    "auth": {
-        "readyMs": 23
-    },
-    "billing": {
-        "readyMs": 32
-    },
-    "dashboard": {
-        "readyMs": 57
-    },
-    "design-system": {
-        "readyMs": 38
-    },
-    "flow-detail": {
-        "readyMs": 51
-    },
-    "flow-stats": {
-        "readyMs": 74
-    },
-    "flows": {
-        "readyMs": 36
-    },
-    "idea-convert": {
-        "readyMs": 42
-    },
-    "idea-create": {
-        "readyMs": 32
-    },
-    "ideas": {
-        "readyMs": 33
-    },
-    "identities": {
-        "readyMs": 34
-    },
-    "identity-detail": {
-        "readyMs": 33
-    },
-    "identity-providers": {
-        "readyMs": 32
-    },
-    "identity-tokens": {
-        "readyMs": 32
-    },
-    "invitations": {
-        "readyMs": 32
-    },
-    "landing": {
-        "readyMs": 23
-    },
-    "member-detail": {
-        "readyMs": 42
-    },
-    "members": {
-        "readyMs": 45
-    },
-    "not-found": {
-        "readyMs": 24
-    },
-    "organization": {
-        "readyMs": 41
-    },
-    "projects": {
-        "readyMs": 55
-    },
-    "record-create": {
-        "readyMs": 33
-    },
-    "records": {
         "readyMs": 37
     },
+    "auth": {
+        "readyMs": 24
+    },
+    "billing": {
+        "readyMs": 34
+    },
+    "dashboard": {
+        "readyMs": 58
+    },
+    "design-system": {
+        "readyMs": 39
+    },
+    "flow-detail": {
+        "readyMs": 52
+    },
+    "flow-stats": {
+        "readyMs": 78
+    },
+    "flows": {
+        "readyMs": 45
+    },
+    "idea-convert": {
+        "readyMs": 44
+    },
+    "idea-create": {
+        "readyMs": 34
+    },
+    "ideas": {
+        "readyMs": 54
+    },
+    "identities": {
+        "readyMs": 36
+    },
+    "identity-detail": {
+        "readyMs": 35
+    },
+    "identity-providers": {
+        "readyMs": 33
+    },
+    "identity-tokens": {
+        "readyMs": 34
+    },
+    "invitations": {
+        "readyMs": 35
+    },
+    "landing": {
+        "readyMs": 25
+    },
+    "member-detail": {
+        "readyMs": 44
+    },
+    "members": {
+        "readyMs": 46
+    },
+    "not-found": {
+        "readyMs": 25
+    },
+    "organization": {
+        "readyMs": 44
+    },
+    "projects": {
+        "readyMs": 70
+    },
+    "record-create": {
+        "readyMs": 35
+    },
+    "records": {
+        "readyMs": 69
+    },
     "workbox": {
-        "readyMs": 59
+        "readyMs": 58
     }
 }
