@@ -228,6 +228,9 @@ function bindRegions(
     page.pills.addEventListener('click', (e) => {
         onPillClick(e, page, searchEl, ctx);
     }, { signal });
+    page.pills.addEventListener('change', (e) => {
+        onTypeChange(e, page, searchEl, ctx);
+    }, { signal });
 }
 
 function bindSearchBox(
@@ -628,20 +631,31 @@ function closeSentOn(page: WorkboxPage, sent: string): void {
     passedOver = sent;
 }
 
-// A repaint replaces the pill buttons: the one that held
-// focus hands it to the pill that takes its place.
+// A repaint replaces the pill buttons and the type select:
+// the one that held focus hands it to the one that takes
+// its place.
 function paintPills(
     pillsEl: HTMLElement,
     content: SafeHtml,
 ): void {
     const active = document.activeElement;
     const held = active instanceof Element
-        ? active.closest('[data-workbox-pill]')
+        && pillsEl.contains(active)
+        ? active.closest(
+            '[data-workbox-pill], [data-workbox-type]',
+        )
         : null;
-    const heldPill = held !== null && pillsEl.contains(held)
+    const heldPill = held?.hasAttribute('data-workbox-pill')
         ? pillOf(held)
         : null;
+    const heldType = held?.hasAttribute('data-workbox-type')
+        ?? false;
     setHtml(pillsEl, content);
+    if (heldType) {
+        $('[data-workbox-type]', pillsEl)
+            ?.focus({ preventScroll: true });
+        return;
+    }
     if (heldPill === null) return;
     $$('[data-workbox-pill]', pillsEl)
         .find((el) => samePill(pillOf(el), heldPill))
@@ -652,18 +666,10 @@ function pillOf(el: Element): PressedPill {
     const kind = getRequiredAttribute(el, 'data-workbox-pill');
     if (kind === 'claimed') return { kind: 'claimed' };
     if (kind === 'archivedByMe') return { kind: 'archivedByMe' };
-    if (kind === 'flow') {
-        return {
-            kind: 'flow',
-            flowName: getRequiredAttribute(el, 'data-flow-name'),
-        };
-    }
     throw new Error('workbox: unknown pill ' + kind);
 }
 
-// Pressing the pressed pill clears the filter. A pill
-// repaints the pills and the lists; the box moves only if
-// the pill took its row away.
+// Pressing the pressed pill clears the filter.
 function onPillClick(
     e: MouseEvent,
     page: WorkboxPage,
@@ -674,7 +680,37 @@ function onPillClick(
     const pill = e.target.closest('[data-workbox-pill]');
     if (!pill) return;
     const next = pillOf(pill);
-    pressed = samePill(next, pressed) ? NO_PILL : next;
+    press(
+        samePill(next, pressed) ? NO_PILL : next,
+        page, searchEl, ctx,
+    );
+}
+
+// Choosing a type presses its flow; "All types" lets go.
+function onTypeChange(
+    e: Event,
+    page: WorkboxPage,
+    searchEl: HTMLInputElement,
+    ctx: RequestContext,
+): void {
+    if (!(e.target instanceof HTMLSelectElement)) return;
+    if (!e.target.hasAttribute('data-workbox-type')) return;
+    const flowName = e.target.value;
+    press(
+        flowName === '' ? NO_PILL : { kind: 'flow', flowName },
+        page, searchEl, ctx,
+    );
+}
+
+// A pill or a type repaints the pills and the lists; the
+// box moves only if the change took its row away.
+function press(
+    next: PressedPill,
+    page: WorkboxPage,
+    searchEl: HTMLInputElement,
+    ctx: RequestContext,
+): void {
+    pressed = next;
     onListChange();
     // A failed read has no rows to narrow: the pill runs
     // it again.

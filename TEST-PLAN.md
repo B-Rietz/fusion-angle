@@ -4861,7 +4861,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   (plus icon + label; mobile short label "Create").
   Below the header a pill group labelled "Filter work
   orders" holds "Claimed by Me", "Archived by Me", a
-  thin divider, then one pill per flow by name. The left
+  thin divider, then a "Work order type" select reading
+  "All types" with one option per flow by name. The left
   box lists "Work Orders claimed by me" above "Work
   Orders available to me"; the right box holds the
   first row's work order.
@@ -4873,7 +4874,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        box, no subtitle';
        tests/presenter-workbox-pills.test.ts 'the pills
        run Claimed by Me, Archived by Me, a divider, then
-       flows by name';
+       a type select with flows by name';
        tests/browser/workbox-box.test.ts 'arriving opens
        the first row and leaves the address';
        tests/browser/workbox-transition.test.ts 'the
@@ -4891,7 +4892,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        empty copy is No work orders claimed by me'
 - [ ] **WB3** Press "Archived by Me". PASS: it is pressed
   (`aria-pressed="true"`, primary) and every other pill
-  is dimmed; the left box holds one list, "Work Orders
+  and the type select are dimmed; the left box holds one list, "Work Orders
   archived by me", most recently archived first, in
   place of the other two. Press it again. PASS: both
   lists return and no pill is dimmed. The right box moves
@@ -4906,30 +4907,37 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        pill is primary and dims the rest';
        tests/browser/former-member.test.ts 'workbox
        Archived by Me still loads after B28 (WB3)'
-- [ ] **WB24 — Flow pills.** Read the flow pills. PASS:
-  one per flow name among the work orders in the two
-  lists, by name, each ending in `claimed/total` — of
-  that flow's listed work orders, how many are claimed
-  by me and how many there are; "Claimed by Me" and
-  "Archived by Me" each end in one count. Each pill's
-  accessible name says what its numbers mean
-  ("Customer Onboarding: 2 claimed by me of 7", "5 work
-  orders claimed by me"). Press Customer Onboarding.
-  PASS: both lists narrow to that flow — the claimed
-  list holds `claimed` rows and the two hold `total` —
-  and an emptied list says "… in Customer Onboarding".
-  Press it again. PASS: today's lists return.
-  Pin: tests/presenter-workbox-pills.test.ts 'a flow
-       pill counts claimed of total';
+- [ ] **WB24 — Work order types.** Open the "Work order
+  type" select. PASS: "All types", then one option per
+  flow name among the work orders in the two lists, by
+  name, each ending in `(claimed/total)` — of that
+  flow's listed work orders, how many are claimed by me
+  and how many there are; "Claimed by Me" and "Archived
+  by Me" each end in one count. Each option's and pill's
+  accessible name says what its numbers mean ("Customer
+  Onboarding: 2 claimed by me of 7", "5 work orders
+  claimed by me"). One select holds every type, so ten
+  types still fit one row. Choose Customer Onboarding.
+  PASS: the select turns primary and the two pills dim;
+  both lists narrow to that flow — the claimed list
+  holds `claimed` rows and the two hold `total` — and
+  an emptied list says "… in Customer Onboarding".
+  Choose "All types". PASS: today's lists return.
+  Pressing a pill while a type is chosen sets the select
+  back to "All types" (one filter at a time).
+  Pin: tests/presenter-workbox-pills.test.ts 'a type
+       counts claimed of total';
        tests/presenter-workbox-pills.test.ts 'each pill's
        name says what its numbers mean';
+       tests/presenter-workbox-pills.test.ts 'a chosen
+       type is pressed, shown, and dims the pills';
        tests/presenter-workbox-inbox.test.ts 'a flow pill
        narrows both lists to its flow';
        tests/presenter-workbox-inbox.test.ts 'an empty
        list under a flow pill names the flow';
-       tests/browser/workbox-pills.test.ts 'pressing a
-       flow pill narrows both lists and pressing it again
-       restores them'
+       tests/browser/workbox-pills.test.ts 'choosing a
+       type narrows both lists and All types restores
+       them'
 - [ ] **WB25 — Claimed by Me.** Press "Claimed by Me".
   PASS: the left box holds only "Work Orders claimed by
   me", as many rows as the pill counts.
@@ -4938,9 +4946,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-pills.test.ts 'the by-me
        pills count their lists'
 - [ ] **WB26 — Pills under a search.** Type a term in the
-  search box. PASS: every pill keeps its place; the
-  counts follow the matches, a flow with none reading
-  `0/0`; a pressed pill narrows the matches; an emptied
+  search box. PASS: every pill and type keeps its place;
+  the counts follow the matches, a flow with none
+  reading `(0/0)`; a pressed pill or chosen type narrows
+  the matches; an emptied
   list reads "No work orders match “<term>”". Clear the
   box. PASS: the counts return.
   Pin: tests/presenter-workbox-pills.test.ts 'a search's

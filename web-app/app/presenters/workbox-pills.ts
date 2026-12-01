@@ -11,7 +11,10 @@ export type PressedPill =
     | { readonly kind: 'archivedByMe' }
     | { readonly kind: 'flow'; readonly flowName: string };
 
-type WorkboxPill = Exclude<PressedPill, { kind: 'none' }>;
+// The two by-me filters stay pills; flows are a select.
+type WorkboxPill = Extract<
+    PressedPill, { kind: 'claimed' | 'archivedByMe' }
+>;
 
 export const NO_PILL: PressedPill = { kind: 'none' };
 
@@ -115,16 +118,41 @@ export function buildWorkboxPills(
         pressed,
     )}<span
         class="header-stat-divider"
-        aria-hidden="true"></span>${pills.flows.map(
-        (flow) => buildPill(
-            { kind: 'flow', flowName: flow.flowName },
-            flow.flowName,
-            flow.claimed + '/' + flow.total,
-            flow.flowName + ': ' + flow.claimed
-                + ' claimed by me of ' + flow.total,
-            pressed,
-        ),
+        aria-hidden="true"></span>${buildTypeSelect(
+        pills.flows, pressed,
     )}`;
+}
+
+// The flows share one select, so a workbox with ten work
+// order types still fits one row. Choosing a type presses
+// it as a pill would; "All types" lets it go.
+function buildTypeSelect(
+    flows: readonly FlowPill[],
+    pressed: PressedPill,
+): SafeHtml {
+    const chosen = pressed.kind === 'flow'
+        ? pressed.flowName
+        : null;
+    const dimmed = pressed.kind !== 'none' && chosen === null;
+    return html`<select class="workbox-type-select"
+        data-workbox-type aria-label="Work order type"
+        data-pressed="${
+        chosen === null ? 'false' : 'true'
+    }" data-dimmed="${
+        dimmed ? 'true' : 'false'
+    }"><option value="">All types</option>${flows.map(
+        (flow) => html`<option value="${flow.flowName}"${
+            flow.flowName === chosen ? html` selected` : html``
+        } aria-label="${flowCountName(flow)}">${
+            flow.flowName
+        } (${flow.claimed + '/' + flow.total})</option>`,
+    )}</select>`;
+}
+
+// "Onboarding: 2 claimed by me of 5"
+function flowCountName(flow: FlowPill): string {
+    return flow.flowName + ': ' + flow.claimed
+        + ' claimed by me of ' + flow.total;
 }
 
 // "5 work orders claimed by me", "1 work order archived by
@@ -147,13 +175,10 @@ function buildPill(
 ): SafeHtml {
     const isPressed = samePill(pill, pressed);
     const dimmed = pressed.kind !== 'none' && !isPressed;
-    const flowAttr = pill.kind === 'flow'
-        ? html` data-flow-name="${pill.flowName}"`
-        : html``;
     return html`<button type="button" class="${
         'badge text-xs cursor-pointer '
         + (isPressed ? 'badge-primary' : 'badge-secondary')
-    }" data-workbox-pill="${pill.kind}"${flowAttr} aria-pressed="${
+    }" data-workbox-pill="${pill.kind}" aria-pressed="${
         isPressed ? 'true' : 'false'
     }" data-dimmed="${
         dimmed ? 'true' : 'false'

@@ -11,6 +11,7 @@ import {
     useBrowser,
     withAdminPage,
     type Origin,
+    type Page,
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
@@ -21,8 +22,8 @@ const browser = useBrowser();
 // first, so the claimed list holds a row of the flow.
 const DATA_CAPTURE = 'gButmqAicxcpsNuiTYQNKA';
 const FLOW = 'Customer Onboarding';
-const PILL = `[data-workbox-pill="flow"]`
-    + `[data-flow-name="${FLOW}"]`;
+const TYPE = '[data-workbox-type]';
+const OPTION = `${TYPE} option[value="${FLOW}"]`;
 
 // Every row in the left box, placed or not.
 const ROWS = `#work-order-lists [data-inbox-list] > .card`;
@@ -46,6 +47,19 @@ async function workOrderOf(
     return found;
 }
 
+// A person choosing a type: the select's value, then the
+// change event a browser fires.
+function chooseType(page: Page, value: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => {
+            const el = document.querySelector('${TYPE}');
+            el.value = ${JSON.stringify(value)};
+            el.dispatchEvent(new Event(
+                'change', { bubbles: true }));
+        })()`,
+    );
+}
+
 async function claimedFirst(origin: Origin): Promise<void> {
     const ctx = inPageContext(origin.db, await adminToken());
     await putWorkOrderClaim(
@@ -54,8 +68,8 @@ async function claimedFirst(origin: Origin): Promise<void> {
 }
 
 Deno.test(
-    'pressing a flow pill narrows both lists and pressing'
-    + ' it again restores them',
+    'choosing a type narrows both lists and All types'
+    + ' restores them',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await claimedFirst(origin);
@@ -67,7 +81,7 @@ Deno.test(
                 `#claimed-list [data-work-order-card=`
                 + `"${DATA_CAPTURE}"]`,
             );
-            await page.waitFor(PILL);
+            await page.waitFor(OPTION);
             const before = await page.evaluate<string>(ROW_IDS);
             assert(
                 await page.evaluate<boolean>(
@@ -77,23 +91,20 @@ Deno.test(
                 'another flow is listed before the press',
             );
             const count = await page.evaluate<string>(
-                `document.querySelector(${JSON.stringify(PILL)})`
-                + `.querySelector('.workbox-pill-count')`
-                + `.textContent`,
+                `document.querySelector(${JSON.stringify(OPTION)})`
+                + `.textContent.match(/\\((\\d+\\/\\d+)\\)$/)[1]`,
             );
             const [claimed, total] = count.split('/').map(Number);
             assert(claimed !== undefined && total !== undefined);
-            await page.click(PILL);
+            await chooseType(page, FLOW);
             assert(await page.until<boolean>(
-                `document.querySelector(${JSON.stringify(PILL)})`
-                + `?.getAttribute('aria-pressed') === 'true'`,
-                'the pill pressed',
+                `document.querySelector('${TYPE}')`
+                + `?.getAttribute('data-pressed') === 'true'`,
+                'the type chosen',
             ));
             assert(await page.evaluate<boolean>(
                 `[...document.querySelectorAll(`
                 + `'[data-workbox-pill]')]`
-                + `.filter(p => p.getAttribute('aria-pressed')`
-                + ` !== 'true')`
                 + `.every(p => p.getAttribute('data-dimmed')`
                 + ` === 'true')`,
             ));
@@ -115,14 +126,14 @@ Deno.test(
                 ),
                 total,
             );
-            await page.click(PILL);
+            await chooseType(page, '');
             assert(await page.until<boolean>(
                 `${ROW_IDS} === ${JSON.stringify(before)}`,
                 'today\'s lists',
             ));
             assert(await page.evaluate<boolean>(
-                `document.querySelector(${JSON.stringify(PILL)})`
-                + `.getAttribute('aria-pressed') === 'false'`,
+                `document.querySelector('${TYPE}')`
+                + `.getAttribute('data-pressed') === 'false'`,
             ));
         });
     },

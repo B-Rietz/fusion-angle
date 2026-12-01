@@ -57,6 +57,13 @@ function pillsHtml(pressed: PressedPill): string {
     ).toString();
 }
 
+// The type select's opening tag.
+function selectTag(out: string): string {
+    const match = /<select[^>]*>/.exec(out);
+    assert(match !== null, 'a type select');
+    return match[0];
+}
+
 // Each pill button's opening tag, in document order.
 function pillTags(out: string): string[] {
     return [...out.matchAll(/<button[^>]*>/g)].map(
@@ -66,7 +73,7 @@ function pillTags(out: string): string[] {
 
 Deno.test(
     'the pills run Claimed by Me, Archived by Me, a'
-    + ' divider, then flows by name',
+    + ' divider, then a type select with flows by name',
     () => {
         assertEquals(
             pillFlowNamesOf(LISTS),
@@ -79,15 +86,18 @@ Deno.test(
         assert(
             at('Archived by Me') < at('header-stat-divider'),
         );
+        assert(at('header-stat-divider') < at('<select'));
+        assert(at('<select') < at('>All types</option>'));
         assert(
-            at('header-stat-divider')
-                < at('data-flow-name="Billing"'),
+            at('>All types</option>') < at('value="Billing"'),
         );
         assert(
-            at('data-flow-name="Billing"')
-                < at('data-flow-name="Onboarding"'),
+            at('value="Billing"') < at('value="Onboarding"'),
         );
-        assertStrictEquals(pillTags(out).length, 4);
+        assertStrictEquals(pillTags(out).length, 2);
+        assertStringIncludes(
+            selectTag(out), 'aria-label="Work order type"',
+        );
         assertMatch(
             out,
             new RegExp(
@@ -98,7 +108,7 @@ Deno.test(
     },
 );
 
-Deno.test('a flow pill counts claimed of total', () => {
+Deno.test('a type counts claimed of total', () => {
     const pills = workboxPillsOf(
         pillFlowNamesOf(LISTS), LISTS,
     );
@@ -107,12 +117,8 @@ Deno.test('a flow pill counts claimed of total', () => {
         { flowName: 'Onboarding', claimed: 2, total: 5 },
     ]);
     const out = pillsHtml(NO_PILL);
-    assertStringIncludes(
-        out, '<span class="workbox-pill-count">2/5</span>',
-    );
-    assertStringIncludes(
-        out, '<span class="workbox-pill-count">0/1</span>',
-    );
+    assertStringIncludes(out, '>Onboarding (2/5)</option>');
+    assertStringIncludes(out, '>Billing (0/1)</option>');
 });
 
 Deno.test('the by-me pills count their lists', () => {
@@ -173,22 +179,45 @@ Deno.test(
 );
 
 Deno.test('with no pill pressed none is dimmed', () => {
-    for (const tag of pillTags(pillsHtml(NO_PILL))) {
+    const out = pillsHtml(NO_PILL);
+    for (const tag of pillTags(out)) {
         assertStringIncludes(tag, 'aria-pressed="false"');
         assertStringIncludes(tag, 'data-dimmed="false"');
         assertStringIncludes(tag, 'badge-secondary');
     }
+    assertStringIncludes(selectTag(out), 'data-pressed="false"');
+    assertStringIncludes(selectTag(out), 'data-dimmed="false"');
+    assert(!out.includes(' selected'), 'All types is shown');
 });
 
+Deno.test(
+    'a chosen type is pressed, shown, and dims the pills',
+    () => {
+        const out = pillsHtml({
+            kind: 'flow', flowName: 'Onboarding',
+        });
+        assertStringIncludes(
+            selectTag(out), 'data-pressed="true"',
+        );
+        assertStringIncludes(
+            selectTag(out), 'data-dimmed="false"',
+        );
+        assertMatch(out, /<option value="Onboarding" selected/);
+        for (const tag of pillTags(out)) {
+            assertStringIncludes(tag, 'aria-pressed="false"');
+            assertStringIncludes(tag, 'data-dimmed="true"');
+            assertStringIncludes(tag, 'badge-secondary');
+        }
+    },
+);
+
 Deno.test('a pressed pill is primary and dims the rest', () => {
-    const tags = pillTags(pillsHtml({
-        kind: 'flow', flowName: 'Onboarding',
-    }));
+    const out = pillsHtml({ kind: 'archivedByMe' });
+    const tags = pillTags(out);
     const on = tags.filter(
         (tag) => tag.includes('aria-pressed="true"'),
     );
     assertStrictEquals(on.length, 1);
-    assertStringIncludes(on[0]!, 'data-flow-name="Onboarding"');
     assertStringIncludes(on[0]!, 'badge-primary');
     assertStringIncludes(on[0]!, 'data-dimmed="false"');
     for (const tag of tags.filter((tag) => tag !== on[0])) {
@@ -196,6 +225,8 @@ Deno.test('a pressed pill is primary and dims the rest', () => {
         assertStringIncludes(tag, 'data-dimmed="true"');
         assertStringIncludes(tag, 'badge-secondary');
     }
+    assertStringIncludes(selectTag(out), 'data-pressed="false"');
+    assertStringIncludes(selectTag(out), 'data-dimmed="true"');
 });
 
 Deno.test('pressing Claimed by Me presses only it', () => {
@@ -240,7 +271,7 @@ Deno.test('a flow name is escaped', () => {
         NO_PILL,
     ).toString();
     assertStringIncludes(
-        out, 'data-flow-name="&lt;b&gt;R&amp;D&lt;/b&gt;"',
+        out, 'value="&lt;b&gt;R&amp;D&lt;/b&gt;"',
     );
     assert(!out.includes('<b>'));
 });
