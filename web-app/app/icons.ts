@@ -256,17 +256,6 @@ export function iconX(size: IconSize, cssClass: string) {
     );
 }
 
-export function iconChevronRight(
-    size: IconSize,
-    cssClass: string,
-) {
-    return icon(
-        '<path d="m9 18 6-6-6-6"/>',
-        size,
-        cssClass,
-    );
-}
-
 export function iconPlus(size: IconSize, cssClass: string) {
     return icon(
         '<path d="M5 12h14"/>'

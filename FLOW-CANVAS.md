@@ -22,6 +22,9 @@ canvas with pan, marquee, drag, and edge connection.
   carry `role="button"`; this overrides the ARIA
   Space-as-activate default deliberately — pan is the
   canvas Space binding.
+- `flow-focus.ts` — node focus: which states and
+  transitions stay lit, and the marks that say so (see
+  `## Node focus`)
 
 The canvas operates on the domain `GraphNode` /
 `GraphEdge` (`memberIds`, `agentIds`, `attributes`). The
@@ -150,6 +153,44 @@ callback, which the MUST NOT above forbids and the
 "Every other update" sentence prescribes; TODO.md files
 the conflict as "A double-click's second press under an
 open panel re-fits the camera under Auto Fit."
+
+## Node focus
+
+While a state is hovered, holds keyboard focus, or is the
+only state selected, the designer fades every state and
+transition that does not touch it. `flow-focus.ts` is the
+whole of it. `focusedNodeOf` picks the state: the one under
+the pointer, else the one with keyboard focus, else a lone
+selected state; a multi-state or edge selection picks none.
+`nodeFocusOf` gives what stays lit: the state, each
+transition into or out of it, and the states at their other
+ends. `applyNodeFocus` marks the drawn canvas with
+`flow-focusing` on the svg and `flow-lit` on each lit
+`[data-node-id]` and `[data-edge-ref]` group, and
+`pages-flow-detail.css` fades the rest, states to 0.3 and
+transitions to 0.12. The Create state's transition carries
+`data-edge-ref` and no `.flow-edge`, so the marks and the
+fade key on `data-edge-ref`.
+
+The marks are classes on the built canvas, outside the FSM
+and the presenter. `bindNodeFocus` in `detail.ts` holds the
+hovered and the keyboard-focused node id, reads the
+selection and the edges from the presenter's snapshot, and
+commits nothing, so node focus never moves the camera and
+never lays out. A rebuild replaces the svg, and a
+`MutationObserver` on `.flow-canvas-host` puts the marks
+back.
+
+Pin: tests/flow-focus.test.ts 'a focused state lights itself,
+its transitions in and out, and the states at their other
+ends'; 'the pointer wins, then keyboard focus, then a lone
+selected state'; 'no state holds focus for a multi-state,
+edge, or empty selection'; tests/browser/flows.test.ts
+'hovering a state in the designer fades what it does not
+touch'; 'a focused state fades every other state and
+transition, the Create state's among them'; 'a lone selected
+state keeps the fade once the pointer leaves the canvas'; 'the
+fade follows keyboard focus'.
 
 ## Special nodes
 
@@ -458,6 +499,33 @@ order's `versions/` in chain order (`getWorkOrderVersions`,
 `web-app/app/flow-stats.ts`'s `getFlowStats(ctx, flowId,
 nowMs)`. `NodeStat` carries no position: positions come from
 the arrangement.
+
+## Flows page drawing
+
+The Flows page (`flows/index.html`) draws its open flow
+read-only with the designer's own renderer: `arrangeFlow` for
+the measured box, then `buildGraphSvg` with nothing selected,
+inside an `inert` wrapper under a `role="img"` name. It draws
+every flow unlocked, whatever the flow's lock, so the drawing
+wears the designer's usual colours. `pages-flows.css` hides the
+connection ports, passes the pointer through, and repeats the
+designer's two hazard tones (`.flow-node-warning`,
+`.flow-node-danger`), because that page does not load
+`pages-flow-detail.css`. The view box is the drawn content's
+`getBBox` and a margin, and a resize of the box draws again.
+
+The panel above the drawing reads the flow's readiness from
+`validateFlowForCreation` (`## Publish gate`) and names each
+problem's state. It does not read the flow's lock, which the
+workbox picker does.
+
+Pin: tests/browser/flows.test.ts 'the address names the flow
+the panel opens, drawn read-only with its readiness'; 'the
+drawing wears the designer's hazard tones';
+tests/presenter-flow-panel.test.ts 'the drawing is labelled
+for what it shows and takes no focus'; 'a flow that is not
+ready counts its states and names them by problem, in the
+flow's order'.
 
 ## How we got here
 
