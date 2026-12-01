@@ -254,7 +254,7 @@ function onIdeasLoaded(
     );
 
     const named = params?.id;
-    const id = named !== undefined && isListed(named)
+    const id = named !== undefined && isListed(ideas, named)
         ? named
         : firstCardId();
     if (id === null) return Promise.resolve();
@@ -263,9 +263,8 @@ function onIdeasLoaded(
     return opened;
 }
 
-function isListed(id: string): boolean {
-    return ideaState?.ideas.some(i => i.idForLink() === id)
-        ?? false;
+function isListed(ideas: readonly Idea[], id: string): boolean {
+    return ideas.some(idea => idea.idForLink() === id);
 }
 
 function firstCardId(): string | null {
@@ -290,7 +289,7 @@ async function refresh(): Promise<void> {
     rerenderIdeas();
     fillSubmissions(updated);
     const open = openIdeaId();
-    if (open !== null && isListed(open)) {
+    if (open !== null && isListed(updated, open)) {
         await reloadIdea();
         return;
     }
