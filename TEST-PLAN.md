@@ -2975,7 +2975,9 @@ rather than looking for the reminders here.
        'getFlowsWithProjectNames includes node and edge
        counts in the summary' (decides the counts the
        card renders are the flow's own node and edge
-       counts); exploratory — the live card list
+       counts); tests/browser/flows.test.ts 'the list
+       stands beside the open flow from 1024px and above
+       it below that'; exploratory — the live card list
 - [ ] **F2** Flow-list search. RETIRED / N/A: `flows/` has
   no search input (never shipped on the list page). Do not
   assert a filter control. PASS vacuously; re-open only if
@@ -2987,7 +2989,10 @@ rather than looking for the reminders here.
   address reads `flows/index.html?id=<id>`; the page does
   not change. Cmd-click the card's title. PASS: it opens in
   a new tab on the same address. Click "Open in designer".
-  PASS: navigates to `flows/detail.html?flowId=<id>`.
+  PASS: navigates to `flows/detail.html?flowId=<id>`. Back
+  on the list, click the panel's "Statistics". PASS:
+  navigates to `flows/stats.html?flowId=<id>`. On a phone,
+  click a card. PASS: the page scrolls to the open flow.
   Pin: tests/browser/flows.test.ts 'a card click opens its
        flow in the panel and names it in the address';
        tests/presenter-flow-panel.test.ts 'a flow card's
@@ -2995,20 +3000,31 @@ rather than looking for the reminders here.
        tests/browser/flows.test.ts 'the address names the
        flow the panel opens, drawn read-only with its
        readiness' (decides the designer link);
-       exploratory — the modified click
+       tests/browser/flows.test.ts 'the panel's Statistics
+       button opens the flow's statistics';
+       tests/browser/flows.test.ts 'on a phone a card
+       click scrolls to the open flow'; exploratory — the
+       modified click
 - [ ] **F76 — The open flow.** Navigate to `flows/`. PASS:
   the first card's flow opens beside the list. Its name,
   a readiness badge, the project, the counts, the bound
   record (or "No record bound"), Statistics and Open in
   designer stay in view while the rest scrolls. On Layout
   Test the badge reads "15 states need attention" and a
-  line names them after "No members:". Below, the flow is
-  drawn read-only in the designer's colours, without
-  ports, and nothing in it takes Tab focus. Navigate to
+  line names them after "No members:"; Lead-to-Close reads
+  "Record: Customer Profile". Below, the flow is drawn
+  read-only in the designer's colours, its hazard glyphs
+  in the designer's red and yellow, without ports, and
+  nothing in it takes Tab focus. Navigate to
   `flows/index.html?id=<id>` with another flow's id.
-  PASS: that flow opens. Open a designer and press its
+  PASS: that flow opens; an id that names no listed flow
+  opens the first. Open a designer and press its
   back arrow (from the Flows page, not a project). PASS:
-  the list reopens on that flow.
+  the list reopens on that flow. Rename the open flow in
+  a designer in another tab. PASS: the list and the panel
+  take the new name without a reload. A read of the open
+  flow that fails shows "Something went wrong" in the
+  panel, and Try Again reads it again.
   Pin: tests/browser/flows.test.ts 'the flows page opens
        the first flow beside the list';
        tests/browser/flows.test.ts 'the address names the
@@ -3019,8 +3035,19 @@ rather than looking for the reminders here.
        that is not ready counts its states and names them
        by problem, in the flow's order';
        tests/flow-address.test.ts 'opening names the flow
-       beside the organization'; exploratory — the sticky
-       heading while scrolling, and the phone layout
+       beside the organization';
+       tests/browser/flows.test.ts 'the open flow's heading
+       stays in view while the rest scrolls';
+       tests/browser/flows.test.ts 'the panel names the
+       record its flow is bound to';
+       tests/browser/flows.test.ts 'the drawing wears the
+       designer's hazard tones';
+       tests/browser/flows.test.ts 'an address naming no
+       listed flow opens the first one';
+       tests/browser/flows.test.ts 'a flow whose record
+       names cannot be read says so, and Try Again reads
+       them'; exploratory — the other tab's rename, and
+       the painted look at each width
 
 ### Flow Designer (`flows/detail.html?flowId=...`)
 
@@ -4560,19 +4587,25 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 - [ ] **F77 — Node focus.** Open Layout Test and hover
   Deep Review. PASS: Deep Review, Triage and the four
   panels stay bright with the five transitions between
-  them; every other state and transition fades. Move off
-  the states. PASS: everything returns. Click Deep Review
-  so its panel opens, then move the pointer away. PASS:
-  the fade stays while it is the one state selected. Tab
-  to a state. PASS: the fade follows keyboard focus.
+  them; every other state and transition fades, the
+  Create state's transition among them. Move off the
+  states. PASS: everything returns. Click Deep Review,
+  then move the pointer off the canvas. PASS: the fade
+  stays while it is the one state selected. Tab to a
+  state. PASS: the fade follows keyboard focus.
   Pin: tests/browser/flows.test.ts 'hovering a state in
        the designer fades what it does not touch';
+       tests/browser/flows.test.ts 'a focused state fades
+       every other state and transition, the Create
+       state's among them'; tests/browser/flows.test.ts 'a
+       lone selected state keeps the fade once the pointer
+       leaves the canvas'; tests/browser/flows.test.ts
+       'the fade follows keyboard focus';
        tests/flow-focus.test.ts 'a focused state lights
        itself, its transitions in and out, and the states
        at their other ends'; tests/flow-focus.test.ts 'the
        pointer wins, then keyboard focus, then a lone
-       selected state'; exploratory — the selection and
-       keyboard fades, and the fade's easing
+       selected state'; exploratory — the fade's easing
 
 ---
 
