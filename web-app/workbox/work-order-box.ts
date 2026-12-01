@@ -718,10 +718,12 @@ function refusalMessage(
 // A control that no longer shows what it was painted with.
 function isEdited(el: Element): boolean {
     if (el instanceof HTMLSelectElement) {
-        const painted = [...el.options].find(
+        // Unpicked, a select shows the option painted
+        // selected, or its first when none was.
+        const painted = [...el.options].findIndex(
             (option) => option.defaultSelected,
         );
-        return el.value !== (painted?.value ?? '');
+        return el.selectedIndex !== (painted === -1 ? 0 : painted);
     }
     if (el instanceof HTMLInputElement) {
         return el.type === 'checkbox' || el.type === 'radio'
