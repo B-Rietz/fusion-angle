@@ -35,7 +35,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 - **0i.** Wipe and reseed every live database onto the ledger store's table at the ledger's deplo…
 - **5.** A person's first sign-in
 
-Left the file most recently: **4.** `/status` (2026-11-04); **0d.** Admins act within their organization. Any organization's admin can write a password cre… (2026-10-09); **0b.** F37a, R22, and WB22 moored to the product; Task 10 of `docs/superpowers/plans/test-plan… (2026-10-08).
+Left the file most recently: **4.** `/status` (2026-11-04); **0d.** Admins act within their organization. Any organization's admin can write a password cre… (2026-10-09); **0c.** AT2's count, current (2026-10-08).
 
 ## Conflict radar
 
