@@ -55,7 +55,7 @@ async function secondMemberToken(): Promise<string> {
     return organizationToken(second.id, STARK_ORGANIZATION);
 }
 
-async function openDetail(
+async function openInPanel(
     page: Page, origin: Origin, ideaId: string,
 ): Promise<void> {
     await page.navigate(
@@ -67,7 +67,7 @@ async function openDetail(
 
 // Markup indentation rides textContent, so whitespace
 // runs collapse before the match.
-function detailIncludes(text: string): string {
+function panelIncludes(text: string): string {
     return `document.querySelector('#idea-panel')`
         + `?.textContent.replace(/\\s+/g, ' ')`
         + `.includes(${JSON.stringify(text)})`;
@@ -107,10 +107,10 @@ Deno.test(
                 const ideaId = await putIdeaWithoutSubmission(
                     origin, await adminToken(),
                 );
-                await openDetail(page, origin, ideaId);
+                await openInPanel(page, origin, ideaId);
                 await page.until(
-                    detailIncludes('No submission recorded'),
-                    'incomplete detail',
+                    panelIncludes('No submission recorded'),
+                    'incomplete panel',
                 );
             },
         );
@@ -128,10 +128,10 @@ Deno.test(
                 const ideaId = await putIdeaWithoutSubmission(
                     origin, await secondMemberToken(),
                 );
-                await openDetail(page, origin, ideaId);
+                await openInPanel(page, origin, ideaId);
                 await page.until(
-                    detailIncludes('No submission recorded'),
-                    'incomplete detail',
+                    panelIncludes('No submission recorded'),
+                    'incomplete panel',
                 );
                 await page.evaluate(
                     `document.querySelector('#idea-edit-btn')`
@@ -146,7 +146,7 @@ Deno.test(
                     + `.click()`,
                 );
                 await page.until(
-                    detailIncludes('Submitted by Sarah Chen'),
+                    panelIncludes('Submitted by Sarah Chen'),
                     'recorded submission',
                 );
             },
