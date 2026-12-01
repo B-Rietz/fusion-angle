@@ -607,3 +607,98 @@ Deno.test(
         });
     },
 );
+
+// The first two cards as listed: each one's id and title.
+const FIRST_CARDS = `[...document.querySelectorAll(`
+    + `'[data-idea-card]')].slice(0, 2).map(c => [`
+    + `c.getAttribute('data-idea-card'),`
+    + ` c.querySelector('h3').textContent.trim()])`;
+type Card = [id: string, title: string];
+
+function cardFocused(id: string): string {
+    return `document.activeElement?.closest('[data-idea-card]')`
+        + `?.getAttribute('data-idea-card')`
+        + ` === ${JSON.stringify(id)}`;
+}
+
+Deno.test('the arrow keys walk the cards and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click(`[data-idea-card="${first[0]}"] .flex-fill`);
+        await page.key('ArrowDown');
+        await untilPanelNames(page, second[1]);
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assertStrictEquals(await addressId(page), second[0]);
+        assert(await isCurrent(page, second[0]));
+        await page.key('ArrowUp');
+        await untilPanelNames(page, first[1]);
+        // The top card is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(cardFocused(first[0])));
+        assertStrictEquals(await addressId(page), first[0]);
+    });
+});
+
+Deno.test('the arrow keys leave an open edit form alone', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click('#idea-edit-btn');
+        await page.waitFor('#idea-save-btn');
+        await page.evaluate(
+            `document.querySelector(`
+            + `'[data-idea-card="${first[0]}"] h3 a').focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assert(await isCurrent(page, first[0]));
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `document.querySelector('#idea-edit-title').value`,
+            ),
+            first[1],
+        );
+        // Only focus moved: no notice asks to save first.
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `document.querySelectorAll('.toast').length`,
+            ),
+            0,
+        );
+    });
+});
+
+const CARD_ORDER = `[...document.querySelectorAll(`
+    + `'[data-idea-card]')]`
+    + `.map(c => c.getAttribute('data-idea-card'))`;
+
+// A handle's arrows reorder, as
+// tests/browser/list-reorder.test.ts pins for projects;
+// they are not the walk.
+Deno.test('the reorder handle keeps its arrow keys', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.evaluate(
+            `document.querySelector('[data-idea-card=`
+            + `"${first[0]}"] .drag-handle').focus()`,
+        );
+        await page.key('ArrowDown');
+        await page.until(
+            `(${CARD_ORDER})[1] === ${JSON.stringify(first[0])}`,
+            'the card moved down one slot',
+        );
+        assert(await isCurrent(page, first[0]));
+        assertStrictEquals(await addressId(page), null);
+        assertStrictEquals(
+            await page.evaluate<string>(PANEL_TITLE), first[1],
+        );
+    });
+});
