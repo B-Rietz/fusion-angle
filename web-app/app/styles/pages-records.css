@@ -23,12 +23,6 @@
     border-bottom: 1px solid hsl(var(--border));
 }
 
-/* The panel's own width, not the window's, decides when an
-    attribute's editor stacks: below sm. */
-.record-panel {
-    container-type: inline-size;
-}
-
 /* Wide enough for both sides: the panel stays under
     layout.css's 4rem sticky .top-header and scrolls on its
     own when a record is taller than the window. */
@@ -88,13 +82,22 @@
 
 .record-attribute-edit-row {
     display: grid;
-    grid-template-columns:
-        1.2fr 0.8fr 1.5fr 1.5fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
     gap: 0.5rem;
     padding: 0.5rem 0;
     border-bottom: 1px solid
         hsl(var(--border));
+}
+
+/* Collapsed, the sidebar leaves the panel sm or wider in these
+    ranges; open, it keeps the panel under sm up to 1367px. */
+@media (min-width: 768px) and (max-width: 1023px),
+    (min-width: 1280px) {
+    html.sidebar-collapsed .record-attribute-edit-row {
+        grid-template-columns:
+            1.2fr 0.8fr 1.5fr 1.5fr auto;
+    }
 }
 
 .record-attribute-pending-row {
@@ -242,10 +245,4 @@
 
 .record-instance-readonly {
     color: hsl(var(--foreground));
-}
-
-@container (max-width: 639px) {
-    .record-attribute-edit-row {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
 }
