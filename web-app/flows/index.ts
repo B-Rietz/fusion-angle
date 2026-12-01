@@ -313,7 +313,7 @@ function onListClick(e: MouseEvent): void {
     }
     const card = e.target.closest<HTMLElement>('[data-flow-card]');
     if (!card) return;
-    if (e.target.closest('a[href]') && isModified(e)) return;
+    if (e.target.closest('a[href]') && isModifiedClick(e)) return;
     e.preventDefault();
     selectFlow(getRequiredAttribute(card, 'data-flow-card'));
 }
@@ -353,6 +353,6 @@ async function refresh(): Promise<void> {
     await openFlow(id);
 }
 
-function isModified(e: MouseEvent): boolean {
+function isModifiedClick(e: MouseEvent): boolean {
     return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
