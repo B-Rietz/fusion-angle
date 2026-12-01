@@ -7936,6 +7936,11 @@ K30 only describes.
   and editing, nothing scrolls sideways; below 1024 the
   list sits above the record, and on a phone picking a
   card scrolls to the record.
+  Press Edit with the sidebar collapsed at 1152 wide, and
+  on a phone. PASS: each attribute's editor stacks its
+  fields two to a row. Collapsed at 900 and 1440 wide,
+  PASS: each editor lies on one row. With the sidebar
+  open it stacks at every width.
   Pin: tests/browser/records.test.ts 'the record heading
        stays while the panel scrolls';
        tests/browser/records.test.ts 'the records page
@@ -7943,7 +7948,13 @@ K30 only describes.
        900px viewport', and 'the records page fits a 320px
        viewport'; tests/browser/records.test.ts 'on a
        phone picking a card scrolls to its record';
-       exploratory — the list above the record below 1024
+       tests/browser/records.test.ts 'an attribute's
+       editor stacks in a narrow panel beside the list',
+       'an attribute's editor stacks on a phone', and 'an
+       attribute's editor keeps one row in a wide panel'
+       (1440 wide); exploratory — the list above the
+       record below 1024, and the editor at 900 collapsed
+       and with the sidebar open
 
 - [ ] **R26 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open record move one
