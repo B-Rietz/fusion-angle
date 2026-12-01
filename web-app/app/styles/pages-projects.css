@@ -104,28 +104,6 @@
     }
 }
 
-/* A narrow panel stacks the metrics, the dates, and each
-    objective's parts. */
-.project-panel {
-    container-type: inline-size;
-}
-
-@container (max-width: 34rem) {
-    .project-panel .score-grid,
-    .project-panel .project-summary-slot .grid-cols-2 {
-        grid-template-columns: 1fr;
-    }
-
-    .project-objective-row {
-        grid-template-columns: 1fr;
-        grid-template-areas:
-            "name"
-            "gauge"
-            "slider"
-            "caption";
-    }
-}
-
 .action-bar {
     display: flex;
     flex-wrap: wrap;
@@ -226,6 +204,29 @@
 }
 
 @media (max-width: 768px) {
+    .project-objective-row {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "name"
+            "gauge"
+            "slider"
+            "caption";
+    }
+}
+
+/* A narrow panel stacks the metrics, the dates, and each
+    objective's parts. Below the row's own rule, which
+    this one would otherwise lose to. */
+.project-panel {
+    container-type: inline-size;
+}
+
+@container (max-width: 34rem) {
+    .project-panel .score-grid,
+    .project-panel .project-summary-slot .grid-cols-2 {
+        grid-template-columns: 1fr;
+    }
+
     .project-objective-row {
         grid-template-columns: 1fr;
         grid-template-areas:

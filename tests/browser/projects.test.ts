@@ -325,6 +325,37 @@ for (const width of [1280, 1024, 900, 320]) {
     );
 }
 
+Deno.test(
+    'a narrow panel stacks each objective row',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(1024, 800, false);
+            await openProjects(
+                page, origin, 'id=' + CUSTOMER_SEGMENTATION,
+            );
+            const row = '#project-panel .project-objective-row';
+            await page.waitFor(row);
+            const name = await page.rect(
+                `${row} .project-objective-header`,
+            );
+            const gauge = await page.rect(
+                `${row} .project-objective-gauge`,
+            );
+            const slider = await page.rect(
+                `${row} .project-objective-slider`,
+            );
+            assert(
+                name.y + name.height <= gauge.y,
+                'the gauge is not under the name',
+            );
+            assert(
+                gauge.y + gauge.height <= slider.y,
+                'the slider is not under the gauge',
+            );
+        });
+    },
+);
+
 function cardFocused(id: string): string {
     return `document.activeElement?.closest(`
         + `'[data-project-card]')`

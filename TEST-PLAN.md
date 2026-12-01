@@ -2978,12 +2978,15 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   stay put. At 1280, 1024, 900, and 320 pixels wide,
   reading and editing, nothing scrolls sideways; below
   1024 the list sits above the project, and on a phone
-  picking a card scrolls to the project.
+  picking a card scrolls to the project. At 1024 wide,
+  each objective row of the open project stacks its name,
+  gauge, and slider.
   Pin: tests/browser/projects.test.ts 'the project
        heading stays while the panel scrolls';
        tests/browser/projects.test.ts 'the projects page
-       fits a 900px viewport'; exploratory — the phone
-       scroll
+       fits a 900px viewport'; tests/browser/projects.test.ts
+       'a narrow panel stacks each objective row';
+       exploratory — the phone scroll
 
 - [ ] **E15 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open project move one
