@@ -555,7 +555,7 @@ limit that note already names.
 | D. Core: Ideas Workflow | 39 |
 | E. Core: Projects | 12 |
 | F. Tools | 73 |
-| F2. Workbox | 39 |
+| F2. Workbox | 44 |
 | FS. Flow Statistics | 9 |
 | G. Admin Pages | 41 |
 | H. Reference & System | 2 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **402** |
+| **Total** | **407** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 402 distinct
+The per-section table above counts 407 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -8251,7 +8251,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | D | 39 | | | | | |
 | E | 12 | | | | | |
 | F | 73 | | | | | |
-| F2 | 39 | | | | | |
+| F2 | 44 | | | | | |
 | FS | 9 | | | | | |
 | G | 41 | | | | | |
 | H | 2 | | | | | |
