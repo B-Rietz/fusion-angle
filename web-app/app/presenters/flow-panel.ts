@@ -120,7 +120,9 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
     </div>
     ${ready
         ? html``
-        : html`<div class="flow-panel-problems mb-6">${
+        : html`<div class="${
+            'flex flex-col gap-1 mb-6 text-sm text-warning'
+        }">${
             buildProblems(v.problems)
         }</div>`}
     <div id="flow-preview" class="flow-preview"

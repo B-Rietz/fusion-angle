@@ -1,5 +1,4 @@
-/* Flows: the list beside the open flow, its problems, and
-   the drawing of it. */
+/* Flows: the list beside the open flow, and its drawing. */
 
 .flows-columns {
     display: grid;
@@ -21,14 +20,6 @@
     padding-bottom: var(--space-3);
     background: hsl(var(--background));
     border-bottom: 1px solid hsl(var(--border));
-}
-
-.flow-panel-problems {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--text-sm);
-    color: hsl(var(--warning-text));
 }
 
 /* The drawing is read-only: it fills its box and passes the
