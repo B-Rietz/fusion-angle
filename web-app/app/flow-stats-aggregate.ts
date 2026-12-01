@@ -12,6 +12,10 @@ import type { TransitionEvent }
 import { shouldShowMemberHazard } from './flow-graph.ts';
 import type { MemberHazardLevel } from './flow-graph.ts';
 
+// How far back Flow Statistics looks; the Workbox's usual
+// step times look as far, so both pages mean one thing.
+export const FLOW_STATS_WINDOW_DAYS = 90;
+
 export interface FlowStatsInput {
     readonly nodes: readonly GraphNode[];
     readonly edges: readonly GraphEdge[];
