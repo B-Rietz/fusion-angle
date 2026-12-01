@@ -1,4 +1,6 @@
-import { assert, assertStrictEquals } from '@std/assert';
+import {
+    assert, assertFalse, assertStrictEquals,
+} from '@std/assert';
 import { handleRequest } from '../../api/api.ts';
 import { STARK_ORGANIZATION } from
     '../../api/mock-data/seed-constants.ts';
@@ -244,6 +246,28 @@ Deno.test(
                 `${ideaRequests(id)} === 2`, 'the save and a read',
             );
             await stays(page, ideaRequests(id), SAVE_SETTLED_MS);
+        });
+    },
+);
+
+Deno.test(
+    'an address naming no listed idea opens the first card',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin, 'id=999');
+            const first = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card] h3')
+                    .textContent.trim()`,
+            );
+            await untilPanelNames(page, first);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-card]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+            assertFalse(await page.evaluate<boolean>(
+                `document.querySelector('[data-retry-btn]')
+                    !== null`,
+            ));
         });
     },
 );

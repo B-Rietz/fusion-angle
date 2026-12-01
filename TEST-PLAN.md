@@ -2423,7 +2423,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        `web-app/ideas/idea-panel.ts`'s `fetch: () =>
        getIdea(...)` — shows an error state with a
        "Try Again" retry control when its fetch
-       rejects); exploratory — the unlisted id and
+       rejects); tests/browser/ideas.test.ts 'an
+       address naming no listed idea opens the first
+       card' (decides the unlisted id); exploratory —
        the live error state
 - [ ] **D38** Create an idea titled "Archive me"
   from `ideas/create.html` and open it, so the
