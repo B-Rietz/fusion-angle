@@ -3318,11 +3318,13 @@ rather than looking for the reminders here.
   one card at a time and stop at either end, and the
   address names the open flow. Below 1024px, where the
   list sits above the open flow, the arrows move focus
-  only, and Enter opens the focused card. Click a card's
-  Statistics button. PASS: the flow's statistics open, and
-  the card is not picked. With focus on a card, change a
-  flow in another tab. PASS: the list repaints and focus
-  stays on that card.
+  only, and Enter opens the focused card. Click the
+  bar-chart icon button on a card (title "Stats",
+  accessible name "Flow statistics",
+  `.flow-card-stats-btn`). PASS: the flow's statistics
+  open, and the card is not picked. With focus on a card,
+  change a flow in another tab. PASS: the list repaints and
+  focus stays on that card.
   Pin: tests/browser/flows.test.ts 'the arrow keys walk
        the cards and open them';
        tests/browser/flows.test.ts 'under the list the
