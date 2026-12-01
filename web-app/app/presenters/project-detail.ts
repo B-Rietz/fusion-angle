@@ -110,7 +110,7 @@ function buildShell(
 ): void {
     setHtml(container, html`
 <div class="project-detail-host">
-    <div class="project-panel-head mb-6">
+    <div class="list-detail-head mb-6">
         <div class="${
             'flex flex-wrap items-start'
             + ' justify-between gap-4'

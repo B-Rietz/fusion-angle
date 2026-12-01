@@ -350,7 +350,7 @@ Deno.test(
             await page.setViewport(1280, 600, false);
             await openProjects(page, origin);
             const headTop = `document.querySelector(`
-                + `'.project-panel-head')`
+                + `'.list-detail-head')`
                 + `.getBoundingClientRect().top`;
             await page.evaluate(
                 `document.getElementById('project-panel')`
