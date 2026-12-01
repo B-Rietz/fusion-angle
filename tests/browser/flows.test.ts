@@ -19,6 +19,7 @@ import {
 } from './canvas.ts';
 
 const browser = useBrowser();
+const LEAD_TO_CLOSE = 'Lead-to-Close';
 const PANEL_NAME = `document.querySelector(`
     + `'#flow-panel h2')?.textContent.trim()`;
 
@@ -128,6 +129,54 @@ Deno.test(
                         .getAttribute('href')`,
                 )).endsWith('flows/detail.html?flowId=' + id),
             );
+        });
+    },
+);
+
+// The colour each of the drawing's hazard glyphs of one
+// tone paints with, and the colour the tone's token names.
+function hazardColors(
+    page: Page, tone: 'danger' | 'warning',
+): Promise<{ token: string; glyphs: string[] }> {
+    return page.evaluate(
+        `(() => {
+            const probe = document.createElement('span');
+            probe.style.color = 'hsl(var(--${tone}))';
+            document.body.append(probe);
+            const token = getComputedStyle(probe).color;
+            probe.remove();
+            return {
+                token,
+                glyphs: [...document.querySelectorAll(
+                    '#flow-preview .flow-node-${tone}')]
+                    .map(g => getComputedStyle(g).color),
+            };
+        })()`,
+    );
+}
+
+Deno.test(
+    'the drawing wears the designer\'s hazard tones',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            // Layout Test has states with no members; two of
+            // Lead-to-Close's have one member each.
+            for (const [name, tone] of [
+                [LAYOUT_TEST, 'danger'],
+                [LEAD_TO_CLOSE, 'warning'],
+            ] as const) {
+                const id = await cardIdOf(page, name);
+                await openFlows(page, origin, 'id=' + id);
+                await untilPanelNames(page, name);
+                await untilDrawn(page);
+                const { token, glyphs } =
+                    await hazardColors(page, tone);
+                assert(glyphs.length > 0, `no ${tone} in ${name}`);
+                for (const glyph of glyphs) {
+                    assertStrictEquals(glyph, token);
+                }
+            }
         });
     },
 );

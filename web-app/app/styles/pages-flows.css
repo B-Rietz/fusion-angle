@@ -54,6 +54,16 @@
     display: none;
 }
 
+/* The designer's hazard tones: its glyphs take currentColor,
+    and this page does not load pages-flow-detail.css. */
+.flow-preview-canvas .flow-node-warning {
+    color: hsl(var(--warning));
+}
+
+.flow-preview-canvas .flow-node-danger {
+    color: hsl(var(--danger));
+}
+
 /* Wide enough for both sides: the panel stays under
     layout.css's 4rem sticky .top-header and scrolls on its
     own when a flow is taller than the window. */
