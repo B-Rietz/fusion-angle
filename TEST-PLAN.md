@@ -7932,14 +7932,18 @@ K30 only describes.
   Pin: tests/browser/records.test.ts 'the record heading
        stays while the panel scrolls';
        tests/browser/records.test.ts 'the records page
-       fits a 900px viewport'; exploratory — the phone
-       scroll
+       fits a 1024px viewport', 'the records page fits a
+       900px viewport', and 'the records page fits a 320px
+       viewport'; tests/browser/records.test.ts 'on a
+       phone picking a card scrolls to its record';
+       exploratory — the list above the record below 1024
 
 - [ ] **R26 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open record move one
   card at a time and stop at either end. Press Edit,
   focus a card, and press Down. PASS: focus moves and the
-  form stays. On a phone the arrows move focus only.
+  form stays. On a phone the arrows move focus only, and
+  Enter opens the focused card.
   Focus a card's reorder handle and press Down. PASS: the
   card moves down one slot and the open record stays.
   Pin: tests/browser/records.test.ts 'the arrow keys walk
@@ -7947,7 +7951,8 @@ K30 only describes.
        tests/browser/records.test.ts 'the arrow keys leave
        an open form alone'; tests/browser/records.test.ts
        'the arrow keys on a reorder handle move its card
-       and open nothing'; exploratory — the phone width
+       and open nothing'; tests/browser/records.test.ts
+       'on a phone the arrow keys move focus only'
 
 ## J. Teardown
 

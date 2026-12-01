@@ -580,3 +580,78 @@ Deno.test(
         });
     },
 );
+
+const PHONE_WIDTH = 375;
+const PHONE_HEIGHT = 800;
+const PANEL_TOP = `document.getElementById('record-panel')`
+    + `.getBoundingClientRect().top`;
+// Cards enough to put the panel below a phone's fold.
+const FOLD_FILLING_NAMES = [
+    'Shape One', 'Shape Two', 'Shape Three', 'Shape Four',
+];
+
+async function recordNamed(
+    origin: Origin, name: string, position: number,
+): Promise<string> {
+    const id = generateIdentifier();
+    await postRecordChange(
+        inPageContext(origin.db, await adminToken()), id, {
+            kind: 'create',
+            record: {
+                name, description: 'One more shape', position,
+            },
+            attributes: [],
+            initialState: 'active',
+        },
+    );
+    return id;
+}
+
+Deno.test('on a phone picking a card scrolls to its record',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        let last = '';
+        for (const [at, name] of FOLD_FILLING_NAMES.entries()) {
+            last = await recordNamed(
+                origin, name, 1_000_000 + at,
+            );
+        }
+        await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, true);
+        await openRecords(page, origin);
+        assert(
+            await page.evaluate<boolean>(
+                `${PANEL_TOP} >= innerHeight`,
+            ),
+            'the panel starts below the fold',
+        );
+        await press(page, card(last));
+        await untilPanelNames(page, 'Shape Four');
+        assert(await page.until<boolean>(
+            `(() => { const t = ${PANEL_TOP};`
+            + ` return t >= 0 && t < innerHeight; })()`,
+            'the panel in view',
+        ));
+    });
+});
+
+Deno.test('on a phone the arrow keys move focus only',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const second = await secondRecord(origin);
+        await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, true);
+        await openRecords(page, origin);
+        await page.evaluate(
+            `document.querySelector('${card(SEED_RECORD_TYPE_ID)}`
+            + ` a[href]').focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+        assertStrictEquals(await addressId(page), null);
+        assertStrictEquals(
+            await page.evaluate<string>(PANEL_NAME),
+            'Customer Profile',
+        );
+        await page.key('Enter');
+        await untilPanelNames(page, SECOND_NAME);
+    });
+});
