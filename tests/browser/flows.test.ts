@@ -274,6 +274,142 @@ Deno.test(
 );
 
 Deno.test(
+    'an address naming no listed flow opens the first one',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin, 'id=no-such-flow');
+            await untilPanelNames(page, await page.evaluate<string>(
+                `document.querySelector('[data-flow-card] h3')
+                    .textContent.trim()`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the panel\'s Statistics button opens the flow\'s statistics',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, ONBOARDING);
+            await openFlows(page, origin, 'id=' + id);
+            await untilPanelNames(page, ONBOARDING);
+            await page.click('#flow-panel [data-flow-stats]');
+            await page.ready('flow-stats');
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `location.pathname.split('/').slice(-2).join('/')
+                        + '?flowId=' + new URLSearchParams(
+                            location.search).get('flowId')`,
+                ),
+                'flows/stats.html?flowId=' + id,
+            );
+        });
+    },
+);
+
+const PHONE = { width: 375, height: 600 };
+
+// An element's edge, as the viewport sees it.
+function edgeOf(selector: string, edge: 'top' | 'bottom'): string {
+    return `document.querySelector(${JSON.stringify(selector)})`
+        + `.getBoundingClientRect().${edge}`;
+}
+
+Deno.test(
+    'the list stands beside the open flow from 1024px and'
+    + ' above it below that',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(1024, 768, false);
+            await openFlows(page, origin);
+            const list = await page.rect('#flow-list');
+            const beside = await page.rect('#flow-panel');
+            assertStrictEquals(beside.y, list.y);
+            assert(beside.x >= list.x + list.width);
+            await page.setViewport(1023, 768, false);
+            await page.until(
+                `${edgeOf('#flow-panel', 'top')}`
+                + ` >= ${edgeOf('#flow-list', 'bottom')}`,
+                'the open flow under the list',
+            );
+            assertStrictEquals(
+                (await page.rect('#flow-panel')).x,
+                (await page.rect('#flow-list')).x,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'on a phone a card click scrolls to the open flow',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(PHONE.width, PHONE.height, true);
+            await openFlows(page, origin);
+            const top = edgeOf('#flow-panel', 'top');
+            assert(
+                await page.evaluate<boolean>(`${top} >= innerHeight`),
+                'the open flow starts below the fold',
+            );
+            await page.click(
+                '#flow-list > [data-flow-card]:nth-child(2) .flex-fill',
+            );
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= 0 && t < innerHeight; })()`,
+                'the open flow in view',
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the open flow\'s heading stays in view while the rest'
+    + ' scrolls',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + id);
+            await untilDrawn(page);
+            const headTop = edgeOf('.flow-panel-head', 'top');
+            const panelTop = edgeOf('#flow-panel', 'top');
+            // Beside the list, the panel scrolls on its own.
+            const drawingTop = edgeOf('#flow-preview', 'top');
+            const before = await page.evaluate<number>(drawingTop);
+            await page.evaluate(
+                `document.querySelector('#flow-panel').scrollTop`
+                + ` = document.querySelector('#flow-panel')`
+                + `.scrollHeight`,
+            );
+            assert(await page.evaluate<number>(drawingTop) < before);
+            assertStrictEquals(
+                await page.evaluate<number>(headTop),
+                await page.evaluate<number>(panelTop),
+            );
+            // Stacked, the page scrolls, and the heading stops
+            // under the header: the top one, then the phone's.
+            for (const [width, height, mobile, header] of [
+                [900, 500, false, '.top-header'],
+                [PHONE.width, PHONE.height, true, '.mobile-header'],
+            ] as const) {
+                await page.setViewport(width, height, mobile);
+                await page.evaluate(
+                    `scrollTo(0, document.documentElement`
+                    + `.scrollHeight)`,
+                );
+                await page.until(
+                    `${panelTop} < ${headTop} && Math.abs(${headTop}`
+                    + ` - ${edgeOf(header, 'bottom')}) < 1`,
+                    'the heading under ' + header,
+                );
+            }
+        });
+    },
+);
+
+Deno.test(
     'hovering a state in the designer fades what it does'
     + ' not touch',
     async () => {
