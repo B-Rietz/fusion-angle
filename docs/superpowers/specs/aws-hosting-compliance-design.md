@@ -79,8 +79,9 @@ TODO.md already plans much of this for Render. On AWS:
   separate accounts give cross-environment blocking.
 - Item 13 (two processes): two app tasks behind a load
   balancer, and a Multi-AZ database.
-- Item 0f (database-level isolation): unchanged, and
-  per-tenant KMS data keys add a second boundary.
+- Item 0f (database-level isolation), since shipped as
+  the ledger fence: unchanged, and per-tenant KMS data
+  keys add a second boundary.
 
 No repository document sets security or compliance
 requirements today. This spec is the first.
