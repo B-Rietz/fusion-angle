@@ -4892,6 +4892,9 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 - [ ] **WB29 — Phones.** At 375×800, open a row. PASS:
   the page scrolls the box into view below the mobile
   header; arriving, before any tap, it stays at the top.
+  Submit the only row drawn on to a step that is not
+  yours (WB30 c). PASS: the box empties and the page
+  returns to the lists.
   At 1280×800 with a long list, scroll the
   lists. PASS: the open work order stays in view. At
   375×800 claim the open work order. PASS: the flow name
@@ -4900,7 +4903,9 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        the person's open scrolls to the box';
        tests/browser/workbox-box.test.ts 'on a phone a
        claim leaves the title its width'; exploratory —
-       the sticky box at desktop width
+       the sticky box at desktop width, and the return to
+       the lists (the emptied page is too short to scroll,
+       so no test can tell the return from the clamp)
 
 ### Workbox — Transitions
 
@@ -5293,14 +5298,16 @@ all-see-all as the default.
   Down and Up. PASS: focus and the open work order move
   one row at a time through the lists as drawn, and stop
   at either end. Type into a claimed work order's field,
-  focus its row, and press Down. PASS: focus moves, the
-  box keeps the work order and the typed value, and
-  Enter opens the focused row. At 375×800 the arrows
-  move focus only.
+  or pick an option in one, focus its row, and press
+  Down. PASS: focus moves, the box keeps the work order
+  and the typed or picked value, and Enter opens the
+  focused row. At 375×800 the arrows move focus only.
   Pin: tests/browser/workbox-box.test.ts 'the arrow keys
        walk the rows and open them';
        tests/browser/workbox-box.test.ts 'the arrow keys
-       keep typed values'; exploratory — Enter and the
+       keep typed values';
+       tests/browser/workbox-box.test.ts 'the arrow keys
+       keep a picked option'; exploratory — Enter and the
        phone width
 - [ ] **WB32 — The queue.** At 1280×800, read the
   lists. PASS: each list's heading starts with a dot in
@@ -5324,7 +5331,11 @@ all-see-all as the default.
   too little history to compare. Each tinted row's age is
   bold in the same tone, and a screen reader hears
   "Slower than usual" or "Much slower than usual". Rows
-  under "Archived by Me" are never tinted.
+  under "Archived by Me" are never tinted, nor is a row
+  with no move on record. Where a history cannot be
+  read, every row is tinted from 14 and 30 days, and its
+  age's tooltip reads "Marked after 14 and 30 days
+  without a move".
   Pin: tests/presenter-workbox-inbox.test.ts 'a row is
        slower than usual past one standard deviation over
        its step's mean and much slower past two';
@@ -5339,8 +5350,27 @@ all-see-all as the default.
        from 30';
        tests/presenter-workbox-inbox.test.ts 'a stalled
        open row is marked and a completed one is not';
-       tests/workbox-step-times.test.ts; exploratory — the
-       painted tints
+       tests/presenter-workbox-inbox.test.ts 'a row with no
+       move on record is not marked';
+       tests/presenter-workbox-inbox.test.ts 'before step
+       times land a row is marked by fixed days';
+       tests/workbox-step-times.test.ts 'a step's usual
+       time is the mean and spread of its visits';
+       tests/workbox-step-times.test.ts 'a step nobody has
+       visited has no usual time';
+       tests/workbox-step-times.test.ts 'visits older than
+       the stats window do not count';
+       tests/workbox-step-times.test.ts 'usual times read
+       one history for each work order in the named steps'
+       flows, and none beyond';
+       tests/workbox-step-times.test.ts 'one unreadable
+       history fails the usual times';
+       tests/browser/workbox-box.test.ts 'an unreadable
+       history leaves rows marked by fixed days';
+       tests/browser/workbox-box.test.ts 'a row's text
+       holds 4.5:1 at every level' (decides each level
+       wears a fill of its own and every text on it holds
+       4.5:1); exploratory — the hues of the painted tints
 
 ---
 
