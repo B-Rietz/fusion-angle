@@ -33,8 +33,8 @@ Deno.test('buildPageUrl resolves an index page', () => {
 
 Deno.test('buildPageUrl resolves a detail page', () => {
     assertStrictEquals(
-        buildPageUrl('project-detail'),
-        '../projects/detail.html',
+        buildPageUrl('member-detail'),
+        '../members/detail.html',
     );
 });
 
@@ -56,8 +56,8 @@ Deno.test('buildPageUrl resolves a standalone page', () => {
 
 Deno.test('buildPageUrl appends a single query param', () => {
     assertStrictEquals(
-        buildPageUrl('project-detail', { id: 'abc' }),
-        '../projects/detail.html?id=abc',
+        buildPageUrl('member-detail', { id: 'abc' }),
+        '../members/detail.html?id=abc',
     );
 });
 
@@ -80,8 +80,8 @@ Deno.test('buildPageUrl omits "?" when params is empty', () => {
 
 Deno.test('buildPageUrl percent-encodes param values', () => {
     assertStrictEquals(
-        buildPageUrl('project-detail', { id: 'a b' }),
-        '../projects/detail.html?id=a+b',
+        buildPageUrl('member-detail', { id: 'a b' }),
+        '../members/detail.html?id=a+b',
     );
 });
 
@@ -123,10 +123,10 @@ Deno.test('navigateTo sets location to the page URL', () => {
 
 Deno.test('navigateTo carries params into the URL', () => {
     fakeLocation.href = '';
-    navigateTo('project-detail', { id: 'x9' });
+    navigateTo('member-detail', { id: 'x9' });
     assertStrictEquals(
         fakeLocation.href,
-        '../projects/detail.html?id=x9',
+        '../members/detail.html?id=x9',
     );
 });
 
