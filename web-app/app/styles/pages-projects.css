@@ -11,37 +11,17 @@
     outline-offset: -2px;
 }
 
-/* Beside the open project the cards are narrow: the metrics
-    take their own line under the title, score, and ring. */
-.projects-columns [data-project-card] > div {
-    flex-wrap: wrap;
-    gap: var(--space-3);
+/* A narrow card wraps its title, cutting only a word
+    longer than the card, and moves the score and ring
+    below a title too narrow to hold a word. */
+.project-card-title {
+    flex: 1 1 10rem;
+    min-width: 0;
 }
 
-/* A narrow card wraps its title rather than cut it off,
-    and moves the score and ring below one too narrow to
-    hold a word. */
-.projects-columns [data-project-card] h3 {
-    white-space: normal;
-}
-
-.projects-columns [data-project-card] .flex-fill {
-    flex-basis: 10rem;
-}
-
-/* On a phone the metric icons give their width to the
-    figures. */
-@media (max-width: 767px) {
-    .projects-columns .metric-icon-box {
-        display: none;
-    }
-}
-
-.projects-columns .project-metric-grid {
-    order: 1;
-    width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+.project-card-title h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* The project's title, state, and buttons stay in view
@@ -237,18 +217,16 @@
     }
 }
 
+/* Beside the open project the cards are narrow: the metrics
+    take their own line under the title, score, and ring. */
 .project-metric-grid {
     display: grid;
-    grid-template-columns: repeat(3, 7.5rem);
-    gap: var(--space-4);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
     align-items: center;
     flex-shrink: 0;
-}
-
-@media (max-width: 640px) {
-    .project-metric-grid {
-        grid-template-columns: 1fr;
-    }
+    order: 1;
+    width: 100%;
 }
 
 .metric-cell {

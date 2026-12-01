@@ -111,7 +111,7 @@ export class ProjectPresenter {
             this.#project.positionSortKey()
         }">
         <div class="${
-            'flex items-center gap-4'
+            'flex flex-wrap items-center gap-3'
         }">
             ${showGrip ? html`<button
                 type="button"
@@ -125,10 +125,9 @@ export class ProjectPresenter {
                 }">${
                 iconGripVertical(ICON_SIZE.xl, '')
             }</button>` : html``}
-            <div class="flex-fill">
+            <div class="project-card-title">
                 <h3 class="${
-                    'font-display '
-                    + 'font-semibold truncate'
+                    'font-display font-semibold'
                 }"><a href="${
                     buildPageUrl(
                         'projects',
@@ -261,7 +260,7 @@ export class ProjectPresenter {
         <div class="${
             'flex items-center gap-2'
         }">
-            <div class="metric-icon-box">${
+            <div class="metric-icon-box hidden-mobile">${
                 iconClock(
                     ICON_SIZE.base, 'text-primary',
                 )
@@ -283,7 +282,7 @@ export class ProjectPresenter {
         <div class="${
             'flex items-center gap-2'
         }">
-            <div class="metric-icon-box">${
+            <div class="metric-icon-box hidden-mobile">${
                 iconDollarSign(
                     ICON_SIZE.base, 'text-primary',
                 )
@@ -307,7 +306,7 @@ export class ProjectPresenter {
         <div class="${
             'flex items-center gap-2'
         }">
-            <div class="metric-icon-box">${
+            <div class="metric-icon-box hidden-mobile">${
                 iconTrendingUp(
                     ICON_SIZE.base, 'text-primary',
                 )
