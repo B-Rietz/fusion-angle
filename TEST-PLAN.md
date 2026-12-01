@@ -7741,9 +7741,11 @@ K30 only describes.
        Archived'; tests/adapters-records.test.ts
        'postRecordStateChange records a new event
        without changing non-lifecycle entity fields
-       on GET'; exploratory — the toast, the
-       records/ card and chip rendering, and the
-       chip's live toggle
+       on GET'; tests/browser/records.test.ts 'a record
+       is archived from the panel' (the toast, the badge,
+       and the button gone); exploratory — the records/
+       card and chip rendering, and the chip's live
+       toggle
 - [ ] **R16** Open Customer Profile. PASS: an
   Instances section lists at least one
   instance (id + readable values) and a "New instance"
@@ -7888,6 +7890,9 @@ K30 only describes.
   `organization=`, and the page does not navigate. Reload.
   PASS: the same record opens. Cmd/Ctrl-click a card's
   title. PASS: a new tab opens the Records page on it.
+  Arrive by a work order's Instance badge
+  (`?id=<id>&instance=<id>`) and click another card.
+  PASS: `instance` leaves the address.
   Load `?id=` naming no record. PASS: the panel reads
   "Something went wrong" with Try Again, the list stays,
   and no card is outlined.
@@ -7899,8 +7904,10 @@ K30 only describes.
        tests/browser/records.test.ts 'picking a record
        fills the panel and names it in the address';
        tests/record-address.test.ts 'naming a record keeps
-       the other parameters'; tests/browser/records.test.ts
-       'with no records the empty state takes the page';
+       the other parameters'; tests/record-address.test.ts
+       'naming another record drops the linked instance';
+       tests/browser/records.test.ts 'with no records the
+       empty state takes the page';
        tests/browser/records.test.ts 'a card's title links
        to the Records page with its id' (decides where the
        link leads); tests/browser/records.test.ts 'an
