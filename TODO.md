@@ -501,7 +501,7 @@ Off the critical path; each with its oracle.
   the head's `state`, or a PUT whose `flow_graph` drops the
   head's `state`, is refused at the gate.
 - The Send Back feedback textarea is discarded.
-  `web-app/app/presenters/idea.ts:437-452` renders
+  `web-app/app/presenters/idea.ts:425-440` renders
   `<textarea id="approval-send-back-feedback">` in the
   Send Back dialog — its id split across a
   concatenation (`'approval-send-back' + '-feedback'`),
