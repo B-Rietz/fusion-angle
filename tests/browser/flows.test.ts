@@ -359,7 +359,7 @@ Deno.test(
             );
             assertStrictEquals(
                 (await page.rect('#flow-list')).width,
-                (await page.rect('.flows-columns')).width,
+                (await page.rect('.list-detail')).width,
             );
         });
     },
@@ -430,7 +430,7 @@ Deno.test(
             const id = await cardIdOf(page, LAYOUT_TEST);
             await openFlows(page, origin, 'id=' + id);
             await untilDrawn(page);
-            const headTop = edgeOf('.flow-panel-head', 'top');
+            const headTop = edgeOf('.list-detail-head', 'top');
             const panelTop = edgeOf('#flow-panel', 'top');
             // Beside the list, the panel scrolls on its own.
             const drawingTop = edgeOf('#flow-preview', 'top');
