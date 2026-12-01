@@ -177,6 +177,10 @@ Deno.test(
                 'the empty render hides the header'
                 + ' create button',
             );
+            assert(
+                panel.classList.contains('hidden'),
+                'the empty render hides the idea panel',
+            );
             // Another tab writes an idea. The raw
             // ctx.PUT pair is the wire idea creation
             // drives — document then submission,
@@ -270,6 +274,11 @@ Deno.test(
                 !createButton.classList.contains('hidden'),
                 'the populated re-init shows the header'
                 + ' create button again',
+            );
+            assert(
+                !panel.classList.contains('hidden'),
+                'the populated re-init shows the idea'
+                + ' panel again',
             );
         } finally {
             arrival.close();
