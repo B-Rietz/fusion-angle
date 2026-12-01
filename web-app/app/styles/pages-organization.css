@@ -14,8 +14,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
-    max-width: var(--width-overview);
-    margin: 0 auto;
 }
 
 .organization-layout #organization-content,

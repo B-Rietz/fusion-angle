@@ -265,7 +265,7 @@ function buildPage(
     identity: SafeHtml,
 ): SafeHtml {
     return html`
-    <div class="overview organization-overview">
+    <div class="organization-overview">
         ${buildPageHeader(headerActions)}
         ${buildOverviewCard(organization, stats, identity)}
         <div id="objectives-box"></div>
