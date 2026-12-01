@@ -365,6 +365,71 @@ Deno.test(
     },
 );
 
+// The first two cards as listed: each one's id and name.
+const FIRST_CARDS = `[...document.querySelectorAll(`
+    + `'[data-flow-card]')].slice(0, 2).map(c => [`
+    + `c.getAttribute('data-flow-card'),`
+    + ` c.querySelector('h3').textContent.trim()])`;
+type Card = [id: string, name: string];
+
+function cardFocused(id: string): string {
+    return `document.activeElement?.closest('[data-flow-card]')`
+        + `?.getAttribute('data-flow-card')`
+        + ` === ${JSON.stringify(id)}`;
+}
+
+function isCurrent(page: Page, id: string): Promise<boolean> {
+    return page.evaluate<boolean>(
+        `document.querySelector('[data-flow-card="${id}"]')`
+        + `.getAttribute('aria-current') === 'true'`,
+    );
+}
+
+Deno.test('the arrow keys walk the cards and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openFlows(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click(`[data-flow-card="${first[0]}"] .flex-fill`);
+        await page.key('ArrowDown');
+        await untilPanelNames(page, second[1]);
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assertStrictEquals(await addressId(page), second[0]);
+        assert(await isCurrent(page, second[0]));
+        await page.key('ArrowUp');
+        await untilPanelNames(page, first[1]);
+        // The top card is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(cardFocused(first[0])));
+        assertStrictEquals(await addressId(page), first[0]);
+    });
+});
+
+Deno.test(
+    'a card\'s Statistics button opens statistics, not the card',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await untilPanelNames(page, first[1]);
+            await page.click(
+                `[data-flow-card="${second[0]}"] [data-flow-stats]`,
+            );
+            await page.ready('flow-stats');
+            assertStrictEquals(
+                await page.evaluate<string | null>(
+                    `new URLSearchParams(location.search)`
+                    + `.get('flowId')`,
+                ),
+                second[0],
+            );
+        });
+    },
+);
+
 const PHONE = { width: 375, height: 600 };
 
 // An element's edge, as the viewport sees it.

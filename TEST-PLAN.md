@@ -3201,7 +3201,7 @@ rather than looking for the reminders here.
        flow'; tests/presenter-flow-panel.test.ts 'a flow
        that is not ready counts its states and names them
        by problem, in the flow's order';
-       tests/flow-address.test.ts 'opening names the flow
+       tests/item-address.test.ts 'opening names the item
        beside the organization';
        tests/browser/flows.test.ts 'the open flow's heading
        stays in view while the rest scrolls';
