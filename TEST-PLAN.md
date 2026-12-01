@@ -7090,7 +7090,18 @@ FSM, unlike `flows/detail`).
        'resolveActiveOrganization prefers a reachable
        persisted choice' (decides the persisted-choice-
        wins mechanism behind the reload-persistence
-       clause); exploratory — the live full-page reload,
+       clause); tests/browser/organization-in-page-url.test.ts
+       'an organization switch from the header surfaces no
+       fault' (decides that picking Wayne in the header's
+       select on Stark's Ideas lands on Wayne's Dashboard
+       with Wayne selected, and that the tab raises no
+       uncaught exception and shows no toast naming
+       `InvalidStateError` or an aborted transition on the
+       way); tests/browser/organization-in-page-url.test.ts
+       'a switch made while the page is hidden surfaces no
+       fault' (decides the same with the tab reading
+       `hidden` as the key goes and after the switch);
+       exploratory — the live full-page reload,
        the plain-text-vs-select rendering for a
        Wayne-only member, and the top bar carrying no
        greeting
