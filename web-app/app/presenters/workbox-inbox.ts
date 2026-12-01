@@ -411,7 +411,7 @@ export function buildInboxLists(
     stepTimes: StepTimes,
 ): SafeHtml {
     return html`<ul class="workbox-legend mb-3"
-        aria-label="Row colours"
+        aria-label="Row colors"
         title="${WAIT_LEGEND_RULE}"
         data-step-times="${stepTimes.kind}">${
         WAIT_LEGEND.map((key) => html`<li

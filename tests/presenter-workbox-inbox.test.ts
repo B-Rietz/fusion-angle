@@ -512,6 +512,7 @@ Deno.test('one legend above the lists explains the row'
     assertEquals(drawn(out), [
         'danger', 'warning', 'c-1', 'a-40', 'a-20', 'a-2',
     ]);
+    assertStringIncludes(out, 'aria-label="Row colors"');
     assertStringIncludes(out, 'Much slower than usual');
     assertStringIncludes(out, 'Slower than usual');
     assertStringIncludes(
