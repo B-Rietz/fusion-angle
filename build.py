@@ -6,10 +6,12 @@ Usage: build.py <upstream-checkout>   (a clone of tmornini/fusion-angle with ful
 Reads only public sources: the GitHub API, the upstream git history and the
 public status page. GITHUB_TOKEN, when set, raises the API rate limit.
 """
+import glob
 import json
 import os
 import random
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -28,6 +30,14 @@ TIMEOUT_S = 20
 GIT_TIMEOUT_S = 300
 ATTEMPTS = 3
 HISTORY_CAP = 600  # TODO.md commits to walk
+
+# The app's own stylesheets, copied in this order into site/assets/fa.css at
+# every build, so the dashboard wears the design system as Tom changes it.
+STYLE_FILES = ["tokens", "palette", "fonts", "base", "components-badges",
+               "components-buttons", "components-cards", "components-inputs",
+               "components-tables", "components-layout-helpers", "components-dialog",
+               "layout", "utilities", "responsive"]
+ASSET_EXTENSIONS = (".woff2", ".png", ".svg", ".ico")
 
 
 def now_utc():
@@ -105,7 +115,7 @@ def review_decision(reviews, author):
 def screenshots(body):
     shots = [{"label": m.group(1) or "Screenshot", "url": m.group(2)} for m in SHOT_RE.finditer(body or "")]
     after = [s for s in shots if re.search(r"after|open", s["label"], re.I)]
-    return (after or shots)[:1]
+    return (after or shots)[:1], shots[:8]
 
 
 def pr_record(p, detail, files, reviews, body):
@@ -113,6 +123,7 @@ def pr_record(p, detail, files, reviews, body):
     created = parse_iso(p["created_at"])
     age_days = (now_utc() - created).total_seconds() / 86400
     decision = review_decision(reviews, author)
+    first_shot, all_shots = screenshots(body)
     state = detail.get("mergeable_state") or "unknown"
     blocked = []
     if p.get("draft"):
@@ -138,7 +149,8 @@ def pr_record(p, detail, files, reviews, body):
         "files": files,
         "blocked_by": blocked,
         "group": group,
-        "screenshot": screenshots(body),
+        "screenshot": first_shot,
+        "screenshots": all_shots,
         "todo_refs": sorted(set(ITEM_REF_RE.findall(body or "")), key=item_key),
         "additions": detail.get("additions", 0),
         "deletions": detail.get("deletions", 0),
@@ -284,7 +296,9 @@ def parse_todo(text):
             else:
                 current = None
     for it in items:
-        it["title"] = title_of(it.pop("raw"))
+        raw = it.pop("raw")
+        it["title"] = title_of(raw)
+        it["body"] = re.sub(r"\s+", " ", raw).strip()[:700]
     return items
 
 
@@ -330,6 +344,24 @@ def todo(repo, open_prs):
         "total_current": len(current),
         "history_commits": len(history),
     }
+
+
+# ---------------------------------------------------------------- the app's look
+
+def copy_assets(repo, here):
+    """Copy the app's stylesheets, fonts and marks into site/assets/."""
+    out = os.path.join(here, "site", "assets")
+    os.makedirs(out, exist_ok=True)
+    parts = []
+    for name in STYLE_FILES:
+        path = os.path.join(repo, "web-app", "app", "styles", f"{name}.css")
+        with open(path) as f:
+            parts.append(f"/* ---- {name}.css, copied from {UPSTREAM} at build ---- */\n{f.read()}")
+    with open(os.path.join(out, "fa.css"), "w") as f:
+        f.write("\n".join(parts))
+    for path in glob.glob(os.path.join(repo, "web-app", "assets", "*")):
+        if path.endswith(ASSET_EXTENSIONS):
+            shutil.copy(path, out)
 
 
 # ---------------------------------------------------------------- README
@@ -410,6 +442,7 @@ def main():
         "todo": todo(repo, open_prs),
     }
     here = os.path.dirname(os.path.abspath(__file__))
+    copy_assets(repo, here)
     with open(os.path.join(here, "site", "data.json"), "w") as f:
         json.dump(data, f, indent=1)
     with open(os.path.join(here, "README.md"), "w") as f:

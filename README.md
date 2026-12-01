@@ -9,14 +9,15 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
 | [20](https://github.com/tmornini/fusion-angle/pull/20) | Add CC0 1.0 license | tmornini | 37 d | Needs Tom: review |
-| [89](https://github.com/tmornini/fusion-angle/pull/89) | Group the sidebar links under headings | B-Rietz | 5 d | Needs Tom: review |
-| [90](https://github.com/tmornini/fusion-angle/pull/90) | Fit the Organization page into two columns | B-Rietz | 5 d | Needs Tom: review |
-| [91](https://github.com/tmornini/fusion-angle/pull/91) | Show the Workbox as a queue that highlights waiting work | B-Rietz | 5 d | Needs Tom: review |
-| [92](https://github.com/tmornini/fusion-angle/pull/92) | Put the records on one page | B-Rietz | 3 d | Needs Tom: review |
-| [93](https://github.com/tmornini/fusion-angle/pull/93) | Open flows beside the list, and focus a state's transitions | B-Rietz | 3 d | Needs Tom: review |
-| [94](https://github.com/tmornini/fusion-angle/pull/94) | Open ideas beside the list | B-Rietz | 2 d | Needs Tom: review |
-| [95](https://github.com/tmornini/fusion-angle/pull/95) | Open projects beside the list | B-Rietz | 2 d | Needs Tom: review |
-| [96](https://github.com/tmornini/fusion-angle/pull/96) | Propose AWS hosting and compliance | B-Rietz | 1 d | Needs Tom: review |
+| [89](https://github.com/tmornini/fusion-angle/pull/89) | [UI/UX] Group the sidebar links under headings | B-Rietz | 5 d | Needs Tom: review |
+| [90](https://github.com/tmornini/fusion-angle/pull/90) | [UI/UX] Fit the Organization page into two columns | B-Rietz | 5 d | Needs Tom: review |
+| [91](https://github.com/tmornini/fusion-angle/pull/91) | [UI/UX] Show the Workbox as a queue that highlights waiting work | B-Rietz | 5 d | Needs Tom: review |
+| [92](https://github.com/tmornini/fusion-angle/pull/92) | [UI/UX] Put the records on one page | B-Rietz | 3 d | Needs Tom: review |
+| [93](https://github.com/tmornini/fusion-angle/pull/93) | [UI/UX] Open flows beside the list, and focus a state's transitions | B-Rietz | 3 d | Needs Tom: review |
+| [94](https://github.com/tmornini/fusion-angle/pull/94) | [UI/UX] Open ideas beside the list | B-Rietz | 2 d | Needs Tom: review |
+| [95](https://github.com/tmornini/fusion-angle/pull/95) | [UI/UX] Open projects beside the list | B-Rietz | 2 d | Needs Tom: review |
+| [96](https://github.com/tmornini/fusion-angle/pull/96) | [Proposal] Propose AWS hosting and compliance | B-Rietz | 1 d | Needs Tom: review |
+| [97](https://github.com/tmornini/fusion-angle/pull/97) | [UI/UX] Search ideas and link the web addresses in them | B-Rietz | 0 d | Needs Tom: review |
 
 ## Deploy
 
@@ -34,7 +35,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 - **0i.** Wipe and reseed every live database onto the ledger store's table at the ledger's deplo…
 - **5.** A person's first sign-in
 
-Left the file most recently: **4.** `/status` (2026-11-04); **0d.** Admins act within their organization. Any organization's admin can write a password cre… (2026-10-09); **0c.** AT2's count, current (2026-10-08).
+Left the file most recently: **4.** `/status` (2026-11-04); **0d.** Admins act within their organization. Any organization's admin can write a password cre… (2026-10-09); **0b.** F37a, R22, and WB22 moored to the product; Task 10 of `docs/superpowers/plans/test-plan… (2026-10-08).
 
 ## Conflict radar
 

@@ -1,79 +1,93 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-page="dashboard">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fusion Angle drops</title>
-<meta name="description" content="What is waiting on whom in tmornini/fusion-angle, what merged, and what is live.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drops | Fusion Angle</title>
+    <meta name="description" content="What is waiting on whom in tmornini/fusion-angle, what merged, and what is live." />
+    <link rel="stylesheet" href="assets/fa.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="icon" href="assets/favicon.ico" sizes="any" />
+    <script>
+        // Restore the collapsed sidebar before first paint, as the app does.
+        try { if (localStorage.getItem('sidebar-collapsed') === 'true') document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}
+    </script>
 </head>
 <body>
-<header class="top">
-  <div class="top-title">
-    <h1>Fusion Angle</h1>
-    <p class="sub">Drops and pull requests for <a id="repo-link" href="https://github.com/tmornini/fusion-angle">tmornini/fusion-angle</a></p>
-  </div>
-  <div class="top-facts" id="top-facts" aria-live="polite">
-    <span class="pill" data-tone="muted">Loading…</span>
-  </div>
-</header>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="sidebar-layout">
 
-<main class="grid" id="main" hidden>
-  <section class="card" id="panel-prs" aria-labelledby="h-prs">
-    <header class="card-head">
-      <h2 id="h-prs">Pull requests</h2>
-      <p class="rule" id="age-rule"></p>
-    </header>
-    <div class="legend" aria-label="Age colours">
-      <span class="swatch" data-tint="usual"></span> usual wait
-      <span class="swatch" data-tint="warm"></span> slower than usual
-      <span class="swatch" data-tint="hot"></span> much slower
+        <aside class="sidebar" id="desktop-sidebar">
+            <div class="sidebar-header">
+                <button type="button" class="sidebar-logo" id="sidebar-toggle" aria-label="Toggle sidebar" title="Toggle sidebar">
+                    <div class="sidebar-logo-icon"><img src="assets/mark.png" width="28" height="28" class="brand-mark" alt="" /></div>
+                    <span class="sidebar-logo-text">Fusion Angle</span>
+                </button>
+            </div>
+            <nav class="sidebar-nav" data-nav></nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-member">
+                    <div class="sidebar-avatar" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                    </div>
+                    <div class="flex-fill min-w-0">
+                        <p class="text-sm font-medium truncate">Drops</p>
+                        <p class="text-xs text-muted truncate" data-refreshed>Loading…</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="main-content">
+            <header class="top-header">
+                <div class="search-wrapper">
+                    <span class="search-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+                    <input type="search" class="input search-input" placeholder="Search pull requests, drops, items..." id="search-input" aria-label="Search pull requests, drops, items" autocomplete="off" />
+                </div>
+                <div class="header-info hidden-mobile" id="header-stats"></div>
+                <div class="header-actions">
+                    <a class="btn btn-ghost btn-sm" href="https://fusionangle.com/status">Status page</a>
+                    <a class="btn btn-secondary btn-sm" href="https://github.com/tmornini/fusion-angle">GitHub</a>
+                </div>
+            </header>
+
+            <div class="mobile-header">
+                <button type="button" class="btn btn-ghost btn-icon" id="mobile-sidebar-open" aria-label="Open navigation menu">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                </button>
+                <span class="mobile-header-title">Fusion Angle</span>
+                <div class="header-actions">
+                    <a class="btn btn-ghost btn-icon" href="https://github.com/tmornini/fusion-angle" aria-label="Open the repository on GitHub">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/></svg>
+                    </a>
+                </div>
+            </div>
+
+            <div id="mobile-sheet-backdrop" class="hidden sheet-backdrop"></div>
+            <div id="mobile-sheet" class="sheet sheet-left hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+                <aside class="w-full h-full">
+                    <div class="sidebar-header">
+                        <div class="sidebar-logo">
+                            <div class="sidebar-logo-icon"><img src="assets/mark.png" width="28" height="28" class="brand-mark" alt="" /></div>
+                            <span class="sidebar-logo-text">Fusion Angle</span>
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-icon" id="mobile-sidebar-close" aria-label="Close navigation menu">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        </button>
+                    </div>
+                    <nav class="sidebar-nav" data-nav></nav>
+                </aside>
+            </div>
+
+            <main class="page-content" id="main-content" tabindex="-1">
+                <div class="workspace" id="page">
+                    <p class="text-muted">Loading the latest data…</p>
+                </div>
+            </main>
+        </div>
+
     </div>
-    <div id="pr-groups"></div>
-  </section>
-
-  <section class="card" id="panel-deploy" aria-labelledby="h-deploy">
-    <header class="card-head">
-      <h2 id="h-deploy">Deploy</h2>
-      <p class="rule"><a id="status-link" href="https://fusionangle.com/status">status page</a></p>
-    </header>
-    <div id="deploy-live"></div>
-    <h3>Merged but not deployed</h3>
-    <div id="deploy-undeployed"></div>
-    <h3>Last drops on master</h3>
-    <ol class="drops" id="drops"></ol>
-  </section>
-
-  <section class="card" id="panel-todo" aria-labelledby="h-todo">
-    <header class="card-head">
-      <h2 id="h-todo">Roadmap</h2>
-      <p class="rule"><a id="todo-link" href="https://github.com/tmornini/fusion-angle/blob/master/TODO.md">TODO.md</a> on master</p>
-    </header>
-    <div class="counts" id="todo-counts"></div>
-    <h3 id="todo-critical-head">Critical product path</h3>
-    <ol class="todo" id="todo-critical"></ol>
-    <h3>Left the file lately</h3>
-    <ol class="todo shipped" id="todo-shipped"></ol>
-  </section>
-
-  <section class="card" id="panel-radar" aria-labelledby="h-radar">
-    <header class="card-head">
-      <h2 id="h-radar">Conflict radar</h2>
-      <p class="rule">files master changed since each branch was cut</p>
-    </header>
-    <div id="radar"></div>
-  </section>
-</main>
-
-<p class="error" id="error" hidden></p>
-
-<footer class="foot">
-  <span id="generated"></span>
-  <span>Refreshed every 30 minutes from public sources.</span>
-  <a href="https://github.com/B-Rietz/fusion-angle/tree/dashboard">How it is built</a>
-</footer>
-<script src="app.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
