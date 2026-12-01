@@ -914,3 +914,54 @@ Deno.test(
         });
     },
 );
+
+const FOCUS_ON_PANEL = `document.activeElement`
+    + ` === document.getElementById('project-panel')`;
+
+// Focus a control in the panel as Tab would, then press it.
+function pressFocused(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const b = document.getElementById(`
+        + `${JSON.stringify(id)}); b.focus(); b.click(); })()`,
+    );
+}
+
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(page, origin);
+            // Edit gives way to the form, and Cancel to Edit.
+            await pressFocused(page, 'project-edit-btn');
+            await page.waitFor('#project-edit-title');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Edit',
+            );
+            await pressFocused(page, 'project-cancel-btn');
+            await page.waitFor('#project-edit-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Cancel',
+            );
+            // Another tab's write reads the open item again.
+            await page.evaluate(
+                `(() => { const b = document.getElementById(`
+                + `'project-edit-btn'); b.focus();`
+                + ` b.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const b = document.getElementById(`
+                + `'project-edit-btn'); return b !== null`
+                + ` && b.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after the bell',
+            );
+        });
+    },
+);

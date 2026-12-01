@@ -22,7 +22,8 @@ import { navigateTo } from '../app/navigation.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
 import { itemAddress } from '../app/item-address.ts';
-import { CardPicker } from '../app/card-picker.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import {
     initIdeaPanel,
     openIdea,
@@ -300,7 +301,8 @@ async function refresh(): Promise<void> {
     if (ideaIsEditing()) return;
     const first = picker.firstId();
     if (first === null) {
-        panelEl?.replaceChildren();
+        const panel = panelEl;
+        if (panel) repaintPanel(panel, () => panel.replaceChildren());
         return;
     }
     putAddress(itemAddress(getHref(), first));
@@ -316,7 +318,8 @@ function rerenderIdeas(): void {
     if (badgesEl) {
         presenter.renderBadges(badgesEl);
     }
-    presenter.renderList(listEl);
+    const list = listEl;
+    picker.repaintCards(() => presenter.renderList(list));
     picker.markOpen();
 }
 

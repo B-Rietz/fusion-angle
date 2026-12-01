@@ -215,7 +215,8 @@ function rerenderRecords(): void {
     if (badgesEl) {
         presenter.renderBadges(badgesEl);
     }
-    presenter.renderList(listEl);
+    const list = listEl;
+    picker.repaintCards(() => presenter.renderList(list));
     picker.markOpen();
 }
 

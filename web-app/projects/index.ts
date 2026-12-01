@@ -12,7 +12,8 @@ import { ICON_SIZE, iconFolderKanban } from '../app/icons.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
 import { itemAddress } from '../app/item-address.ts';
-import { CardPicker } from '../app/card-picker.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import {
     initProjectPanel,
     openProject,
@@ -245,7 +246,7 @@ async function refresh(): Promise<void> {
     if (projectIsEditing()) return;
     const first = picker!.firstId();
     if (first === null) {
-        panelEl!.replaceChildren();
+        repaintPanel(panelEl!, () => panelEl!.replaceChildren());
         return;
     }
     putAddress(itemAddress(getHref(), first));

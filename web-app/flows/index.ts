@@ -18,7 +18,8 @@ import {
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
 import { subscribeResize } from '../app/adapters/index.ts';
-import { CardPicker } from '../app/card-picker.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
 import {
     subscribeFlowChanges,
@@ -163,12 +164,11 @@ function isListed(id: string): boolean {
 }
 
 function renderList(): void {
-    if (!listEl || !picker) return;
-    setHtml(
-        listEl,
-        html`${flows.map(({ summary, projectName }) =>
-            new FlowPresenter(summary, projectName).render())}`,
-    );
+    const list = listEl;
+    if (!list || !picker) return;
+    const cards = html`${flows.map(({ summary, projectName }) =>
+        new FlowPresenter(summary, projectName).render())}`;
+    picker.repaintCards(() => setHtml(list, cards));
     picker.markOpen();
 }
 
@@ -186,7 +186,7 @@ async function openFlow(id: string): Promise<void> {
     const listed = flows.find(f => f.summary.id === id);
     if (!listed) return;
     const ctx = sessionContext();
-    await loadInto({
+    await repaintPanel(panel, () => loadInto({
         container: panel,
         skeleton: buildSkeleton('detail', 1),
         fetch: () => Promise.all([
@@ -216,7 +216,7 @@ async function openFlow(id: string): Promise<void> {
                 ? null
                 : subscribeResize(preview, paintPreview);
         },
-    });
+    }));
 }
 
 // A bound record is one of the organization's: a record a
@@ -323,7 +323,8 @@ async function refresh(): Promise<void> {
         : flows[0]?.summary.id;
     if (id === undefined) {
         openId = null;
-        if (panelEl) setHtml(panelEl, html``);
+        const panel = panelEl;
+        if (panel) repaintPanel(panel, () => setHtml(panel, html``));
         return;
     }
     await openFlow(id);

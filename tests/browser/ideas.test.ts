@@ -766,3 +766,83 @@ Deno.test(
         });
     },
 );
+
+// Another tab's write, as this tab hears it.
+async function ringBells(page: Page): Promise<void> {
+    await page.evaluate(`(() => {
+        const bus = new BroadcastChannel('fusion-angle:data');
+        bus.postMessage({ kind: 'full' });
+        bus.close();
+    })()`);
+}
+
+const FOCUS_ON_PANEL = `document.activeElement`
+    + ` === document.getElementById('idea-panel')`;
+
+// Focus a control in the panel as Tab would, then press it.
+function pressFocused(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const b = document.getElementById(`
+        + `${JSON.stringify(id)}); b.focus(); b.click(); })()`,
+    );
+}
+
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // Edit gives way to the form, and Cancel to Edit.
+            await pressFocused(page, 'idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Edit',
+            );
+            await pressFocused(page, 'idea-cancel-btn');
+            await page.waitFor('#idea-edit-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Cancel',
+            );
+            // Another tab's write reads the open item again.
+            await page.evaluate(
+                `(() => { const b = document.getElementById(`
+                + `'idea-edit-btn'); b.focus();`
+                + ` b.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const b = document.getElementById(`
+                + `'idea-edit-btn'); return b !== null`
+                + ` && b.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after the bell',
+            );
+        });
+    },
+);
+
+Deno.test('a list repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const second = (await page.evaluate<[Card, Card]>(FIRST_CARDS))[1][0];
+        await page.evaluate(
+            `document.querySelector('[data-idea-card="${second}"]`
+            + ` a[href]').focus();`
+            + `document.querySelector('[data-idea-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-idea-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});

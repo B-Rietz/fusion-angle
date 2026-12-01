@@ -756,3 +756,60 @@ Deno.test(
         });
     },
 );
+
+// Another tab's write, as this tab hears it.
+async function ringBells(page: Page): Promise<void> {
+    await page.evaluate(`(() => {
+        const bus = new BroadcastChannel('fusion-angle:data');
+        bus.postMessage({ kind: 'full' });
+        bus.close();
+    })()`);
+}
+
+// The flow's panel holds no form: another tab's write is the
+// repaint that takes a focused control.
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const link = `document.querySelector(`
+                + `'#flow-panel a.btn-primary')`;
+            await page.evaluate(
+                `(() => { const a = ${link}; a.focus();`
+                + ` a.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const a = ${link}; return a !== null`
+                + ` && a.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(await page.evaluate<boolean>(
+                `document.activeElement`
+                + ` === document.getElementById('flow-panel')`,
+            ));
+        });
+    },
+);
+
+Deno.test('a list repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openFlows(page, origin);
+        const second = (await page.evaluate<[Card, Card]>(FIRST_CARDS))[1][0];
+        await page.evaluate(
+            `document.querySelector('[data-flow-card="${second}"]`
+            + ` a[href]').focus();`
+            + `document.querySelector('[data-flow-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-flow-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});

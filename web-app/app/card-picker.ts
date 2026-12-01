@@ -22,6 +22,22 @@ export function isUnder(list: Edges, panel: Edges): boolean {
     return panel.left < list.right;
 }
 
+// A repaint may remove the control that held focus inside a
+// panel. The panel takes it then, since no repaint replaces
+// the panel, so focus never falls to <body>. Focus held
+// anywhere else, on a list card among them, stays there.
+export function repaintPanel<T>(
+    panel: HTMLElement,
+    repaint: () => T,
+): T {
+    const held = panel.contains(document.activeElement);
+    const painted = repaint();
+    if (held && !panel.contains(document.activeElement)) {
+        panel.focus({ preventScroll: true });
+    }
+    return painted;
+}
+
 // What binds a picker to a page: its two sides, and what
 // only the page knows of the item its panel holds.
 export type CardPicking = {

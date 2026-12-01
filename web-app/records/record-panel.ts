@@ -1,5 +1,6 @@
 import { $, createElement } from '../app/dom.ts';
-import { setHtml } from '../app/safe-html.ts';
+import { setHtml, type SafeHtml } from '../app/safe-html.ts';
+import { repaintPanel } from '../app/card-picker.ts';
 import { showToast } from '../app/toast.ts';
 import { reportFault } from '../app/error-helpers.ts';
 import {
@@ -122,9 +123,7 @@ export function recordIsEditing(): boolean {
 export async function openRecord(
     id: string, instanceId?: string,
 ): Promise<void> {
-    if (panelEl === null) {
-        throw new Error('records: a record opened before the panel');
-    }
+    const panel = requirePanel();
     recordId = id;
     pageState = { kind: 'reading' };
     currentView = null;
@@ -132,10 +131,10 @@ export async function openRecord(
     loadedInstances = [];
     const next = createElement('div');
     host = next;
-    panelEl.replaceChildren(next);
+    repaintPanel(panel, () => panel.replaceChildren(next));
     // A record opens at its top, wherever the panel's own
     // scroll left the last one.
-    panelEl.scrollTop = 0;
+    panel.scrollTop = 0;
     await load(next);
     if (instanceId && host === next) {
         scrollToInstance(next, instanceId);
@@ -218,7 +217,7 @@ async function load(
 ): Promise<void> {
     const id = recordId;
     if (!id) return;
-    await loadInto({
+    await repaintPanel(requirePanel(), () => loadInto({
         container: root,
         skeleton: buildSkeleton('detail', 1),
         fetch: async () => {
@@ -261,7 +260,7 @@ async function load(
             });
             render(root);
         },
-    });
+    }));
 }
 
 function render(root: HTMLElement): void {
@@ -272,7 +271,7 @@ function render(root: HTMLElement): void {
                 pageState.draft,
                 pageState.pendingAttributeName,
             );
-        setHtml(root, presenter.buildPage());
+        paint(root, presenter.buildPage());
         return;
     }
     // Refresh instances section projection for
@@ -286,7 +285,19 @@ function render(root: HTMLElement): void {
     });
     const presenter =
         new RecordDetailPresenter(currentView);
-    setHtml(root, presenter.buildPage());
+    paint(root, presenter.buildPage());
+}
+
+function paint(root: HTMLElement, page: SafeHtml): void {
+    repaintPanel(requirePanel(), () => setHtml(root, page));
+}
+
+// A record opens only in the panel the page bound.
+function requirePanel(): HTMLElement {
+    if (panelEl === null) {
+        throw new Error('records: a record opened before the panel');
+    }
+    return panelEl;
 }
 
 function bindActions(

@@ -4,6 +4,7 @@ import {
     createElement, isFormField,
 } from '../app/dom.ts';
 import { showToast } from '../app/toast.ts';
+import { repaintPanel } from '../app/card-picker.ts';
 import { bindPageListeners } from
     '../app/page-lifecycle.ts';
 import {
@@ -251,7 +252,8 @@ export function projectHoldsInput(): boolean {
 }
 
 export async function openProject(id: string): Promise<void> {
-    if (panelEl === null) {
+    const panel = panelEl;
+    if (panel === null) {
         throw new Error(
             'projects: a project opened before the panel',
         );
@@ -261,10 +263,10 @@ export async function openProject(id: string): Promise<void> {
     stale = false;
     const next = createElement('div');
     host = next;
-    panelEl.replaceChildren(next);
+    repaintPanel(panel, () => panel.replaceChildren(next));
     // A project opens at its top, wherever the panel's own
     // scroll left the last one.
-    panelEl.scrollTop = 0;
+    panel.scrollTop = 0;
     const ctx = sessionContext();
     let painted: Promise<void> = Promise.resolve();
     await loadInto({
@@ -331,9 +333,11 @@ function buildPresenter():
 }
 
 function rerender(): void {
-    if (!host) return;
-    buildPresenter()
-        .renderUpdate(host);
+    const at = host;
+    if (!at || !panelEl) return;
+    repaintPanel(panelEl, () => {
+        buildPresenter().renderUpdate(at);
+    });
     reconcileActionBarVisibility();
 }
 
@@ -715,7 +719,7 @@ async function paintActionBarAndObjectives(
         await getCurrentObjectiveDefinitions(
             ctx, active.map(m => m.body().toValue().id),
         );
-    if (host !== at) return;
+    if (host !== at || !panelEl) return;
     const latestBaselines = latestPerPair(
         scoring.baseline,
     );
@@ -741,32 +745,33 @@ async function paintActionBarAndObjectives(
         approvalCheck, archivalCheck,
         objectiveNames,
     );
-    const reviewEl =
-        $('#project-review-actions', at);
-    if (reviewEl) {
-        setHtml(
-            reviewEl,
-            actionBar.buildReviewActions(),
-        );
-    }
-    const lifecycleEl =
-        $('#project-lifecycle-actions', at);
-    if (lifecycleEl) {
-        setHtml(
-            lifecycleEl,
-            actionBar.buildLifecycleActions(),
-        );
-    }
-
     const objSection = new ProjectObjectivesPresenter(
         active, defs, latestBaselines, latestActuals,
         stateValue,
     );
-    const objEl =
-        $('#project-objectives-section', at);
-    if (objEl) {
-        setHtml(objEl, objSection.buildSection());
-    }
+    repaintPanel(panelEl, () => {
+        const reviewEl =
+            $('#project-review-actions', at);
+        if (reviewEl) {
+            setHtml(
+                reviewEl,
+                actionBar.buildReviewActions(),
+            );
+        }
+        const lifecycleEl =
+            $('#project-lifecycle-actions', at);
+        if (lifecycleEl) {
+            setHtml(
+                lifecycleEl,
+                actionBar.buildLifecycleActions(),
+            );
+        }
+        const objEl =
+            $('#project-objectives-section', at);
+        if (objEl) {
+            setHtml(objEl, objSection.buildSection());
+        }
+    });
 }
 
 async function handleSaveObjectives(
