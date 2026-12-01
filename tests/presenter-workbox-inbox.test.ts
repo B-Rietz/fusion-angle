@@ -7,6 +7,9 @@ import {
 import {
     buildInboxLists,
     inboxSectionsOf,
+    NO_STEP_TIMES,
+    stepWaitLevelOf,
+    type StepTimes,
     waitLevelOf,
     type InboxFilter,
     type InboxItem,
@@ -30,6 +33,7 @@ function placed(
         kind: 'placed',
         id: 'wo-1',
         flowName: 'Onboarding',
+        nodeId: 'n-review',
         stateName: 'Review',
         transitionerName: 'Ada',
         claimedByName: 'Ada',
@@ -51,7 +55,7 @@ function capture(
     filter: InboxFilter,
 ): string {
     return buildInboxLists(
-        [{ kind, items }], filter, NO_PILL,
+        [{ kind, items }], filter, NO_PILL, NO_STEP_TIMES,
     ).toString();
 }
 
@@ -290,6 +294,7 @@ function listsHtml(
 ): string {
     return buildInboxLists(
         inboxSectionsOf(lists, pressed), filter, pressed,
+        NO_STEP_TIMES,
     ).toString();
 }
 
@@ -412,6 +417,7 @@ Deno.test('a row\'s title links to the workbox with its id', () => {
         [{ kind: 'available', items: [placed()] }],
         NO_FILTER,
         NO_PILL,
+        NO_STEP_TIMES,
     ).toString();
     assertStringIncludes(
         out,
@@ -436,8 +442,8 @@ function daysBefore(days: number): string {
     return new Date(NOW_MS - days * 86_400_000).toISOString();
 }
 
-Deno.test('a row waits from 14 days and is late from 30',
-() => {
+Deno.test('with too little history a row waits from 14 days'
++ ' and is late from 30', () => {
     assertEquals(
         [0, 13, 14, 29, 30, 90].map(
             (days) => waitLevelOf(daysBefore(days), NOW_MS),
@@ -496,8 +502,14 @@ Deno.test('one legend above the lists explains the row'
     assertEquals(drawn(out), [
         'late', 'soon', 'c-1', 'a-40', 'a-20', 'a-2',
     ]);
-    assertStringIncludes(out, 'Waiting 30+ days');
-    assertStringIncludes(out, 'Waiting 14–29 days');
+    assertStringIncludes(out, 'Much slower than usual');
+    assertStringIncludes(out, 'Slower than usual');
+    assertStringIncludes(
+        out,
+        'title="Compared with each step&#39;s usual time over'
+        + ' the last 90 days. A step with under 10 visits uses'
+        + ' 14 and 30 days."',
+    );
     assertEquals(out.includes('Needs you'), false);
 });
 
@@ -520,3 +532,79 @@ Deno.test('a search keeps its order under the legend', () => {
     ]);
 });
 
+
+const USUAL = {
+    stepName: 'Data Capture',
+    meanSeconds: 240,
+    sdSeconds: 60,
+    visits: 10,
+};
+
+function secondsBefore(seconds: number): string {
+    return new Date(NOW_MS - seconds * 1000).toISOString();
+}
+
+Deno.test('a row is slower than usual past one standard'
++ ' deviation over its step\'s mean and much slower past two',
+() => {
+    assertEquals(
+        [240, 300, 301, 360, 361].map((seconds) =>
+            stepWaitLevelOf(secondsBefore(seconds), NOW_MS, USUAL)),
+        ['none', 'none', 'soon', 'soon', 'late'],
+    );
+});
+
+function timesAt(visits: number): StepTimes {
+    return {
+        kind: 'known',
+        byNode: new Map([['n-review', { ...USUAL, visits }]]),
+    };
+}
+
+function rowFor(stepTimes: StepTimes, minutesAgo: number): string {
+    return buildInboxLists(
+        [{
+            kind: 'available',
+            items: [placed({
+                lastTransitionedAt: new Date(
+                    Date.now() - minutesAgo * 60_000,
+                ).toISOString(),
+            })],
+        }],
+        NO_FILTER, NO_PILL, stepTimes,
+    ).toString();
+}
+
+Deno.test('a row with history is compared with its step\'s'
++ ' usual time, and says so', () => {
+    const out = rowFor(timesAt(10), 10);
+    assertStringIncludes(out, 'data-wait="late"');
+    assertStringIncludes(
+        out, 'title="Usual time at Data Capture: 4m"',
+    );
+    assertStringIncludes(
+        out, '<span class="sr-only">Much slower than usual</span>',
+    );
+    assertStringIncludes(rowFor(timesAt(10), 2), 'data-wait="none"');
+});
+
+Deno.test('a step with under 10 visits falls back to fixed days'
++ ' and says why', () => {
+    const out = rowFor(timesAt(9), 10);
+    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(
+        out,
+        'title="Too little history at Review to compare:'
+        + ' marked after 14 and 30 days"',
+    );
+    assertEquals(out.includes('class="sr-only"'), false);
+});
+
+Deno.test('before step times land a row is marked by fixed days',
+() => {
+    const out = rowFor(NO_STEP_TIMES, 10);
+    assertStringIncludes(out, 'data-wait="none"');
+    assertStringIncludes(
+        out, 'title="Marked after 14 and 30 days without a move"',
+    );
+});

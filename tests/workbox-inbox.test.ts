@@ -32,6 +32,7 @@ import {
 import {
     buildInboxItems,
     buildInboxLists,
+    NO_STEP_TIMES,
     partitionInboxItems,
     type ActiveClaim,
     type InboxLists,
@@ -822,6 +823,7 @@ Deno.test(
             [{ kind: 'available', items }],
             { kind: 'none' },
             NO_PILL,
+            NO_STEP_TIMES,
         ).toString();
         const [, firstRow, secondRow] =
             captured.split('class="card p-4');

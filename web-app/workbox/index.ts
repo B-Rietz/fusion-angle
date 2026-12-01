@@ -48,6 +48,8 @@ import {
     NO_PILL,
     buildInboxItems,
     buildInboxLists,
+    NO_STEP_TIMES,
+    type StepTimes,
     buildWorkboxPills,
     inboxSectionsOf,
     partitionInboxItems,
@@ -68,6 +70,7 @@ import {
     nextWorkOrder,
 } from '../app/workbox-next.ts';
 import { WorkOrderBox, type Mover } from './work-order-box.ts';
+import { getStepTimes } from '../app/workbox-step-times.ts';
 import { QUERY_TEXT_MAX_LENGTH } from
     '../../shared/search-match.ts';
 
@@ -118,6 +121,9 @@ let sentOnId: string | null = null;
 // The person changed which rows the lists draw: the next
 // paint moves the box if that took its row away.
 let listChanged = false;
+// Each step's usual time, read once after the first lists
+// paint; until it lands, rows are marked by fixed days.
+let stepTimes: StepTimes = NO_STEP_TIMES;
 // A work order sent on with no other row to go to: the page
 // does not open it again until the person moves the box or
 // the lists.
@@ -351,8 +357,42 @@ async function renderInbox(
             inboxRows = rows;
             inboxView = { kind: 'all' };
             paintInbox(page);
+            void loadStepTimes(page, ctx, rows);
         },
     });
+}
+
+// The steps the drawn open rows sit at take their usual
+// time from every work order in their flows; a failed read
+// leaves the fixed days in place and says why in the log.
+async function loadStepTimes(
+    page: WorkboxPage,
+    ctx: RequestContext,
+    rows: InboxRows,
+): Promise<void> {
+    const lists = listsFrom(rows);
+    const nodeIds = new Set<string>();
+    for (const item of [...lists.claimed, ...lists.available]) {
+        if (item.kind === 'placed' && !item.completed) {
+            nodeIds.add(item.nodeId);
+        }
+    }
+    let known: StepTimes;
+    try {
+        known = {
+            kind: 'known',
+            byNode: await getStepTimes(
+                ctx, rows.workOrders, nodeIds, Date.now(),
+            ),
+        };
+    } catch (err) {
+        log.warn('step times unreadable', 'workbox', err);
+        return;
+    }
+    if (signal.aborted) return;
+    stepTimes = known;
+    if (inboxView.kind === 'failed') return;
+    paintInbox(page);
 }
 
 // The box decides the read: empty, today's GET; text, its
@@ -477,6 +517,7 @@ function paintInbox(
         inboxSectionsOf(lists, pressed),
         filterOf(inboxView),
         pressed,
+        stepTimes,
     ));
     const taken = releasedAway || (listChanged && wasDrawn);
     listChanged = false;

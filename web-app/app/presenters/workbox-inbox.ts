@@ -14,6 +14,9 @@ import {
 } from '../../../shared/types.ts';
 import type { Id } from '../../../shared/types.ts';
 import type { PressedPill } from './workbox-pills.ts';
+import { formatMinAscending } from '../duration-units.ts';
+import { FLOW_STATS_WINDOW_DAYS } from '../flow-stats-aggregate.ts';
+import type { StepTime } from '../workbox-step-times.ts';
 
 const DAY_MS = SECONDS_PER_DAY * MS_PER_SECOND;
 
@@ -31,11 +34,26 @@ function relativeTime(iso: string): string {
 }
 
 // Whole days without a transition after which a row is
-// marked, so work that has stopped moving stands out.
+// marked when its step has too little history to compare.
 export const WAIT_SOON_DAYS = 14;
 export const WAIT_LATE_DAYS = 30;
 
+// A step's usual time speaks once it has this many visits
+// in the stats window; below that the fixed days stand in.
+export const MIN_STEP_VISITS = 10;
+
 export type WaitLevel = 'none' | 'soon' | 'late';
+
+// What the page knows of each step's usual time: nothing
+// yet, or the times by node.
+export type StepTimes =
+    | { readonly kind: 'unknown' }
+    | {
+        readonly kind: 'known';
+        readonly byNode: ReadonlyMap<Id, StepTime>;
+    };
+
+export const NO_STEP_TIMES: StepTimes = { kind: 'unknown' };
 
 export function waitLevelOf(
     lastTransitionedAt: string | null,
@@ -51,10 +69,29 @@ export function waitLevelOf(
     return 'none';
 }
 
+// Slower than usual past one standard deviation over the
+// step's mean time; much slower past two.
+export function stepWaitLevelOf(
+    lastTransitionedAt: string,
+    nowMs: number,
+    time: StepTime,
+): WaitLevel {
+    const waited =
+        (nowMs - Date.parse(lastTransitionedAt)) / MS_PER_SECOND;
+    if (waited > time.meanSeconds + 2 * time.sdSeconds) {
+        return 'late';
+    }
+    if (waited > time.meanSeconds + time.sdSeconds) {
+        return 'soon';
+    }
+    return 'none';
+}
+
 interface PlacedInboxItem {
     kind: 'placed';
     id: string;
     flowName: string;
+    nodeId: Id;
     stateName: string;
     transitionerName: string | null;
     claimedByName: string | null;
@@ -63,12 +100,56 @@ interface PlacedInboxItem {
     taskInstructions: string;
 }
 
-// Completed work is not waiting on anyone.
-function waitOf(item: InboxItem, nowMs: number): WaitLevel {
+// A row's wait and what it was measured against; complete
+// work, and work with no move on record, waits on no one.
+type Wait =
+    | { readonly kind: 'unmeasured' }
+    | {
+        readonly kind: 'measured';
+        readonly level: WaitLevel;
+        readonly basis: string;
+    };
+
+const UNMEASURED: Wait = { kind: 'unmeasured' };
+
+const FIXED_DAYS =
+    `${WAIT_SOON_DAYS} and ${WAIT_LATE_DAYS} days`;
+
+function waitOf(
+    item: InboxItem,
+    nowMs: number,
+    stepTimes: StepTimes,
+): Wait {
+    const at = item.lastTransitionedAt;
+    if (at === null) return UNMEASURED;
     if (item.kind === 'placed' && item.completed) {
-        return 'none';
+        return UNMEASURED;
     }
-    return waitLevelOf(item.lastTransitionedAt, nowMs);
+    const time = item.kind === 'placed'
+        && stepTimes.kind === 'known'
+        ? stepTimes.byNode.get(item.nodeId)
+        : undefined;
+    if (time !== undefined && time.visits >= MIN_STEP_VISITS) {
+        return {
+            kind: 'measured',
+            level: stepWaitLevelOf(at, nowMs, time),
+            basis: `Usual time at ${time.stepName}: `
+                + formatMinAscending(time.meanSeconds),
+        };
+    }
+    return {
+        kind: 'measured',
+        level: waitLevelOf(at, nowMs),
+        basis: item.kind === 'placed'
+            && stepTimes.kind === 'known'
+            ? `Too little history at ${item.stateName}`
+                + ` to compare: marked after ${FIXED_DAYS}`
+            : `Marked after ${FIXED_DAYS} without a move`,
+    };
+}
+
+function waitLevelOfRow(wait: Wait): WaitLevel {
+    return wait.kind === 'measured' ? wait.level : 'none';
 }
 
 // The key above the lists: what each row tint means.
@@ -76,13 +157,37 @@ const WAIT_LEGEND: readonly {
     readonly level: Exclude<WaitLevel, 'none'>;
     readonly text: string;
 }[] = [
-    { level: 'late', text: `Waiting ${WAIT_LATE_DAYS}+ days` },
-    {
-        level: 'soon',
-        text: `Waiting ${WAIT_SOON_DAYS}–`
-            + `${WAIT_LATE_DAYS - 1} days`,
-    },
+    { level: 'late', text: 'Much slower than usual' },
+    { level: 'soon', text: 'Slower than usual' },
 ];
+
+// The legend stays one line so the lists stay high; its
+// tooltip gives the whole rule.
+const WAIT_LEGEND_RULE =
+    'Compared with each step\'s usual time over the last'
+    + ` ${FLOW_STATS_WINDOW_DAYS} days. A step with under`
+    + ` ${MIN_STEP_VISITS} visits uses ${FIXED_DAYS}.`;
+
+// The age's tooltip names what the row is compared with,
+// and a marked row says how it compares, in words.
+function waitNoteOf(
+    wait: Wait,
+    age: string,
+    ageClass: string,
+): SafeHtml {
+    if (wait.kind === 'unmeasured') {
+        return html`<span class="${ageClass}">${age}</span>`;
+    }
+    const legend = WAIT_LEGEND.find(
+        (key) => key.level === wait.level,
+    );
+    return html`<span class="${ageClass}"
+        title="${wait.basis}">${age}</span>${
+        legend === undefined
+            ? html``
+            : html`<span class="sr-only">${legend.text}</span>`
+    }`;
+}
 
 // A head whose node its flow graph no longer holds: it has
 // no state to name, no completion, and no instructions.
@@ -152,10 +257,10 @@ export interface InboxSection {
 // never opens it in the box, which could not place it.
 function buildUnplacedRow(
     item: UnplacedInboxItem,
-    wait: WaitLevel,
+    wait: Wait,
 ): SafeHtml {
     return html`
-        <div class="card p-4" data-wait="${wait}">
+        <div class="card p-4" data-wait="${waitLevelOfRow(wait)}">
             <div class="flex-fill">
                 <div class="${
                     'flex items-center'
@@ -180,14 +285,15 @@ function buildUnplacedRow(
                     <span
                         class="badge badge-warning"
                         >State unknown</span>
-                    <span class="inbox-age ml-auto"
-                        >${
-                            item.lastTransitionedAt
-                                ? relativeTime(
-                                    item.lastTransitionedAt,
-                                )
-                                : DISPLAY_ABSENT
-                        }</span>
+                    ${waitNoteOf(
+                        wait,
+                        item.lastTransitionedAt
+                            ? relativeTime(
+                                item.lastTransitionedAt,
+                            )
+                            : DISPLAY_ABSENT,
+                        'inbox-age ml-auto',
+                    )}
                 </div>
             </div>
         </div>`;
@@ -198,8 +304,9 @@ function buildUnplacedRow(
 function buildInboxRow(
     item: InboxItem,
     nowMs: number,
+    stepTimes: StepTimes,
 ): SafeHtml {
-    const wait = waitOf(item, nowMs);
+    const wait = waitOf(item, nowMs, stepTimes);
     if (item.kind === 'unplaced')
         return buildUnplacedRow(item, wait);
     const titleAttr = item.taskInstructions
@@ -223,7 +330,7 @@ function buildInboxRow(
     return html`
     <div
         class="card p-4 cursor-pointer workbox-row"
-        data-wait="${wait}"
+        data-wait="${waitLevelOfRow(wait)}"
         data-work-order-card="${item.id}">
         <div class="flex items-start gap-3 mb-2">
             <a href="${
@@ -234,8 +341,9 @@ function buildInboxRow(
                 }">${
                 item.flowName
             }</a>
-            <span class="inbox-age text-sm text-muted"
-                >${age}</span>
+            ${waitNoteOf(
+                wait, age, 'inbox-age text-sm text-muted',
+            )}
         </div>
         <div class="${
             'flex flex-wrap items-center'
@@ -292,18 +400,23 @@ function inFlow(
 }
 
 // The headed lists; an empty one keeps its heading and
-// says so.
+// says so. The legend names what the rows are compared
+// with.
 export function buildInboxLists(
     sections: readonly InboxSection[],
     filter: InboxFilter,
     pressed: PressedPill,
+    stepTimes: StepTimes,
 ): SafeHtml {
     return html`<ul class="workbox-legend mb-3"
-        aria-label="Row colours">${WAIT_LEGEND.map((key) => html`<li
+        aria-label="Row colours"
+        title="${WAIT_LEGEND_RULE}"
+        data-step-times="${stepTimes.kind}">${
+        WAIT_LEGEND.map((key) => html`<li
         data-legend="${key.level}">${key.text}</li>`)}</ul>${
         sections.map(
             (section, index) => buildInboxSection(
-                section, index === 0, filter, pressed,
+                section, index === 0, filter, pressed, stepTimes,
             ),
         )}`;
 }
@@ -313,13 +426,14 @@ function buildInboxSection(
     first: boolean,
     filter: InboxFilter,
     pressed: PressedPill,
+    stepTimes: StepTimes,
 ): SafeHtml {
     const rows = section.items.length === 0
         ? html`<p class="text-muted">${
             emptyCopyOf(section.kind, filter, pressed)
         }</p>`
         : html`${section.items.map(
-            (item) => buildInboxRow(item, Date.now()),
+            (item) => buildInboxRow(item, Date.now(), stepTimes),
         )}`;
     return html`<h2 class="${
         first
@@ -375,6 +489,7 @@ function toItem(wo: WorkOrder): InboxItem {
         ? {
             kind: 'placed',
             ...row,
+            nodeId: curNode.id,
             stateName: curNode.name,
             completed: curNode.isArchive,
             taskInstructions:

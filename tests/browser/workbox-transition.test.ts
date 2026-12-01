@@ -543,6 +543,13 @@ async function openClaimedReview(
     ));
     await page.ready('workbox');
     await page.until(boxHolds(id), 'the box holds ' + id);
+    // The step times read every history once; holds on a
+    // versions GET wait until they have.
+    await page.until(
+        `document.querySelector('[data-step-times="known"]')`
+        + ` !== null`,
+        'the step times',
+    );
     return id;
 }
 
@@ -595,7 +602,7 @@ Deno.test(
             const id = await openClaimedReview(page, origin);
             await fillReviewerNotes(page);
             // The box's re-read starts with the versions GET;
-            // nothing else on the page asks for one.
+            // past openClaimedReview nothing else asks for one.
             await withHeldRequests(
                 page,
                 `*/work-orders/${id}/versions/*`,
