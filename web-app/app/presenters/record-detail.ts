@@ -718,7 +718,7 @@ export class RecordDetailEditPresenter {
                     >Description</label>
                 <textarea
                     id="record-edit-desc"
-                    class="input"
+                    class="textarea"
                     rows="3"
                     >${
                         this.#draft.description
