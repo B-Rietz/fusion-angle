@@ -24,6 +24,9 @@ const PANEL_TITLE = `document.querySelector(`
     + `'#idea-panel h2')?.textContent.trim()`;
 // How long a save's requests are watched for one more.
 const SAVE_SETTLED_MS = 1_000;
+// How long an open form is watched after a bell's list
+// repaint, for the read that would replace it.
+const FORM_KEPT_MS = 1_000;
 
 // An idea of the given title, waiting for review.
 async function putIdeaInReview(
@@ -329,6 +332,42 @@ Deno.test(
                 ),
                 0,
             );
+        });
+    },
+);
+
+Deno.test(
+    'another tab\'s write leaves an open edit form as typed',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Keep typing');
+            await openIdeas(page, origin, 'id=' + id);
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            const typed = `document.querySelector(`
+                + `'#idea-edit-title')?.value`;
+            await page.evaluate(`(() => {
+                const title = document.querySelector(
+                    '#idea-edit-title');
+                title.value = 'Typed so far';
+                title.dispatchEvent(
+                    new Event('input', { bubbles: true }));
+                return true;
+            })()`);
+            const arrived = await putIdeaInReview(origin, 'Arrived');
+            // Another tab's write, as this tab hears it.
+            await page.evaluate(`(() => {
+                const bus = new BroadcastChannel('fusion-angle:data');
+                bus.postMessage({ kind: 'full' });
+                bus.close();
+                return true;
+            })()`);
+            await page.waitFor(`[data-idea-card="${arrived}"]`);
+            await stays(page, typed, FORM_KEPT_MS);
+            assertStrictEquals(
+                await page.evaluate<string>(typed), 'Typed so far',
+            );
+            assert(await isCurrent(page, id));
         });
     },
 );

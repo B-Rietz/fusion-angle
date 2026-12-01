@@ -2835,10 +2835,13 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   click another card. PASS: an info toast reads "Save
   or cancel your changes first"; the form, its typed
   values, the address, and the highlighted card stay
-  as they were.
+  as they were. A write from another tab while the
+  form is open repaints the list and leaves the form
+  as typed.
   Pin: tests/browser/ideas.test.ts 'an open edit
        form keeps its idea when another card is
-       clicked'
+       clicked' and 'another tab's write leaves an
+       open edit form as typed'
 - [ ] **D41** With an idea open, click a status
   filter badge that hides its card. PASS: the list
   narrows; the open idea stays open in the panel.
