@@ -672,7 +672,7 @@ Off the critical path; each with its oracle.
   says nothing: a drop's handler returns when the item
   it held is gone (`web-app/ideas/index.ts:149`,
   `web-app/records/index.ts:140`,
-  `web-app/projects/index.ts:190`,
+  `web-app/projects/index.ts:191`,
   `web-app/organization/index.ts:240`), as do the
   objective
   reactivate and archive clicks

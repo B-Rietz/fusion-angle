@@ -82,7 +82,8 @@ export async function init(
     const listEl = $required(
         '#projects-list', document,
     );
-    panelEl = $required('#project-panel', document);
+    const panel = $required('#project-panel', document);
+    panelEl = panel;
     // The named project's read, so the page is ready once
     // both sides have painted.
     let opened: Promise<void> = Promise.resolve();
@@ -114,7 +115,7 @@ export async function init(
                 href: '../ideas/create.html',
             },
             onEmpty: () => {
-                panelEl?.classList.add('hidden');
+                panel.classList.add('hidden');
                 subscribeOnce(
                     subscribeProjectChanges,
                     () => init(params),
@@ -124,7 +125,7 @@ export async function init(
         },
         onData: projects => {
             opened = onProjectsLoaded(
-                projects, listEl, params,
+                projects, listEl, panel, params,
             );
         },
     });
@@ -136,10 +137,10 @@ export async function init(
 function onProjectsLoaded(
     projects: Project[],
     listEl: HTMLElement,
+    panel: HTMLElement,
     params: Record<string, string> | undefined,
 ): Promise<void> {
     // scoreMap already filled by the boot fetch wave.
-    const panel = $required('#project-panel', document);
     panel.classList.remove('hidden');
     initProjectPanel(panel, signal);
 
@@ -219,8 +220,7 @@ function isListed(id: string): boolean {
 }
 
 function firstCardId(): string | null {
-    if (!projectListEl) return null;
-    const card = $('[data-project-card]', projectListEl);
+    const card = $('[data-project-card]', projectListEl!);
     return card === null
         ? null
         : getRequiredAttribute(card, 'data-project-card');
@@ -248,7 +248,7 @@ async function refresh(): Promise<void> {
     if (projectIsEditing()) return;
     const first = firstCardId();
     if (first === null) {
-        panelEl?.replaceChildren();
+        panelEl!.replaceChildren();
         return;
     }
     putAddress(projectAddress(getHref(), first));
@@ -292,15 +292,14 @@ function focusedCardId(): string | null {
     const active = document.activeElement;
     if (
         !(active instanceof Element)
-        || !projectListEl?.contains(active)
+        || !projectListEl!.contains(active)
     ) return null;
     return active.closest('[data-project-card]')
         ?.getAttribute('data-project-card') ?? null;
 }
 
 function cardOf(id: string): HTMLElement | undefined {
-    if (!projectListEl) return undefined;
-    return $$('[data-project-card]', projectListEl).find(
+    return $$('[data-project-card]', projectListEl!).find(
         (card) =>
             card.getAttribute('data-project-card') === id,
     );
@@ -313,10 +312,9 @@ function focusCard(card: Element, options: FocusOptions): void {
 // The card whose project the panel holds carries
 // aria-current; no other card does.
 function markOpenProject(): void {
-    if (!projectListEl) return;
     const openId = openProjectId();
     for (
-        const card of $$('[data-project-card]', projectListEl)
+        const card of $$('[data-project-card]', projectListEl!)
     ) {
         if (card.getAttribute('data-project-card') === openId) {
             card.setAttribute('aria-current', 'true');
@@ -386,14 +384,14 @@ function onCardClick(e: MouseEvent): void {
 // from the list. There only focus moves, and Enter opens.
 function onCardKey(e: KeyboardEvent): void {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (isModified(e) || !projectListEl) return;
+    if (isModified(e)) return;
     if (!(e.target instanceof Element)) return;
     // The reorder handle's arrows move its card.
     if (e.target.closest('.drag-handle')) return;
     const card = e.target.closest('[data-project-card]');
     if (!card) return;
     e.preventDefault();
-    const cards = $$('[data-project-card]', projectListEl);
+    const cards = $$('[data-project-card]', projectListEl!);
     const step = e.key === 'ArrowDown' ? 1 : -1;
     const at = cards.findIndex((each) => each === card);
     const next = cards[at + step];
@@ -422,7 +420,7 @@ function selectProject(id: string): void {
         markOpenProject();
     }
     if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
-        panelEl?.scrollIntoView({ block: 'start' });
+        panelEl!.scrollIntoView({ block: 'start' });
     }
 }
 
