@@ -1,5 +1,4 @@
 import {
-    $$,
     $required,
     getRequiredAttribute,
 } from '../app/dom.ts';
@@ -18,12 +17,9 @@ import {
     iconGitBranch,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
-import {
-    getHref,
-    putAddress,
-    subscribeResize,
-} from '../app/adapters/index.ts';
-import { flowAddress } from '../app/flow-address.ts';
+import { subscribeResize } from '../app/adapters/index.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
 import {
     subscribeFlowChanges,
@@ -53,7 +49,6 @@ import {
 
 const { signal } = createPageAbort();
 
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
 // Room around the states for the curves and labels that
 // reach past them.
 const PREVIEW_MARGIN = 48;
@@ -65,6 +60,7 @@ let openId: string | null = null;
 let openGraph: FlowGraph | null = null;
 let listEl: HTMLElement | null = null;
 let panelEl: HTMLElement | null = null;
+let picker: CardPicker | null = null;
 let stopPreviewResize: (() => void) | null = null;
 
 export async function init(
@@ -73,7 +69,8 @@ export async function init(
     const flowListEl = $required(
         '#flow-list', document,
     );
-    panelEl = $required('#flow-panel', document);
+    const panel = $required('#flow-panel', document);
+    panelEl = panel;
     // The named flow's read, so the page is ready once both
     // sides have painted.
     let opened: Promise<void> = Promise.resolve();
@@ -98,7 +95,7 @@ export async function init(
                     + 'index.html',
             },
             onEmpty: () => {
-                panelEl?.classList.add('hidden');
+                panel.classList.add('hidden');
                 subscribeOnce(
                     subscribeFlowChanges, init,
                     err => handlePageLoadError('flows', err),
@@ -107,7 +104,7 @@ export async function init(
         },
         onData: result => {
             opened = onFlowsLoaded(
-                result, flowListEl, params,
+                result, flowListEl, panel, params,
             );
         },
     });
@@ -119,18 +116,33 @@ export async function init(
 async function onFlowsLoaded(
     result: FlowWithProjectName[],
     flowListEl: HTMLElement,
+    panel: HTMLElement,
     params: Record<string, string> | undefined,
 ): Promise<void> {
     flows = result;
     listEl = flowListEl;
-    panelEl?.classList.remove('hidden');
+    panel.classList.remove('hidden');
+    const cards: CardPicker = new CardPicker({
+        list: flowListEl,
+        panel,
+        cardAttribute: 'data-flow-card',
+        openId: () => openId,
+        holdsInput: holdsNothing,
+        pick: (id) => {
+            cards.pickBeside(
+                id, holdsNothing,
+                (picked) => void openFlow(picked),
+            );
+        },
+    }, signal);
+    picker = cards;
     renderList();
 
     flowListEl.addEventListener(
-        'click', onListClick, { signal },
+        'click', onStatsClick, { signal },
     );
-    panelEl?.addEventListener(
-        'click', onPanelClick, { signal },
+    panel.addEventListener(
+        'click', onStatsClick, { signal },
     );
     subscribeFlowChanges(() => void refresh());
 
@@ -142,31 +154,22 @@ async function onFlowsLoaded(
     await openFlow(id);
 }
 
+// The flow's panel is read-only: no form, and nothing typed.
+function holdsNothing(): boolean {
+    return false;
+}
+
 function isListed(id: string): boolean {
     return flows.some(f => f.summary.id === id);
 }
 
 function renderList(): void {
-    if (!listEl) return;
-    setHtml(
-        listEl,
-        html`${flows.map(({ summary, projectName }) =>
-            new FlowPresenter(summary, projectName).render())}`,
-    );
-    markOpenFlow();
-}
-
-// The card whose flow the panel holds carries aria-current;
-// no other card does.
-function markOpenFlow(): void {
-    if (!listEl) return;
-    for (const card of $$('[data-flow-card]', listEl)) {
-        if (card.getAttribute('data-flow-card') === openId) {
-            card.setAttribute('aria-current', 'true');
-        } else {
-            card.removeAttribute('aria-current');
-        }
-    }
+    const list = listEl;
+    if (!list || !picker) return;
+    const cards = html`${flows.map(({ summary, projectName }) =>
+        new FlowPresenter(summary, projectName).render())}`;
+    picker.repaintCards(() => setHtml(list, cards));
+    picker.markOpen();
 }
 
 // Open a flow in the panel: its graph for the readiness and
@@ -176,14 +179,14 @@ function markOpenFlow(): void {
 // dropped.
 async function openFlow(id: string): Promise<void> {
     const panel = panelEl;
-    if (!panel) return;
+    if (!panel || !picker) return;
     openId = id;
     openGraph = null;
-    markOpenFlow();
+    picker.markOpen();
     const listed = flows.find(f => f.summary.id === id);
     if (!listed) return;
     const ctx = sessionContext();
-    await loadInto({
+    await repaintPanel(panel, () => loadInto({
         container: panel,
         skeleton: buildSkeleton('detail', 1),
         fetch: () => Promise.all([
@@ -213,7 +216,7 @@ async function openFlow(id: string): Promise<void> {
                 ? null
                 : subscribeResize(preview, paintPreview);
         },
-    });
+    }));
 }
 
 // A bound record is one of the organization's: a record a
@@ -299,42 +302,15 @@ function fitToDrawing(host: HTMLElement): void {
     ].join(' '));
 }
 
-// A plain click on a card opens its flow in the panel; a
-// modified click on its title follows the link, as any link
-// does. The card's statistics button goes to statistics.
-function onListClick(e: MouseEvent): void {
-    if (!(e.target instanceof Element)) return;
-    const stats = e.target.closest<HTMLElement>('[data-flow-stats]');
-    if (stats) {
-        navigateTo('flow-stats', {
-            flowId: getRequiredAttribute(stats, 'data-flow-stats'),
-        });
-        return;
-    }
-    const card = e.target.closest<HTMLElement>('[data-flow-card]');
-    if (!card) return;
-    if (e.target.closest('a[href]') && isModifiedClick(e)) return;
-    e.preventDefault();
-    selectFlow(getRequiredAttribute(card, 'data-flow-card'));
-}
-
-function onPanelClick(e: MouseEvent): void {
+// A Statistics button, on a card or in the panel, goes to
+// the flow's statistics.
+function onStatsClick(e: MouseEvent): void {
     if (!(e.target instanceof Element)) return;
     const stats = e.target.closest<HTMLElement>('[data-flow-stats]');
     if (!stats) return;
     navigateTo('flow-stats', {
         flowId: getRequiredAttribute(stats, 'data-flow-stats'),
     });
-}
-
-function selectFlow(id: string): void {
-    if (id !== openId) {
-        void openFlow(id);
-        putAddress(flowAddress(getHref(), id));
-    }
-    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
-        panelEl?.scrollIntoView({ block: 'start' });
-    }
 }
 
 // Another tab changed a flow: list again, and reopen the
@@ -347,12 +323,9 @@ async function refresh(): Promise<void> {
         : flows[0]?.summary.id;
     if (id === undefined) {
         openId = null;
-        if (panelEl) setHtml(panelEl, html``);
+        const panel = panelEl;
+        if (panel) repaintPanel(panel, () => setHtml(panel, html``));
         return;
     }
     await openFlow(id);
-}
-
-function isModifiedClick(e: MouseEvent): boolean {
-    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }

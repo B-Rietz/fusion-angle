@@ -10,6 +10,7 @@ import {
     type IdeaDraftFields,
 } from '../app/presenters/index.ts';
 import { showToast } from '../app/toast.ts';
+import { repaintPanel } from '../app/card-picker.ts';
 import { bindPageListeners } from '../app/page-lifecycle.ts';
 import { reportFault } from '../app/error-helpers.ts';
 import { log } from '../app/logger.ts';
@@ -143,17 +144,21 @@ export function ideaIsEditing(): boolean {
 }
 
 export async function openIdea(id: string): Promise<void> {
-    if (panelEl === null) {
+    const panel = panelEl;
+    if (panel === null) {
         throw new Error('ideas: an idea opened before the panel');
     }
     ideaId = id;
     state = null;
     const next = createElement('div');
+    // The id names this load's phases in the page's
+    // measurements.
+    next.id = 'idea-panel-content';
     host = next;
-    panelEl.replaceChildren(next);
+    repaintPanel(panel, () => panel.replaceChildren(next));
     // An idea opens at its top, wherever the panel's own
     // scroll left the last one.
-    panelEl.scrollTop = 0;
+    panel.scrollTop = 0;
     const ctx = sessionContext();
     await loadInto({
         container: next,
@@ -223,9 +228,11 @@ function buildPresenter():
 }
 
 function rerender(): void {
-    if (!host) return;
-    buildPresenter()
-        .renderUpdate(host);
+    const at = host;
+    if (!at || !panelEl) return;
+    repaintPanel(panelEl, () => {
+        buildPresenter().renderUpdate(at);
+    });
 }
 
 function onClick(

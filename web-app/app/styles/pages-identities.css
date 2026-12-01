@@ -22,5 +22,5 @@
     gap, so the row lands below it; a test pins the two
     together. */
 .token-row {
-    scroll-margin-top: calc(4rem + var(--space-2));
+    scroll-margin-top: calc(var(--height-top-header) + var(--space-2));
 }

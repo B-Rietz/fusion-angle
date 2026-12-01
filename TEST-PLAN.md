@@ -552,27 +552,27 @@ limit that note already names.
 | AA. Data Entry Workflow | 46 |
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
-| D. Core: Ideas Workflow | 42 |
+| D. Core: Ideas Workflow | 43 |
 | E. Core: Projects | 16 |
-| F. Tools | 75 |
+| F. Tools | 76 |
 | F2. Workbox | 44 |
 | FS. Flow Statistics | 9 |
 | G. Admin Pages | 41 |
 | H. Reference & System | 2 |
-| I. Cross-Cutting Concerns | 24 |
+| I. Cross-Cutting Concerns | 26 |
 | K. Objectives & Scoring | 30 |
 | R. Records | 30 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **420** |
+| **Total** | **424** |
 
 A3 **is** SV1 — counted once, in A. The explorer
-skips SV1. F is 75 (F1–F77 less F4–F6 and F41–F44,
+skips SV1. F is 76 (F1–F78 less F4–F6 and F41–F44,
 plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 420 distinct
+The per-section table above counts 424 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -2842,7 +2842,11 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   panel while the fields scroll under them; the list
   scrolls with the page. Below 1024px the panel sits
   under the list and its header sticks under the top
-  bar; on a phone a card click scrolls to the panel.
+  bar; there a card click scrolls to the panel, clear
+  of the page's header, at 900px as on a phone. With
+  no idea, "No Ideas Yet" has the row's width and
+  there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
   Pin: tests/browser/ideas.test.ts 'the open idea
        sits beside the list from 1024px and under it
        below'; 'the open idea's heading stays in view
@@ -2851,8 +2855,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'under the list the open idea's heading sticks
        below the page's header' (at 1023px and on a
        phone); 'on a phone a card click scrolls to the
-       panel'; exploratory — the list scrolling with
-       the page
+       panel'; 'under the list a card click scrolls to
+       the panel' (at 900px); 'with no ideas the empty
+       state takes the row and no panel shows';
+       exploratory — the list scrolling with the page
 - [ ] **D40** Click "Edit" on the open idea, then
   click another card. PASS: an info toast reads "Save
   or cancel your changes first"; the form, its typed
@@ -2869,6 +2875,28 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   narrows; the open idea stays open in the panel.
   Pin: tests/browser/ideas.test.ts 'a filter that
        hides the open card keeps its idea open'
+- [ ] **D42 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open idea move one
+  card at a time and stop at either end, and the
+  address names the open idea. Click "Edit", focus a
+  card, and press Down. PASS: focus moves, the form
+  stays as typed, and no toast asks to save first.
+  Below 1024px, where the panel sits under the list,
+  the arrows move focus only, and Enter opens the
+  focused card. Focus a card's reorder handle and
+  press Down. PASS: the card moves one slot and the
+  open idea stays. With focus on a card, change an
+  idea in another tab. PASS: the list repaints and
+  focus stays on that card.
+  Pin: tests/browser/ideas.test.ts 'the arrow keys walk
+       the cards and open them';
+       tests/browser/ideas.test.ts 'the arrow keys leave
+       an open edit form alone';
+       tests/browser/ideas.test.ts 'under the list the
+       arrow keys move focus only';
+       tests/browser/ideas.test.ts 'the reorder handle
+       keeps its arrow keys'; tests/browser/ideas.test.ts
+       'a list repaint keeps focus on its card'
 
 ---
 
@@ -2904,8 +2932,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   Projects page on it.
   Pin: tests/browser/projects.test.ts 'picking a project
        fills the panel and names it in the address';
-       tests/project-address.test.ts 'naming a project
-       keeps the other parameters';
+       tests/item-address.test.ts 'opening names the item
+       beside the organization';
        tests/presenter-projects-organization.test.ts
        'ProjectPresenter.buildCard links its title to the
        Projects page naming the project' (decides the link
@@ -3022,8 +3050,13 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   PASS: the list narrows and the panel keeps its project.
   Read the cards at 1024 wide. PASS: each title shows
   whole, wrapping rather than ending in an ellipsis.
+  With no project, "No Projects Yet" has the row's width
+  and there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
   Pin: tests/browser/projects.test.ts 'the projects page
        opens the first card beside the list';
+       tests/browser/projects.test.ts 'with no projects
+       the empty state takes the row and no panel shows';
        tests/browser/projects.test.ts 'an id that is not
        listed opens the first card';
        tests/browser/projects.test.ts 'the list shows each
@@ -3050,8 +3083,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   the panel. PASS: the project's title, state, and buttons
   stay put. At 1280, 1024, 900, and 320 pixels wide,
   reading and editing, nothing scrolls sideways; below
-  1024 the list sits above the project, and on a phone
-  picking a card scrolls to the project. Below 640 wide,
+  1024 the list sits above the project, and there
+  picking a card scrolls to the project, clear of the
+  page's header, at 900 wide as on a phone. Below 640 wide,
   and from 768 to 1279 wide with the sidebar expanded or
   collapsed, the open project stacks its metrics, its
   dates, and each objective row's name, gauge, and slider;
@@ -3063,6 +3097,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'the list sits beside the project from 1024 wide,
        above it below'; tests/browser/projects.test.ts 'on
        a phone, picking a card scrolls to its project';
+       tests/browser/projects.test.ts 'under the list,
+       picking a card scrolls to its project';
        tests/browser/projects.test.ts 'a narrow panel
        stacks each objective row';
        tests/browser/projects.test.ts 'beside the list and
@@ -3078,9 +3114,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   card at a time and stop at either end. Move an objective
   slider without saving, focus a card, and press an arrow.
   PASS: focus moves, and the panel and the slider stay.
-  The same holds while the edit form is open; on a phone
-  the arrows move focus only, and Enter opens the focused
-  card. Focus a card's reorder handle and press Down.
+  The same holds while the edit form is open; below 1024
+  wide, where the list sits above the project, the arrows
+  move focus only, and Enter opens the focused card.
+  Focus a card's reorder handle and press Down.
   PASS: the card moves one slot and the open project
   stays. With focus on a card, change a project in another
   tab. PASS: the list repaints and focus stays on that
@@ -3092,6 +3129,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'the arrow keys keep an open form';
        tests/browser/projects.test.ts 'on a phone the arrow
        keys move focus and Enter opens';
+       tests/browser/projects.test.ts 'under the list the
+       arrow keys move focus and Enter opens';
        tests/browser/projects.test.ts 'the reorder handle
        keeps its arrow keys'; tests/browser/projects.test.ts
        'a repaint keeps focus on its card'
@@ -3158,8 +3197,10 @@ rather than looking for the reminders here.
   a new tab on the same address. Click "Open in designer".
   PASS: navigates to `flows/detail.html?flowId=<id>`. Back
   on the list, click the panel's "Statistics". PASS:
-  navigates to `flows/stats.html?flowId=<id>`. On a phone,
-  click a card. PASS: the page scrolls to the open flow.
+  navigates to `flows/stats.html?flowId=<id>`. Below
+  1024px, where the list sits above the open flow, click a
+  card. PASS: the page scrolls to the open flow, clear of
+  the page's header, at 900px as on a phone.
   Pin: tests/browser/flows.test.ts 'a card click opens its
        flow in the panel and names it in the address';
        tests/presenter-flow-panel.test.ts 'a flow card's
@@ -3170,6 +3211,8 @@ rather than looking for the reminders here.
        tests/browser/flows.test.ts 'the panel's Statistics
        button opens the flow's statistics';
        tests/browser/flows.test.ts 'on a phone a card
+       click scrolls to the open flow';
+       tests/browser/flows.test.ts 'under the list a card
        click scrolls to the open flow'; exploratory — the
        modified click
 - [ ] **F76 — The open flow.** Navigate to `flows/`. PASS:
@@ -3201,7 +3244,7 @@ rather than looking for the reminders here.
        flow'; tests/presenter-flow-panel.test.ts 'a flow
        that is not ready counts its states and names them
        by problem, in the flow's order';
-       tests/flow-address.test.ts 'opening names the flow
+       tests/item-address.test.ts 'opening names the item
        beside the organization';
        tests/browser/flows.test.ts 'the open flow's heading
        stays in view while the rest scrolls';
@@ -3215,6 +3258,24 @@ rather than looking for the reminders here.
        names cannot be read says so, and Try Again reads
        them'; exploratory — the other tab's rename, and
        the painted look at each width
+- [ ] **F78 — Arrow keys.** On `flows/`, click a card, then
+  press Down and Up. PASS: focus and the open flow move
+  one card at a time and stop at either end, and the
+  address names the open flow. Below 1024px, where the
+  list sits above the open flow, the arrows move focus
+  only, and Enter opens the focused card. Click a card's
+  Statistics button. PASS: the flow's statistics open, and
+  the card is not picked. With focus on a card, change a
+  flow in another tab. PASS: the list repaints and focus
+  stays on that card.
+  Pin: tests/browser/flows.test.ts 'the arrow keys walk
+       the cards and open them';
+       tests/browser/flows.test.ts 'under the list the
+       arrow keys move focus only';
+       tests/browser/flows.test.ts 'a card's Statistics
+       button opens statistics, not the card';
+       tests/browser/flows.test.ts 'a list repaint keeps
+       focus on its card'
 
 ### Flow Designer (`flows/detail.html?flowId=...`)
 
@@ -5092,8 +5153,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        with an id opens that work order';
        tests/browser/workbox-box.test.ts 'the Records
        page's work order link opens it in the workbox';
-       tests/workbox-address.test.ts 'closing removes the
-       id and keeps the rest';
+       tests/item-address.test.ts 'closing removes the id
+       and keeps the rest';
        tests/presenter-workbox-inbox.test.ts 'a row's
        title links to the workbox with its id';
        exploratory — the modified click's new tab
@@ -7164,6 +7225,31 @@ layout.
   (Apple menu), then Tab.
   Pin: exploratory — the live focus cycle and wrap;
        no focus-trap test exists today
+- [ ] **I31 — A panel under its list.** At 900×600, on
+  Records, Flows, Ideas, and Projects in turn, the list
+  sits above the open item. Scroll to a card and click
+  it. PASS: the page scrolls to the panel, its top below
+  the top bar. Focus a card and press Down. PASS: focus
+  moves, the open item and the address stay, and Enter
+  opens the focused card. On the Workbox at 900 wide the
+  box stays beside the lists, and Down opens the next
+  row. The page asks the layout, not a width, so the
+  same holds at every width that stacks the two.
+  Pin: tests/card-picker.test.ts 'a panel that starts
+       where its list does is under it';
+       tests/browser/records.test.ts 'under the list
+       picking a card scrolls to its record' and 'under
+       the list the arrow keys move focus only';
+       tests/browser/flows.test.ts 'under the list a card
+       click scrolls to the open flow' and 'under the
+       list the arrow keys move focus only';
+       tests/browser/ideas.test.ts 'under the list a card
+       click scrolls to the panel' and 'under the list
+       the arrow keys move focus only';
+       tests/browser/projects.test.ts 'under the list,
+       picking a card scrolls to its project' and 'under
+       the list the arrow keys move focus and Enter
+       opens'; exploratory — the Workbox at 900 wide
 
 ### Command Palette
 
@@ -7362,6 +7448,27 @@ layout.
        `#desktop-sidebar`), not the named
        view-transition override this case guards, so
        that test is not cited here
+- [ ] **I32 — Focus through a repaint.** On Records,
+  Ideas, and Projects in turn, Tab to the open item's
+  Edit and press Enter. PASS: the form opens and focus
+  rests on the panel, so the next Tab reaches the
+  form's first control; Cancel returns it to the panel
+  the same way. Focus Edit, or on Flows the panel's
+  "Open in designer", or on the Workbox the box's
+  Claim, then change that item in another tab. PASS:
+  the panel repaints and focus rests on it. Focus never
+  falls to the top of the page, and focus held on a
+  list card or outside the panel stays where it was.
+  Pin: tests/browser/records.test.ts 'a repaint that
+       takes the focused control leaves focus on the
+       panel'; the same name in
+       tests/browser/ideas.test.ts,
+       tests/browser/projects.test.ts, and
+       tests/browser/flows.test.ts;
+       tests/browser/workbox-box.test.ts 'a bell's
+       repaint leaves focus in the box' and 'a bell that
+       shows a failed box again takes no focus';
+       exploratory — the next Tab's landing place
 
 ---
 
@@ -8309,8 +8416,8 @@ K30 only describes.
        opens the first record beside the list';
        tests/browser/records.test.ts 'picking a record
        fills the panel and names it in the address';
-       tests/record-address.test.ts 'naming a record keeps
-       the other parameters'; tests/record-address.test.ts
+       tests/item-address.test.ts 'opening names the item
+       beside the organization'; tests/item-address.test.ts
        'naming another record drops the linked instance';
        tests/browser/records.test.ts 'with no records the
        empty state takes the page';
@@ -8340,8 +8447,9 @@ K30 only describes.
   the panel. PASS: the record's name, state, and buttons
   stay put. At 1024, 900, and 320 pixels wide, reading
   and editing, nothing scrolls sideways; below 1024 the
-  list sits above the record, and on a phone picking a
-  card scrolls to the record.
+  list sits above the record, and there picking a card
+  scrolls to the record, clear of the page's header, at
+  900 wide as on a phone.
   Press Edit with the sidebar collapsed at 1152 wide, and
   on a phone. PASS: each attribute's editor stacks its
   fields two to a row. Collapsed at 900 and 1440 wide,
@@ -8354,6 +8462,8 @@ K30 only describes.
        900px viewport', and 'the records page fits a 320px
        viewport'; tests/browser/records.test.ts 'on a
        phone picking a card scrolls to its record';
+       tests/browser/records.test.ts 'under the list
+       picking a card scrolls to its record';
        tests/browser/records.test.ts 'an attribute's
        editor stacks in a narrow panel beside the list',
        'an attribute's editor stacks on a phone', 'an
@@ -8367,17 +8477,24 @@ K30 only describes.
   Down and Up. PASS: focus and the open record move one
   card at a time and stop at either end. Press Edit,
   focus a card, and press Down. PASS: focus moves and the
-  form stays. On a phone the arrows move focus only, and
-  Enter opens the focused card.
+  form stays. Below 1024 wide, where the list sits above
+  the record, the arrows move focus only, and Enter opens
+  the focused card.
   Focus a card's reorder handle and press Down. PASS: the
   card moves down one slot and the open record stays.
+  With focus on a card, change a record in another tab.
+  PASS: the list repaints and focus stays on that card.
   Pin: tests/browser/records.test.ts 'the arrow keys walk
        the cards and open them';
        tests/browser/records.test.ts 'the arrow keys leave
        an open form alone'; tests/browser/records.test.ts
        'the arrow keys on a reorder handle move its card
        and open nothing'; tests/browser/records.test.ts
-       'on a phone the arrow keys move focus only'
+       'on a phone the arrow keys move focus only';
+       tests/browser/records.test.ts 'under the list the
+       arrow keys move focus only';
+       tests/browser/records.test.ts 'a list repaint keeps
+       focus on its card'
 
 ## J. Teardown
 
@@ -8647,14 +8764,14 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | AA | 46 | | | | | |
 | B | 30 | | | | | |
 | C | 9 | | | | | |
-| D | 42 | | | | | |
+| D | 43 | | | | | |
 | E | 16 | | | | | |
-| F | 75 | | | | | |
+| F | 76 | | | | | |
 | F2 | 44 | | | | | |
 | FS | 9 | | | | | |
 | G | 41 | | | | | |
 | H | 2 | | | | | |
-| I | 24 | | | | | |
+| I | 26 | | | | | |
 | K | 29 (skip K8) | | | | | |
 | R | 30 | | | | | |
 | SV | 9 (A3=SV1) | | | | | |

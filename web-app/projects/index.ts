@@ -1,5 +1,5 @@
 import {
-    $, $$, $required, getRequiredAttribute,
+    $, $required, getRequiredAttribute,
 } from '../app/dom.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
 import {
@@ -9,10 +9,11 @@ import {
 import { subscribeOnce } from '../../client/channels.ts';
 import { handlePageLoadError } from '../app/page-loader.ts';
 import { ICON_SIZE, iconFolderKanban } from '../app/icons.ts';
-import { showToast } from '../app/toast.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
-import { projectAddress } from '../app/project-address.ts';
+import { itemAddress } from '../app/item-address.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import {
     initProjectPanel,
     openProject,
@@ -60,9 +61,7 @@ let projectListEl: HTMLElement | null = null;
 let projectBadgesEl: HTMLElement | null = null;
 let projectSortControlsEl: HTMLElement | null = null;
 let panelEl: HTMLElement | null = null;
-
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
-const EDITING_NOTICE = 'Save or cancel your changes first';
+let picker: CardPicker | null = null;
 
 async function loadScoreMap(
     ctx: RequestContext,
@@ -153,6 +152,20 @@ function onProjectsLoaded(
     projectSortControlsEl = $(
         '#sort-controls', document,
     );
+    const cards: CardPicker = new CardPicker({
+        list: listEl,
+        panel,
+        cardAttribute: 'data-project-card',
+        openId: openProjectId,
+        holdsInput: projectHoldsInput,
+        pick: (id) => {
+            cards.pickBeside(
+                id, projectIsEditing,
+                (picked) => void openProject(picked),
+            );
+        },
+    }, signal);
+    picker = cards;
 
     rerenderProjects();
     if (projectBadgesEl) {
@@ -167,14 +180,6 @@ function onProjectsLoaded(
             { signal },
         );
     }
-    listEl.addEventListener(
-        'click', onCardClick,
-        { signal },
-    );
-    listEl.addEventListener(
-        'keydown', onCardKey,
-        { signal },
-    );
 
     subscribeProjectChanges(() => void refresh());
     subscribeProjectScoreChanges(() => void refreshScores());
@@ -206,10 +211,10 @@ function onProjectsLoaded(
     const named = params?.id;
     const id = named !== undefined && isListed(named)
         ? named
-        : firstCardId();
+        : cards.firstId();
     if (id === null) return Promise.resolve();
     const opened = openProject(id);
-    markOpenProject();
+    cards.markOpen();
     return opened;
 }
 
@@ -217,13 +222,6 @@ function isListed(id: string): boolean {
     return projectState!.projects.some(
         p => p.idForLink() === id,
     );
-}
-
-function firstCardId(): string | null {
-    const card = $('[data-project-card]', projectListEl!);
-    return card === null
-        ? null
-        : getRequiredAttribute(card, 'data-project-card');
 }
 
 // A write here or in another tab: list again, then read the
@@ -246,14 +244,14 @@ async function refresh(): Promise<void> {
         return;
     }
     if (projectIsEditing()) return;
-    const first = firstCardId();
+    const first = picker!.firstId();
     if (first === null) {
-        panelEl!.replaceChildren();
+        repaintPanel(panelEl!, () => panelEl!.replaceChildren());
         return;
     }
-    putAddress(projectAddress(getHref(), first));
+    putAddress(itemAddress(getHref(), first));
     const opened = openProject(first);
-    markOpenProject();
+    picker!.markOpen();
     await opened;
 }
 
@@ -277,51 +275,10 @@ function rerenderProjects(): void {
             projectSortControlsEl,
         );
     }
-    // A repaint replaces the cards: a card whose link held
-    // focus hands it to its project's card.
-    const focused = focusedCardId();
-    presenter.renderList(projectListEl!);
-    if (focused !== null) {
-        const card = cardOf(focused);
-        if (card) focusCard(card, { preventScroll: true });
-    }
-    markOpenProject();
-}
-
-function focusedCardId(): string | null {
-    const active = document.activeElement;
-    if (
-        !(active instanceof Element)
-        || !projectListEl!.contains(active)
-    ) return null;
-    return active.closest('[data-project-card]')
-        ?.getAttribute('data-project-card') ?? null;
-}
-
-function cardOf(id: string): HTMLElement | undefined {
-    return $$('[data-project-card]', projectListEl!).find(
-        (card) =>
-            card.getAttribute('data-project-card') === id,
-    );
-}
-
-function focusCard(card: Element, options: FocusOptions): void {
-    card.querySelector<HTMLElement>('a[href]')?.focus(options);
-}
-
-// The card whose project the panel holds carries
-// aria-current; no other card does.
-function markOpenProject(): void {
-    const openId = openProjectId();
-    for (
-        const card of $$('[data-project-card]', projectListEl!)
-    ) {
-        if (card.getAttribute('data-project-card') === openId) {
-            card.setAttribute('aria-current', 'true');
-        } else {
-            card.removeAttribute('aria-current');
-        }
-    }
+    picker!.repaintCards(() => {
+        presenter.renderList(projectListEl!);
+    });
+    picker!.markOpen();
 }
 
 function onSortClick(e: MouseEvent): void {
@@ -352,78 +309,4 @@ function onBadgeClick(e: MouseEvent): void {
         projectState!, s,
     );
     rerenderProjects();
-}
-
-// A plain click on a card opens its project in the panel; a
-// modified click on its title follows the link, as any link
-// does.
-function onCardClick(e: MouseEvent): void {
-    if (
-        !(e.target instanceof Element)
-    ) return;
-    // The reorder handle is not navigation.
-    if (e.target.closest('.drag-handle')) return;
-    const card = e.target
-        .closest<HTMLElement>(
-            '[data-project-card]',
-        );
-    if (!card) return;
-    if (e.target.closest('a[href]') && isModified(e)) return;
-    e.preventDefault();
-    // The arrow keys walk on from the card that holds focus.
-    focusCard(card, { preventScroll: true });
-    selectProject(
-        getRequiredAttribute(card, 'data-project-card'),
-    );
-}
-
-// Up and down walk the cards as the list draws them,
-// stopping at either end. Each step opens its project,
-// except where opening would cost the person something: an
-// open form, an unsaved slider, or a phone's scroll away
-// from the list. There only focus moves, and Enter opens.
-function onCardKey(e: KeyboardEvent): void {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (isModified(e)) return;
-    if (!(e.target instanceof Element)) return;
-    // The reorder handle's arrows move its card.
-    if (e.target.closest('.drag-handle')) return;
-    const card = e.target.closest('[data-project-card]');
-    if (!card) return;
-    e.preventDefault();
-    const cards = $$('[data-project-card]', projectListEl!);
-    const step = e.key === 'ArrowDown' ? 1 : -1;
-    const at = cards.findIndex((each) => each === card);
-    const next = cards[at + step];
-    if (next === undefined) return;
-    focusCard(next, {});
-    if (
-        matchMedia(MOBILE_MEDIA_QUERY).matches
-        || projectHoldsInput()
-    ) {
-        return;
-    }
-    selectProject(
-        getRequiredAttribute(next, 'data-project-card'),
-    );
-}
-
-// An open form is never dropped by picking another project.
-function selectProject(id: string): void {
-    if (id !== openProjectId()) {
-        if (projectIsEditing()) {
-            showToast(EDITING_NOTICE, 'info');
-            return;
-        }
-        void openProject(id);
-        putAddress(projectAddress(getHref(), id));
-        markOpenProject();
-    }
-    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
-        panelEl!.scrollIntoView({ block: 'start' });
-    }
-}
-
-function isModified(e: MouseEvent | KeyboardEvent): boolean {
-    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }

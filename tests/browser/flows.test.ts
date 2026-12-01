@@ -359,7 +359,72 @@ Deno.test(
             );
             assertStrictEquals(
                 (await page.rect('#flow-list')).width,
-                (await page.rect('.flows-columns')).width,
+                (await page.rect('.list-detail')).width,
+            );
+        });
+    },
+);
+
+// The first two cards as listed: each one's id and name.
+const FIRST_CARDS = `[...document.querySelectorAll(`
+    + `'[data-flow-card]')].slice(0, 2).map(c => [`
+    + `c.getAttribute('data-flow-card'),`
+    + ` c.querySelector('h3').textContent.trim()])`;
+type Card = [id: string, name: string];
+
+function cardFocused(id: string): string {
+    return `document.activeElement?.closest('[data-flow-card]')`
+        + `?.getAttribute('data-flow-card')`
+        + ` === ${JSON.stringify(id)}`;
+}
+
+function isCurrent(page: Page, id: string): Promise<boolean> {
+    return page.evaluate<boolean>(
+        `document.querySelector('[data-flow-card="${id}"]')`
+        + `.getAttribute('aria-current') === 'true'`,
+    );
+}
+
+Deno.test('the arrow keys walk the cards and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openFlows(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click(`[data-flow-card="${first[0]}"] .flex-fill`);
+        await page.key('ArrowDown');
+        await untilPanelNames(page, second[1]);
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assertStrictEquals(await addressId(page), second[0]);
+        assert(await isCurrent(page, second[0]));
+        await page.key('ArrowUp');
+        await untilPanelNames(page, first[1]);
+        // The top card is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(cardFocused(first[0])));
+        assertStrictEquals(await addressId(page), first[0]);
+    });
+});
+
+Deno.test(
+    'a card\'s Statistics button opens statistics, not the card',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await untilPanelNames(page, first[1]);
+            await page.click(
+                `[data-flow-card="${second[0]}"] [data-flow-stats]`,
+            );
+            await page.ready('flow-stats');
+            assertStrictEquals(
+                await page.evaluate<string | null>(
+                    `new URLSearchParams(location.search)`
+                    + `.get('flowId')`,
+                ),
+                second[0],
             );
         });
     },
@@ -421,6 +486,64 @@ Deno.test(
     },
 );
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list a card click scrolls to the open flow',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openFlows(page, origin);
+            const top = edgeOf('#flow-panel', 'top');
+            assert(
+                await page.evaluate<boolean>(`${top} >= innerHeight`),
+                'the open flow starts below the fold',
+            );
+            await page.click(
+                '#flow-list > [data-flow-card]:nth-child(2) .flex-fill',
+            );
+            // In view, and clear of the sticky top header.
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= ${TOP_HEADER_PX}`
+                + ` && t < innerHeight; })()`,
+                'the open flow in view under the header',
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus only',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openFlows(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await untilPanelNames(page, first[1]);
+            await page.evaluate(
+                `document.querySelector('[data-flow-card=`
+                + `"${first[0]}"] h3 a').focus()`,
+            );
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second[0])));
+            assertStrictEquals(await addressId(page), null);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_NAME), first[1],
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, second[1]);
+            assertStrictEquals(await addressId(page), second[0]);
+        });
+    },
+);
+
 Deno.test(
     'the open flow\'s heading stays in view while the rest'
     + ' scrolls',
@@ -430,7 +553,7 @@ Deno.test(
             const id = await cardIdOf(page, LAYOUT_TEST);
             await openFlows(page, origin, 'id=' + id);
             await untilDrawn(page);
-            const headTop = edgeOf('.flow-panel-head', 'top');
+            const headTop = edgeOf('.list-detail-head', 'top');
             const panelTop = edgeOf('#flow-panel', 'top');
             // Beside the list, the panel scrolls on its own.
             const drawingTop = edgeOf('#flow-preview', 'top');
@@ -633,3 +756,60 @@ Deno.test(
         });
     },
 );
+
+// Another tab's write, as this tab hears it.
+async function ringBells(page: Page): Promise<void> {
+    await page.evaluate(`(() => {
+        const bus = new BroadcastChannel('fusion-angle:data');
+        bus.postMessage({ kind: 'full' });
+        bus.close();
+    })()`);
+}
+
+// The flow's panel holds no form: another tab's write is the
+// repaint that takes a focused control.
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const link = `document.querySelector(`
+                + `'#flow-panel a.btn-primary')`;
+            await page.evaluate(
+                `(() => { const a = ${link}; a.focus();`
+                + ` a.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const a = ${link}; return a !== null`
+                + ` && a.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(await page.evaluate<boolean>(
+                `document.activeElement`
+                + ` === document.getElementById('flow-panel')`,
+            ));
+        });
+    },
+);
+
+Deno.test('a list repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openFlows(page, origin);
+        const second = (await page.evaluate<[Card, Card]>(FIRST_CARDS))[1][0];
+        await page.evaluate(
+            `document.querySelector('[data-flow-card="${second}"]`
+            + ` a[href]').focus();`
+            + `document.querySelector('[data-flow-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-flow-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});

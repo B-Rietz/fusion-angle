@@ -19,6 +19,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 
 const browser = useBrowser();
 const PANEL_TITLE = `document.querySelector(`
@@ -516,7 +517,7 @@ Deno.test(
                 const top = (el) => Math.round(
                     el.getBoundingClientRect().top);
                 return [
-                    top(panel.querySelector('.idea-panel-head'))
+                    top(panel.querySelector('.list-detail-head'))
                         - top(panel),
                     top(panel.querySelector('.idea-cards-slot')),
                     panel.scrollTop,
@@ -559,13 +560,13 @@ Deno.test(
                 // from.
                 await page.evaluate(`(() => {
                     scrollTo(0, scrollY + document.querySelector(
-                        '.idea-panel-head')
+                        '.list-detail-head')
                         .getBoundingClientRect().bottom);
                     return true;
                 })()`);
                 const [heading, headerBottom] =
                     await page.evaluate<[number, number]>(
-                        `[document.querySelector('.idea-panel-head')
+                        `[document.querySelector('.list-detail-head')
                             .getBoundingClientRect().top,
                         document.querySelector('${header}')
                             .getBoundingClientRect().bottom]
@@ -607,3 +608,319 @@ Deno.test(
         });
     },
 );
+
+// The first two cards as listed: each one's id and title.
+const FIRST_CARDS = `[...document.querySelectorAll(`
+    + `'[data-idea-card]')].slice(0, 2).map(c => [`
+    + `c.getAttribute('data-idea-card'),`
+    + ` c.querySelector('h3').textContent.trim()])`;
+type Card = [id: string, title: string];
+
+function cardFocused(id: string): string {
+    return `document.activeElement?.closest('[data-idea-card]')`
+        + `?.getAttribute('data-idea-card')`
+        + ` === ${JSON.stringify(id)}`;
+}
+
+Deno.test('the arrow keys walk the cards and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click(`[data-idea-card="${first[0]}"] .flex-fill`);
+        await page.key('ArrowDown');
+        await untilPanelNames(page, second[1]);
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assertStrictEquals(await addressId(page), second[0]);
+        assert(await isCurrent(page, second[0]));
+        await page.key('ArrowUp');
+        await untilPanelNames(page, first[1]);
+        // The top card is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(cardFocused(first[0])));
+        assertStrictEquals(await addressId(page), first[0]);
+    });
+});
+
+Deno.test('the arrow keys leave an open edit form alone', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first, second] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.click('#idea-edit-btn');
+        await page.waitFor('#idea-save-btn');
+        await page.evaluate(
+            `document.querySelector(`
+            + `'[data-idea-card="${first[0]}"] h3 a').focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second[0])));
+        assert(await isCurrent(page, first[0]));
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `document.querySelector('#idea-edit-title').value`,
+            ),
+            first[1],
+        );
+        // Only focus moved: no notice asks to save first.
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `document.querySelectorAll('.toast').length`,
+            ),
+            0,
+        );
+    });
+});
+
+const CARD_ORDER = `[...document.querySelectorAll(`
+    + `'[data-idea-card]')]`
+    + `.map(c => c.getAttribute('data-idea-card'))`;
+
+// A handle's arrows reorder, as
+// tests/browser/list-reorder.test.ts pins for projects;
+// they are not the walk.
+Deno.test('the reorder handle keeps its arrow keys', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const [first] = await page.evaluate<[Card, Card]>(
+            FIRST_CARDS,
+        );
+        await page.evaluate(
+            `document.querySelector('[data-idea-card=`
+            + `"${first[0]}"] .drag-handle').focus()`,
+        );
+        await page.key('ArrowDown');
+        await page.until(
+            `(${CARD_ORDER})[1] === ${JSON.stringify(first[0])}`,
+            'the card moved down one slot',
+        );
+        assert(await isCurrent(page, first[0]));
+        assertStrictEquals(await addressId(page), null);
+        assertStrictEquals(
+            await page.evaluate<string>(PANEL_TITLE), first[1],
+        );
+    });
+});
+
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list a card click scrolls to the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openIdeas(page, origin);
+            const top = `document.getElementById('idea-panel')`
+                + `.getBoundingClientRect().top`;
+            assert(
+                await page.evaluate<boolean>(
+                    `${top} >= innerHeight`,
+                ),
+                'the panel starts below the fold',
+            );
+            const [, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await page.click(
+                `[data-idea-card="${second[0]}"] .flex-fill`,
+            );
+            // In view, and clear of the sticky top header.
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= ${TOP_HEADER_PX}`
+                + ` && t < innerHeight; })()`,
+                'the panel in view under the header',
+            ));
+            assert(await isCurrent(page, second[0]));
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus only',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openIdeas(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await page.evaluate(
+                `document.querySelector(`
+                + `'[data-idea-card="${first[0]}"] h3 a').focus()`,
+            );
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second[0])));
+            assertStrictEquals(await addressId(page), null);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), first[1],
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, second[1]);
+            assertStrictEquals(await addressId(page), second[0]);
+        });
+    },
+);
+
+// Another tab's write, as this tab hears it.
+async function ringBells(page: Page): Promise<void> {
+    await page.evaluate(`(() => {
+        const bus = new BroadcastChannel('fusion-angle:data');
+        bus.postMessage({ kind: 'full' });
+        bus.close();
+    })()`);
+}
+
+const FOCUS_ON_PANEL = `document.activeElement`
+    + ` === document.getElementById('idea-panel')`;
+
+// Focus a control in the panel as Tab would, then press it.
+function pressFocused(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const b = document.getElementById(`
+        + `${JSON.stringify(id)}); b.focus(); b.click(); })()`,
+    );
+}
+
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // Edit gives way to the form, and Cancel to Edit.
+            await pressFocused(page, 'idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Edit',
+            );
+            await pressFocused(page, 'idea-cancel-btn');
+            await page.waitFor('#idea-edit-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Cancel',
+            );
+            // Another tab's write reads the open item again.
+            await page.evaluate(
+                `(() => { const b = document.getElementById(`
+                + `'idea-edit-btn'); b.focus();`
+                + ` b.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const b = document.getElementById(`
+                + `'idea-edit-btn'); return b !== null`
+                + ` && b.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after the bell',
+            );
+        });
+    },
+);
+
+Deno.test('a list repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openIdeas(page, origin);
+        const second = (await page.evaluate<[Card, Card]>(FIRST_CARDS))[1][0];
+        await page.evaluate(
+            `document.querySelector('[data-idea-card="${second}"]`
+            + ` a[href]').focus();`
+            + `document.querySelector('[data-idea-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-idea-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+function widthOf(element: string): string {
+    return `${element}.getBoundingClientRect().width`;
+}
+
+// With no item there is nothing for a panel to hold.
+Deno.test(
+    'with no ideas the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/ideas/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'ideas'),
+                    );
+                    // The header's count and the page each
+                    // read the ideas: answer every read as
+                    // an organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#ideas-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            const list = `document.getElementById('ideas-list')`;
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.getElementById(`
+                    + `'idea-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(widthOf(list)),
+                await page.evaluate<number>(
+                    widthOf(`${list}.parentElement`),
+                ),
+            );
+        });
+    },
+);
+
+Deno.test('the open idea loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'ideas'));
+        await page.ready('ideas');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:idea-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

@@ -1,8 +1,11 @@
 import { assert, assertStrictEquals } from '@std/assert';
-import { useBrowser, withAdminPage, type Origin, type Page } from
-    './fixtures.ts';
+import {
+    useBrowser, withAdminPage, withHeldRequests,
+    type Origin, type Page,
+} from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 
 const browser = useBrowser();
 // A seeded approved, baseline-scored Stark project: its
@@ -350,7 +353,7 @@ Deno.test(
             await page.setViewport(1280, 600, false);
             await openProjects(page, origin);
             const headTop = `document.querySelector(`
-                + `'.project-panel-head')`
+                + `'.list-detail-head')`
                 + `.getBoundingClientRect().top`;
             await page.evaluate(
                 `document.getElementById('project-panel')`
@@ -753,6 +756,70 @@ Deno.test(
     },
 );
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list, picking a card scrolls to its project',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openProjects(page, origin);
+            const [, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(second !== undefined);
+            const panelTop = `document.getElementById(`
+                + `'project-panel').getBoundingClientRect().top`;
+            await page.evaluate(
+                `document.querySelector('${card(second)}')`
+                + `.scrollIntoView({ block: 'center' })`,
+            );
+            assert(await page.evaluate<boolean>(
+                `${panelTop} > innerHeight`,
+            ));
+            await page.click(card(second));
+            await untilPanelHolds(page, second);
+            // In view, and clear of the sticky top header.
+            assert(
+                await page.until<boolean>(
+                    `${panelTop} >= ${TOP_HEADER_PX}`
+                    + ` && ${panelTop} < innerHeight`,
+                    'the project in view under the header',
+                ),
+            );
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus and Enter opens',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openProjects(page, origin);
+            const [first, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(first !== undefined && second !== undefined);
+            await focusCard(page, first);
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second)));
+            assertStrictEquals(
+                await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+                first,
+            );
+            assertStrictEquals(await addressId(page), null);
+            await page.key('Enter');
+            await untilPanelHolds(page, second);
+            assertStrictEquals(await addressId(page), second);
+        });
+    },
+);
+
 Deno.test('a repaint keeps focus on its card', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         await openProjects(page, origin);
@@ -850,3 +917,131 @@ Deno.test(
         });
     },
 );
+
+const FOCUS_ON_PANEL = `document.activeElement`
+    + ` === document.getElementById('project-panel')`;
+
+// Focus a control in the panel as Tab would, then press it.
+function pressFocused(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const b = document.getElementById(`
+        + `${JSON.stringify(id)}); b.focus(); b.click(); })()`,
+    );
+}
+
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(page, origin);
+            // Edit gives way to the form, and Cancel to Edit.
+            await pressFocused(page, 'project-edit-btn');
+            await page.waitFor('#project-edit-title');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Edit',
+            );
+            await pressFocused(page, 'project-cancel-btn');
+            await page.waitFor('#project-edit-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Cancel',
+            );
+            // Another tab's write reads the open item again.
+            await page.evaluate(
+                `(() => { const b = document.getElementById(`
+                + `'project-edit-btn'); b.focus();`
+                + ` b.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const b = document.getElementById(`
+                + `'project-edit-btn'); return b !== null`
+                + ` && b.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after the bell',
+            );
+        });
+    },
+);
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+function widthOf(element: string): string {
+    return `${element}.getBoundingClientRect().width`;
+}
+
+// With no item there is nothing for a panel to hold.
+Deno.test(
+    'with no projects the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/projects/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'projects'),
+                    );
+                    // The header's count and the page each
+                    // read the projects: answer every read as
+                    // an organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#projects-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            const list = `document.getElementById('projects-list')`;
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.getElementById(`
+                    + `'project-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(widthOf(list)),
+                await page.evaluate<number>(
+                    widthOf(`${list}.parentElement`),
+                ),
+            );
+        });
+    },
+);
+
+Deno.test('the open project loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'projects'));
+        await page.ready('projects');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:project-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

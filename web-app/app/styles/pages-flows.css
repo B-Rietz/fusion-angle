@@ -1,25 +1,8 @@
 /* Flows: the list beside the open flow, and its drawing. */
 
-.flows-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-}
-
-[data-flow-card][aria-current="true"] {
-    outline: 2px solid hsl(var(--primary));
-    outline-offset: -2px;
-}
-
-/* The flow's name, readiness, and buttons stay in view while
-    the rest of it scrolls. */
-.flow-panel-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding-bottom: var(--space-3);
-    background: hsl(var(--background));
-    border-bottom: 1px solid hsl(var(--border));
+/* The list's track beside the open flow. */
+.list-detail {
+    --list-detail-list-track: min(24rem, 38%);
 }
 
 /* The drawing is read-only: it fills its box and passes the
@@ -55,49 +38,21 @@
     color: hsl(var(--danger));
 }
 
-/* Wide enough for both sides: the panel stays under
-    layout.css's 4rem sticky .top-header and scrolls on its
-    own when a flow is taller than the window. */
+/* Beside the list: the panel's height less 9rem, about its
+    heading's. */
 @media (min-width: 1024px) {
-    /* Two columns while there is a panel: with no flows the
-        page hides it, and the empty state keeps the row. */
-    .flows-columns:not(:has(> .flow-panel.hidden)) {
-        grid-template-columns:
-            minmax(0, min(24rem, 38%)) minmax(0, 1fr);
-    }
-
-    .flow-panel {
-        position: sticky;
-        top: calc(4rem + var(--space-8));
-        align-self: start;
-        max-height: calc(100vh - 4rem - 2 * var(--space-8));
-        overflow-y: auto;
-    }
-
-    /* The panel's height less 9rem, about its heading's. */
     .flow-preview {
-        height: max(22rem, calc(100vh - 4rem - 2 * var(--space-8) - 9rem));
-    }
-}
-
-/* Stacked, the page scrolls: the heading sticks under the
-    top header, 4rem, or the phone's 3.5rem. */
-@media (max-width: 1023px) {
-    .flow-panel-head {
-        top: 4rem;
-        padding-top: var(--space-2);
+        height: max(
+            22rem,
+            calc(
+                100vh - var(--height-top-header)
+                - 2 * var(--space-8) - 9rem
+            )
+        );
     }
 }
 
 @media (max-width: 767px) {
-    .flow-panel-head {
-        top: 3.5rem;
-    }
-
-    .flow-panel {
-        scroll-margin-top: calc(3.5rem + var(--space-2));
-    }
-
     .flow-preview {
         height: 20rem;
     }

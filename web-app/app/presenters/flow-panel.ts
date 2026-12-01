@@ -65,7 +65,7 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
         v.edgeCount, 'transition', 'transitions',
     );
     return html`<div class="${
-        'flow-panel-head flex flex-wrap items-start'
+        'list-detail-head flex flex-wrap items-start'
         + ' justify-between gap-4 mb-6'
     }">
         <div class="min-w-0 flex flex-col gap-2">
