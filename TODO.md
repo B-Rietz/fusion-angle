@@ -671,7 +671,7 @@ Off the critical path; each with its oracle.
   read-on-412 are the model; and a held-item miss also
   says nothing: a drop's handler returns when the item
   it held is gone (`web-app/ideas/index.ts:149`,
-  `web-app/records/index.ts:140`,
+  `web-app/records/index.ts:175`,
   `web-app/projects/index.ts:189`,
   `web-app/organization/index.ts:240`), as do the
   objective
@@ -820,17 +820,17 @@ Off the critical path; each with its oracle.
   differs in computed style from an unlinked one beside
   it, and the jumped-to row from its siblings
 - A failed first load skips the `?instance=` scroll.
-  `init` scrolls once, after the first `load`
-  (`web-app/records/record-panel.ts:103-107`); when that load
-  fails, the Try Again render (`retry` at `:221`) draws
+  `openRecord` scrolls once, after its `load`
+  (`web-app/records/record-panel.ts:139-142`); when that
+  load fails, the Try Again render (`retry` at `:251`) draws
   the rows and nothing scrolls to the linked one.
   Oracle: a Layer 2 test fails the first instances read,
   clicks Try Again, and finds the linked row in view
 - Header badges and the work order link button clip no
   id. The work order box's `Work order` badge
   (`presenters/workbox-detail.ts:417-424`) and the record
-  detail's `.record-wo-link` button
-  (`presenters/record-detail.ts:620-630`) hold an id
+  panel's `.record-wo-link` button
+  (`presenters/record-detail.ts:607-617`) hold an id
   much longer than 22 characters at full width; nothing
   bounds them for `.displayed-id`'s `max-width: 100%`.
   Oracle: a 64-character id in either renders within its
@@ -839,8 +839,8 @@ Off the critical path; each with its oracle.
   a stronger form: no picker renders for
   `select`. R7's primary clause is false: `regex` is
   always offered and a second pick adds a second row
-  (`web-app/app/presenters/record-detail.ts:838-871,
-  901-909`), and the three constraint maps accept
+  (`web-app/app/presenters/record-detail.ts:825-858,
+  888-896`), and the three constraint maps accept
   duplicates (`api/validators.ts:2649-2665`,
   `:2754-2770`, `:2876-2890`). The walk decides whether
   that is a defect; the pins
@@ -2241,7 +2241,7 @@ Off the critical path; each with its oracle.
     (`web-app/app/presenters/record-detail.ts:120`) —
     Layer 1, zero tests; it builds the
     id-plus-readable-values projection
-    `records/record-panel.ts:145` reads for R16's Instances
+    `records/record-panel.ts:192` reads for R16's Instances
     list
   - The exact conflict-notice text (R17, R19) — Layer 1,
     importing `INSTANCE_CONFLICT_NOTICE` in
@@ -2719,8 +2719,8 @@ Off the critical path; each with its oracle.
   `deno run`, never in a page; two presenters
   (`web-app/app/presenters/ai-member-detail.ts:22`,
   `presenters/member.ts:25`) read the provider-model
-  catalog (`api/provider-models.ts`); and the records
-  detail page (`web-app/records/record-panel.ts:62`) derives
+  catalog (`api/provider-models.ts`); and the record
+  panel (`web-app/records/record-panel.ts:61`) derives
   claim roles (`api/authorization.ts`) — the two `api/`
   modules the page graph reaches today. The catalog and
   the claim-role derivation are both sides' and belong
@@ -3563,11 +3563,13 @@ Off the critical path; each with its oracle.
   `flow-stats`'s fetch makes and where its time goes (the
   server's derive, the query, or the round trips); why
   `workbox`'s `boot:sidebar-chrome` reads two to four
-  times any other page's; whether `record-detail`'s
-  per-flow requests run in series; and what made one full
-  run read five pages so much higher than the next, so
-  that `--check` can be trusted, with `./bin/measure
-  --profile --pages flow-stats,workbox,record-detail`.
+  times any other page's; whether the record read's
+  per-flow requests run in series (the Records page makes
+  them now, for the record its panel opens:
+  `record-detail` is no longer a page); and what made one
+  full run read five pages so much higher than the next,
+  so that `--check` can be trusted, with `./bin/measure
+  --profile --pages flow-stats,workbox,records`.
   Oracle: a recorded finding per question, and then
   either a fix with its red test and a tighter budget in
   `measurements/budgets.json`, or a stated reason the
@@ -3738,11 +3740,11 @@ Off the critical path; each with its oracle.
   refuse a missing pair, and the addends sum to
   `EXPECTED_MESSAGE_PAIR_COUNT`.
 - Create a new record instance at its first Save.
-  "New instance" on record detail sends the creating
+  "New instance" on the Records page sends the creating
   PATCH (`putRecordInstance`) on the click
   (`handleNewInstance`,
-  `web-app/records/detail.ts:537-571`), and Cancel
-  only returns to reading (`:445-447`), so a cancelled
+  `web-app/records/record-panel.ts:567-601`), and Cancel
+  only returns to reading (`:478-480`), so a cancelled
   instance stays stored, written without the person
   asking to keep it. Mint the id on the click and send
   the creating PATCH on the first Save; TEST-PLAN R17
