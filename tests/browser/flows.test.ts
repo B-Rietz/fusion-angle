@@ -9,7 +9,9 @@ import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
 import {
     CANVAS,
+    LAYOUT_TEST,
     NODE,
+    ONBOARDING,
     nodeCount,
     nodeIdNamed,
     nodeSelector,
@@ -17,8 +19,6 @@ import {
 } from './canvas.ts';
 
 const browser = useBrowser();
-const LAYOUT_TEST = 'Layout Test: Proposal Review Cycle';
-const ONBOARDING = 'Customer Onboarding';
 const PANEL_NAME = `document.querySelector(`
     + `'#flow-panel h2')?.textContent.trim()`;
 
