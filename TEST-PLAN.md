@@ -2906,21 +2906,25 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        exploratory — the dialog's fields and the
        live navigation to the flow designer
 
-### Project Detail — Edit Mode
+### The open project — Edit Mode
 
 - [ ] **E8** Click the open project's "Edit" button. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailEditPresenter renders an
        editable title input, state select and
-       Save/Cancel actions'; exploratory — the live
-       click swapping read mode for edit mode
+       Save/Cancel actions';
+       tests/browser/projects.test.ts 'an open edit form
+       keeps its project' (decides the live click swaps
+       read mode for the form)
 - [ ] **E9** Modify a field, click "Save". PASS: project saves successfully, returns to view mode with updated data.
   Pin: tests/adapters-projects.test.ts 'putProject
        updates an existing project';
        tests/projects-detail-reduce.test.ts
        'reduceProjectSave lands in read mode with
        the fresh description and Edit, not Save';
-       exploratory — the live click-Save interaction
+       tests/browser/projects.test.ts 'saving in the panel
+       renames the card' (decides the live click-Save
+       round trip)
 - [ ] **E10** Click "Edit", then "Cancel". PASS: returns to view mode with original data unchanged.
   Pin: exploratory — the live click-Cancel
        interaction restoring the original data
@@ -2930,8 +2934,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   `.hidden` class (`display: none` from
   utilities.css), not the HTML `hidden`
   attribute. The inner `.action-bar` keeps
-  `display:flex`. The objectives section and
-  flows sidebar stay visible in edit mode.
+  `display:flex`. The objectives and Flows
+  sections stay visible in edit mode.
   Pin: exploratory — the action-bar buttons hiding
        on Edit and reappearing on Cancel
 
@@ -7169,7 +7173,7 @@ document order with the rest of this section.
        'empty state when no objectives'; exploratory —
        the live wipe/bootstrap/restore ceremony
 
-### K9–K18 — Project detail: inline scoring + Approve
+### K9–K18 — The open project: inline scoring + Approve
 
 The Score and Log-measurement MODALS are retired.
 Baseline and actual scores are edited INLINE in

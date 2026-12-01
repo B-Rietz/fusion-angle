@@ -672,7 +672,7 @@ Off the critical path; each with its oracle.
   says nothing: a drop's handler returns when the item
   it held is gone (`web-app/ideas/index.ts:149`,
   `web-app/records/index.ts:140`,
-  `web-app/projects/index.ts:189`,
+  `web-app/projects/index.ts:190`,
   `web-app/organization/index.ts:240`), as do the
   objective
   reactivate and archive clicks
@@ -1860,14 +1860,10 @@ Off the critical path; each with its oracle.
   - The New Flow dialog's fields — Flow Name input,
     Create / Cancel — and the live navigation into the
     designer after Create (E7, AA26) — Layer 2, driving
-    the dialog on an approved project's detail page
-  - The live click swapping read mode for edit mode on
-    project detail (E8) — Layer 2
-  - The live click-Save round trip on project detail (E9)
-    — Layer 2
+    the dialog on an approved open project
   - Edit then Cancel restoring the original, unmodified
-    data (E10) — Layer 2; the cancel branch is inline in
-    `handleProjectActions`, mutating a module-level
+    data (E10) — Layer 2; the cancel branch is
+    `closeEditForm`, mutating a module-level
     `state` variable, unlike the exported, tested
     `reduceProjectSave`
   - `#project-review-actions` and
@@ -3816,9 +3812,9 @@ Off the critical path; each with its oracle.
   `flows/detail.html?flowId=nonexistent` reads "id
   must be a 22-character identifier
   (http://…/flows/nonexistent)" (walk F31; ideas,
-  members, identities, records, and workbox detail
-  alike), while projects/detail and ideas/convert
-  say "Failed to load … may not exist". Give
+  members, identities, records, workbox detail, and
+  the open project alike), while ideas/convert
+  says "Failed to load … may not exist". Give
   `LoadIntoConfig` a required failure message (a
   404 or 400 "This flow could not be found", else
   "Failed to load …") and keep `err` for the log.
