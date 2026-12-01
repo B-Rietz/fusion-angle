@@ -1,4 +1,4 @@
-// Step focus: while a state is hovered, keyboard-focused or
+// Node focus: while a state is hovered, keyboard-focused or
 // the one state selected, the designer fades every state
 // and transition that does not touch it, so a busy flow
 // reads one state's ins and outs at a glance. The sets are
@@ -15,15 +15,15 @@ interface FocusEdge {
 
 // What stays lit: the state itself, every transition into
 // or out of it, and the states at their other ends.
-export interface StepFocus {
+export interface NodeFocus {
     readonly nodeIds: ReadonlySet<string>;
     readonly edgeIds: ReadonlySet<string>;
 }
 
-export function stepFocusOf(
+export function nodeFocusOf(
     edges: readonly FocusEdge[],
     nodeId: string,
-): StepFocus {
+): NodeFocus {
     const nodeIds = new Set([nodeId]);
     const edgeIds = new Set<string>();
     for (const edge of edges) {
@@ -41,7 +41,7 @@ export function stepFocusOf(
 // The state that holds focus: the one under the pointer,
 // else the one with keyboard focus, else the only selected
 // state. A multi-state or edge selection focuses nothing.
-export function focusedStepOf(
+export function focusedNodeOf(
     hovered: string | null,
     keyboard: string | null,
     selection: Selection,
@@ -61,9 +61,9 @@ export function focusedStepOf(
 // state holds focus, `flow-lit` on what stays bright. Every
 // transition carries data-edge-ref; the Create state's has
 // no data-edge-id (flow-graph.ts).
-export function applyStepFocus(
+export function applyNodeFocus(
     svg: Element,
-    focus: StepFocus | null,
+    focus: NodeFocus | null,
 ): void {
     svg.classList.toggle('flow-focusing', focus !== null);
     for (const el of svg.querySelectorAll('[data-node-id]')) {

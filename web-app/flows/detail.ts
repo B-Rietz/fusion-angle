@@ -34,9 +34,9 @@ import {
 import { sessionContext } from '../app/client.ts';
 import { getRenderableFlowGraph } from '../app/flow-graph-layout.ts';
 import {
-    applyStepFocus,
-    focusedStepOf,
-    stepFocusOf,
+    applyNodeFocus,
+    focusedNodeOf,
+    nodeFocusOf,
 } from '../app/flow-focus.ts';
 import type {
     FlowWithGraph,
@@ -1008,14 +1008,14 @@ function bindBackButton(
 // fades what it does not touch (flow-focus.ts). The canvas
 // is rebuilt on every repaint, so the marks are put back
 // each time the host's svg is replaced.
-function bindStepFocus(
+function bindNodeFocus(
     container: HTMLElement,
     signal: AbortSignal,
 ): void {
     const host = $required('.flow-canvas-host', container);
     let hovered: string | null = null;
     let keyboard: string | null = null;
-    const stepAt = (target: EventTarget | null): string | null =>
+    const nodeAt = (target: EventTarget | null): string | null =>
         target instanceof Element
             ? target.closest('[data-node-id]')
                 ?.getAttribute('data-node-id') ?? null
@@ -1024,15 +1024,15 @@ function bindStepFocus(
         const svg = host.querySelector('svg.flow-canvas');
         if (svg === null) return;
         const snap = pageState.presenter().snapshot();
-        const id = focusedStepOf(
+        const id = focusedNodeOf(
             hovered, keyboard, snap.interaction.selection,
         );
-        applyStepFocus(
-            svg, id === null ? null : stepFocusOf(snap.edges, id),
+        applyNodeFocus(
+            svg, id === null ? null : nodeFocusOf(snap.edges, id),
         );
     };
     host.addEventListener('pointerover', (e) => {
-        hovered = stepAt(e.target);
+        hovered = nodeAt(e.target);
         paint();
     }, { signal });
     host.addEventListener('pointerleave', () => {
@@ -1040,7 +1040,7 @@ function bindStepFocus(
         paint();
     }, { signal });
     host.addEventListener('focusin', (e) => {
-        keyboard = stepAt(e.target);
+        keyboard = nodeAt(e.target);
         paint();
     }, { signal });
     host.addEventListener('focusout', () => {
@@ -1723,7 +1723,7 @@ function onFlowLoaded(
         container, presenter,
         panelStateRef, signal,
     );
-    bindStepFocus(container, signal);
+    bindNodeFocus(container, signal);
     bindToolbarActions(
         container, signal,
     );

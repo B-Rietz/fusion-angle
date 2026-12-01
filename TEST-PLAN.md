@@ -4557,7 +4557,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        a camera op, never an auto-layout); exploratory —
        the `getBBox` measurement itself and the painted
        margins
-- [ ] **F77 — Step focus.** Open Layout Test and hover
+- [ ] **F77 — Node focus.** Open Layout Test and hover
   Deep Review. PASS: Deep Review, Triage and the four
   panels stay bright with the five transitions between
   them; every other state and transition fades. Move off

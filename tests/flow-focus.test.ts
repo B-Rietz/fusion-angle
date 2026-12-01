@@ -1,7 +1,7 @@
 import { assertEquals, assertStrictEquals } from '@std/assert';
 import {
-    focusedStepOf,
-    stepFocusOf,
+    focusedNodeOf,
+    nodeFocusOf,
 } from '../web-app/app/flow-focus.ts';
 
 // Triage fans out to Quick and Deep; Deep goes on to Panel,
@@ -17,7 +17,7 @@ Deno.test(
     'a focused state lights itself, its transitions in and'
     + ' out, and the states at their other ends',
     () => {
-        const focus = stepFocusOf(EDGES, 'deep');
+        const focus = nodeFocusOf(EDGES, 'deep');
         assertEquals([...focus.edgeIds].sort(), ['e2', 'e3']);
         assertEquals(
             [...focus.nodeIds].sort(), ['deep', 'panel', 'triage'],
@@ -26,7 +26,7 @@ Deno.test(
 );
 
 Deno.test('a state with no transitions lights only itself', () => {
-    const focus = stepFocusOf(EDGES, 'lonely');
+    const focus = nodeFocusOf(EDGES, 'lonely');
     assertEquals([...focus.nodeIds], ['lonely']);
     assertStrictEquals(focus.edgeIds.size, 0);
 });
@@ -36,9 +36,9 @@ Deno.test(
     + ' selected state',
     () => {
         const one = { kind: 'nodes' as const, nodeIds: new Set(['a']) };
-        assertStrictEquals(focusedStepOf('h', 'k', one), 'h');
-        assertStrictEquals(focusedStepOf(null, 'k', one), 'k');
-        assertStrictEquals(focusedStepOf(null, null, one), 'a');
+        assertStrictEquals(focusedNodeOf('h', 'k', one), 'h');
+        assertStrictEquals(focusedNodeOf(null, 'k', one), 'k');
+        assertStrictEquals(focusedNodeOf(null, null, one), 'a');
     },
 );
 
@@ -47,17 +47,17 @@ Deno.test(
     + ' selection',
     () => {
         assertStrictEquals(
-            focusedStepOf(null, null, {
+            focusedNodeOf(null, null, {
                 kind: 'nodes', nodeIds: new Set(['a', 'b']),
             }),
             null,
         );
         assertStrictEquals(
-            focusedStepOf(null, null, { kind: 'edge', edgeId: 'e' }),
+            focusedNodeOf(null, null, { kind: 'edge', edgeId: 'e' }),
             null,
         );
         assertStrictEquals(
-            focusedStepOf(null, null, { kind: 'none' }), null,
+            focusedNodeOf(null, null, { kind: 'none' }), null,
         );
     },
 );
