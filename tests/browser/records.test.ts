@@ -3,7 +3,11 @@ import {
     SEED_INSTANCE_ID,
     SEED_RECORD_TYPE_ID,
 } from '../../api/mock-data/seed-message-pairs.ts';
-import { postRecordChange } from '../../client/index.ts';
+import {
+    getRecord,
+    postRecordChange,
+    postRecordStateChange,
+} from '../../client/index.ts';
 import { generateIdentifier } from
     '../../shared/identifier.ts';
 import { inPageContext } from '../in-page-facade.ts';
@@ -477,3 +481,38 @@ Deno.test(
         });
     },
 );
+
+function width(selector: string): string {
+    return `document.querySelector(${JSON.stringify(selector)})`
+        + `.getBoundingClientRect().width`;
+}
+
+// With no record there is nothing for a panel to hold.
+Deno.test('with no records the empty state takes the page',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const ctx = inPageContext(origin.db, await adminToken());
+        await postRecordStateChange(
+            ctx, await getRecord(ctx, SEED_RECORD_TYPE_ID),
+            'deleted',
+        );
+        await page.navigate(registryUrl(origin.baseUrl, 'records'));
+        await page.ready('records');
+        await page.until(
+            `document.getElementById('records-list')`
+            + `.textContent.includes('No Records Yet')`,
+            'the empty state',
+        );
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `getComputedStyle(document.getElementById(`
+                + `'record-panel')).display`,
+            ),
+            'none',
+        );
+        assertStrictEquals(
+            await page.evaluate<number>(width('#records-list')),
+            await page.evaluate<number>(width('.records-columns')),
+        );
+    });
+});

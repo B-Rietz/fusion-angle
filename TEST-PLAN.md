@@ -7888,13 +7888,17 @@ K30 only describes.
   `organization=`, and the page does not navigate. Reload.
   PASS: the same record opens. Cmd/Ctrl-click a card's
   title. PASS: a new tab opens the Records page on it.
+  With no record, "No Records Yet" has the page's width
+  and there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
   Pin: tests/browser/records.test.ts 'the records page
        opens the first record beside the list';
        tests/browser/records.test.ts 'picking a record
        fills the panel and names it in the address';
        tests/record-address.test.ts 'naming a record keeps
-       the other parameters'; exploratory — the modified
-       click's new tab
+       the other parameters'; tests/browser/records.test.ts
+       'with no records the empty state takes the page';
+       exploratory — the modified click's new tab
 - [ ] **R24 — An open form keeps its record.** Press
   Edit, then click another record's card. PASS: a toast
   reads "Save or cancel your changes first" and the form

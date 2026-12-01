@@ -38,6 +38,11 @@
             minmax(0, min(24rem, 38%)) minmax(0, 1fr);
     }
 
+    /* No record, no panel: the empty state keeps the row. */
+    .records-columns:has(> .record-panel.hidden) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .record-panel {
         position: sticky;
         top: calc(4rem + var(--space-8));
