@@ -376,7 +376,9 @@ function onCardClick(e: MouseEvent): void {
         '[data-idea-card]',
     );
     if (!card) return;
-    if (e.target.closest('a[href]') && isModified(e)) return;
+    if (e.target.closest('a[href]') && isModifiedClick(e)) {
+        return;
+    }
     e.preventDefault();
     selectIdea(getRequiredAttribute(card, 'data-idea-card'));
 }
@@ -397,6 +399,6 @@ function selectIdea(id: string): void {
     }
 }
 
-function isModified(e: MouseEvent): boolean {
+function isModifiedClick(e: MouseEvent): boolean {
     return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }
