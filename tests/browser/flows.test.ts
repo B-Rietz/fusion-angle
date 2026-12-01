@@ -1,5 +1,6 @@
 import { assert, assertStrictEquals } from '@std/assert';
 import {
+    stays,
     useBrowser,
     withAdminPage,
     withHeldRequests,
@@ -13,6 +14,7 @@ import {
     LAYOUT_TEST,
     NODE,
     ONBOARDING,
+    edgeCount,
     nodeCount,
     nodeIdNamed,
     nodeSelector,
@@ -490,6 +492,70 @@ Deno.test(
                 `${fadedCount(`${CANVAS} [data-edge-ref]`)}`
                 + ` === ${transitions - 5}`,
                 'every other transition faded',
+            );
+        });
+    },
+);
+
+const FOCUSING = `document.querySelector('${CANVAS}')`
+    + `.classList.contains('flow-focusing')`;
+const LIT_STATES = `document.querySelectorAll(`
+    + `'${CANVAS} ${NODE}.flow-lit').length`;
+// Over the page's own corner, off the canvas.
+const OFF_CANVAS = { x: 4, y: 4 };
+const STAY_MS = 600;
+
+Deno.test(
+    'a lone selected state keeps the fade once the pointer'
+    + ' leaves the canvas',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            await page.click(nodeSelector(
+                await nodeIdNamed(page, 'Deep Review'),
+            ));
+            await page.hover(OFF_CANVAS);
+            await page.until(
+                `${FOCUSING} && ${LIT_STATES} === 6`,
+                'Deep Review and its five neighbours lit',
+            );
+            await stays(page, FOCUSING, STAY_MS);
+        });
+    },
+);
+
+// Tab from the canvas until the state holds keyboard focus.
+// Every transition precedes every state in the ring.
+async function tabToState(
+    page: Page, nodeId: string,
+): Promise<void> {
+    await page.evaluate(
+        `document.querySelector('${CANVAS}').focus()`,
+    );
+    const ring = await nodeCount(page) + await edgeCount(page);
+    for (let i = 0; i < ring; i += 1) {
+        await page.key('Tab');
+        const reached = await page.evaluate<boolean>(
+            `document.activeElement?.getAttribute('data-node-id')`
+            + ` === ${JSON.stringify(nodeId)}`,
+        );
+        if (reached) return;
+    }
+    throw new Error(`Tab never reached state ${nodeId}`);
+}
+
+Deno.test(
+    'the fade follows keyboard focus',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            await page.hover(OFF_CANVAS);
+            await tabToState(
+                page, await nodeIdNamed(page, 'Deep Review'),
+            );
+            await page.until(
+                `${FOCUSING} && ${LIT_STATES} === 6`,
+                'Deep Review and its five neighbours lit',
             );
         });
     },
