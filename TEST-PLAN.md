@@ -2275,13 +2275,15 @@ covering the D20–D24 run between them.
        the initial state event' (decides the create
        call the click handler makes persists the idea
        and its opening state event — the data-layer
-       reason it can appear on the list); exploratory
-       — the live click, navigation, and the idea's
-       appearance in the rendered list (the created
-       idea's `active` state is a production-source
-       fact, `web-app/ideas/create.ts:164`, not
-       something this test's own 'active' literal can
-       decide)
+       reason it can appear on the list);
+       tests/browser/idea-create.test.ts 'a created
+       idea opens beside the ideas list' (decides the
+       click, the navigation, and the new idea open in
+       the panel, named in the address, its card
+       current); exploratory — the created idea's
+       `active` state (a production-source fact,
+       `web-app/ideas/create.ts:54`, not something the
+       adapter test's own 'active' literal can decide)
 (No manual browser case for a create whose write
 fails — the walk cannot fail a request on demand.
 tests/browser/idea-create.test.ts is the coverage: a
