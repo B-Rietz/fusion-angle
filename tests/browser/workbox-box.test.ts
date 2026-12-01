@@ -28,6 +28,7 @@ import {
     ADMIN_EMAIL,
     SECOND_EMAIL,
     adminToken,
+    stays,
     useBrowser,
     withAdminPage,
     withHeldRequests,
@@ -1239,3 +1240,42 @@ Deno.test('a row\'s text holds 4.5:1 at every level', async () => {
         assertStrictEquals(new Set(fills).size, LEVELS.length);
     });
 });
+
+const FIXED_DAYS_STAND = `document.querySelector(`
+    + `'[data-step-times]')?.dataset.stepTimes === 'unknown'`
+    + ` && document.querySelector(${JSON.stringify(
+        cardSelector(DATA_CAPTURE) + ' .inbox-age',
+    )})?.title`
+    + ` === 'Marked after 14 and 30 days without a move'`;
+
+const SETTLE_MS = 600;
+
+Deno.test(
+    'an unreadable history leaves rows marked by fixed days',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            // The address opens another work order, so the
+            // usual times alone read this one's history.
+            const other = (
+                await getWorkOrders(await adminContext(origin))
+            ).find((wo) => wo.id !== DATA_CAPTURE);
+            assert(other !== undefined);
+            await withHeldRequests(
+                page,
+                `*/work-orders/${DATA_CAPTURE}/versions/*`,
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'workbox', 'id=' + other.id,
+                    ));
+                    await hold.fail(await hold.next());
+                    await page.ready('workbox');
+                    await page.until(
+                        FIXED_DAYS_STAND, 'the fixed days',
+                    );
+                    await stays(page, FIXED_DAYS_STAND, SETTLE_MS);
+                },
+            );
+        });
+    },
+);
