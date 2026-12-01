@@ -896,6 +896,34 @@ Off the critical path; each with its oracle.
   import graph stays free of `node:`, and `./bin/test`
   measured the same way takes at most 0.86 of its time
   before
+- The Workbox GETs one history for every work order to
+  color its rows. Once the first lists paint,
+  `loadStepTimes` (`web-app/workbox/index.ts:368`) asks
+  `getStepTimes` (`web-app/app/workbox-step-times.ts:58`)
+  for each step's usual time, and that issues one
+  `work-orders/:id/versions/` GET for every work order
+  of each flow that has an open row (`:69`), archived
+  ones included. Measured in Chrome on the mock seed,
+  2026-11-30: one load made 182 API requests, 146 of
+  them those GETs, so the count grows with every work
+  order a flow has ever had. The GETs are asynchronous:
+  they start after the paint and run together, and the
+  page is ready without them, so a slow answer delays
+  only the tint. Flow Statistics GETs the same way
+  (`web-app/app/flow-stats.ts:60`), on a page opened
+  far less often. The answer is held in a module-level
+  `stepTimes` (`web-app/workbox/index.ts:126`) that no
+  change notice refreshes, and only the first lists
+  paint asks for it (`:360`), so a first lists GET that
+  fails or is superseded leaves the rows on the fixed
+  days for the life of the page. Bounding it wants its
+  own design: GETs bounded to the stats window, or one
+  aggregate the server derives from the ledger. Oracle:
+  a Layer 2 test counts the requests one Workbox load
+  makes on the mock seed and finds a number that does
+  not grow with a flow's archived work orders; a second
+  fails the first lists GET, answers its retry, and
+  finds the rows marked by their steps' usual times
 
 ## Later work
 
