@@ -7898,7 +7898,10 @@ K30 only describes.
        tests/record-address.test.ts 'naming a record keeps
        the other parameters'; tests/browser/records.test.ts
        'with no records the empty state takes the page';
-       exploratory — the modified click's new tab
+       tests/browser/records.test.ts 'a card's title links
+       to the Records page with its id' (decides where the
+       link leads); exploratory — the modified click's new
+       tab
 - [ ] **R24 — An open form keeps its record.** Press
   Edit, then click another record's card. PASS: a toast
   reads "Save or cancel your changes first" and the form

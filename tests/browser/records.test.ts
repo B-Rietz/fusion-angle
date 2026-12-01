@@ -539,3 +539,21 @@ Deno.test('an open instance form keeps its record', async () => {
         assertStrictEquals(await addressId(page), null);
     });
 });
+
+// Where a modified click, which the page leaves to the
+// browser, leads.
+Deno.test(
+    'a card\'s title links to the Records page with its id',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const second = await secondRecord(origin);
+            await openRecords(page, origin);
+            const link = new URL(await page.evaluate<string>(
+                `document.querySelector(`
+                + `'${card(second)} a[href]').href`,
+            ));
+            assert(link.pathname.endsWith('/records/index.html'));
+            assertStrictEquals(link.searchParams.get('id'), second);
+        });
+    },
+);
