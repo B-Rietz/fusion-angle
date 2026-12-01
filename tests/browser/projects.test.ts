@@ -753,6 +753,70 @@ Deno.test(
     },
 );
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list, picking a card scrolls to its project',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openProjects(page, origin);
+            const [, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(second !== undefined);
+            const panelTop = `document.getElementById(`
+                + `'project-panel').getBoundingClientRect().top`;
+            await page.evaluate(
+                `document.querySelector('${card(second)}')`
+                + `.scrollIntoView({ block: 'center' })`,
+            );
+            assert(await page.evaluate<boolean>(
+                `${panelTop} > innerHeight`,
+            ));
+            await page.click(card(second));
+            await untilPanelHolds(page, second);
+            // In view, and clear of the sticky top header.
+            assert(
+                await page.until<boolean>(
+                    `${panelTop} >= ${TOP_HEADER_PX}`
+                    + ` && ${panelTop} < innerHeight`,
+                    'the project in view under the header',
+                ),
+            );
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus and Enter opens',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openProjects(page, origin);
+            const [first, second] = await page.evaluate<string[]>(
+                CARD_IDS,
+            );
+            assert(first !== undefined && second !== undefined);
+            await focusCard(page, first);
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second)));
+            assertStrictEquals(
+                await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+                first,
+            );
+            assertStrictEquals(await addressId(page), null);
+            await page.key('Enter');
+            await untilPanelHolds(page, second);
+            assertStrictEquals(await addressId(page), second);
+        });
+    },
+);
+
 Deno.test('a repaint keeps focus on its card', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         await openProjects(page, origin);

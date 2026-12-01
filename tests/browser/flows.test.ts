@@ -486,6 +486,64 @@ Deno.test(
     },
 );
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list a card click scrolls to the open flow',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openFlows(page, origin);
+            const top = edgeOf('#flow-panel', 'top');
+            assert(
+                await page.evaluate<boolean>(`${top} >= innerHeight`),
+                'the open flow starts below the fold',
+            );
+            await page.click(
+                '#flow-list > [data-flow-card]:nth-child(2) .flex-fill',
+            );
+            // In view, and clear of the sticky top header.
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= ${TOP_HEADER_PX}`
+                + ` && t < innerHeight; })()`,
+                'the open flow in view under the header',
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus only',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openFlows(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await untilPanelNames(page, first[1]);
+            await page.evaluate(
+                `document.querySelector('[data-flow-card=`
+                + `"${first[0]}"] h3 a').focus()`,
+            );
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second[0])));
+            assertStrictEquals(await addressId(page), null);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_NAME), first[1],
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, second[1]);
+            assertStrictEquals(await addressId(page), second[0]);
+        });
+    },
+);
+
 Deno.test(
     'the open flow\'s heading stays in view while the rest'
     + ' scrolls',

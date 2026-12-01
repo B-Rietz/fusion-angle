@@ -656,6 +656,64 @@ async () => {
     });
 });
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER_WIDTH = 900;
+const UNDER_HEIGHT = 600;
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test('under the list picking a card scrolls to its record',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        let last = '';
+        for (const [at, name] of FOLD_FILLING_NAMES.entries()) {
+            last = await recordNamed(
+                origin, name, 1_000_000 + at,
+            );
+        }
+        await page.setViewport(UNDER_WIDTH, UNDER_HEIGHT, false);
+        await openRecords(page, origin);
+        assert(
+            await page.evaluate<boolean>(
+                `${PANEL_TOP} >= innerHeight`,
+            ),
+            'the panel starts below the fold',
+        );
+        await press(page, card(last));
+        await untilPanelNames(page, 'Shape Four');
+        // In view, and clear of the sticky top header.
+        assert(await page.until<boolean>(
+            `(() => { const t = ${PANEL_TOP};`
+            + ` return t >= ${TOP_HEADER_PX}`
+            + ` && t < innerHeight; })()`,
+            'the panel in view under the header',
+        ));
+    });
+});
+
+Deno.test('under the list the arrow keys move focus only',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const second = await secondRecord(origin);
+        await page.setViewport(UNDER_WIDTH, UNDER_HEIGHT, false);
+        await openRecords(page, origin);
+        await page.evaluate(
+            `document.querySelector('${card(SEED_RECORD_TYPE_ID)}`
+            + ` a[href]').focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+        assertStrictEquals(await addressId(page), null);
+        assertStrictEquals(
+            await page.evaluate<string>(PANEL_NAME),
+            'Customer Profile',
+        );
+        await page.key('Enter');
+        await untilPanelNames(page, SECOND_NAME);
+    });
+});
+
 const SM = 640;
 const PANEL_WIDTH = width('#record-panel');
 const COLUMN_TRACKS = `getComputedStyle(document.querySelector(`

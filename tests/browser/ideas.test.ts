@@ -702,3 +702,67 @@ Deno.test('the reorder handle keeps its arrow keys', async () => {
         );
     });
 });
+
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER = { width: 900, height: 600 };
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test(
+    'under the list a card click scrolls to the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openIdeas(page, origin);
+            const top = `document.getElementById('idea-panel')`
+                + `.getBoundingClientRect().top`;
+            assert(
+                await page.evaluate<boolean>(
+                    `${top} >= innerHeight`,
+                ),
+                'the panel starts below the fold',
+            );
+            const [, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await page.click(
+                `[data-idea-card="${second[0]}"] .flex-fill`,
+            );
+            // In view, and clear of the sticky top header.
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= ${TOP_HEADER_PX}`
+                + ` && t < innerHeight; })()`,
+                'the panel in view under the header',
+            ));
+            assert(await isCurrent(page, second[0]));
+        });
+    },
+);
+
+Deno.test(
+    'under the list the arrow keys move focus only',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(UNDER.width, UNDER.height, false);
+            await openIdeas(page, origin);
+            const [first, second] = await page.evaluate<[Card, Card]>(
+                FIRST_CARDS,
+            );
+            await page.evaluate(
+                `document.querySelector(`
+                + `'[data-idea-card="${first[0]}"] h3 a').focus()`,
+            );
+            await page.key('ArrowDown');
+            assert(await page.evaluate<boolean>(cardFocused(second[0])));
+            assertStrictEquals(await addressId(page), null);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), first[1],
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, second[1]);
+            assertStrictEquals(await addressId(page), second[0]);
+        });
+    },
+);

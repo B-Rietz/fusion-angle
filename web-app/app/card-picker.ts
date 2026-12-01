@@ -5,12 +5,22 @@ import { showToast } from './toast.ts';
 
 // Said when a pick finds an open form holding the panel.
 const EDITING_NOTICE = 'Save or cancel your changes first';
-// Under this width every page's panel sits under its list.
-const PANEL_UNDER_QUERY = '(max-width: 767px)';
 // A card's title link, which holds focus for its card.
 const TITLE_LINK = 'a[href]';
 // The reorder handle, whose arrow keys move its card.
 const REORDER_HANDLE = '.drag-handle';
+
+// A side's left and right edges, as the viewport sees them.
+export type Edges = {
+    readonly left: number;
+    readonly right: number;
+};
+
+// Whether a panel sits under its list: beside it, the panel
+// starts at or past the list's right edge.
+export function isUnder(list: Edges, panel: Edges): boolean {
+    return panel.left < list.right;
+}
 
 // What binds a picker to a page: its two sides, and what
 // only the page knows of the item its panel holds.
@@ -86,9 +96,13 @@ export class CardPicker {
     }
 
     // Whether the panel sits under the list, a scroll away
-    // from the card just picked.
+    // from the card just picked. The layout answers, so no
+    // breakpoint is named twice.
     panelIsUnder(): boolean {
-        return matchMedia(PANEL_UNDER_QUERY).matches;
+        return isUnder(
+            this.#picking.list.getBoundingClientRect(),
+            this.#picking.panel.getBoundingClientRect(),
+        );
     }
 
     // What a pick does on a page that opens one item at a

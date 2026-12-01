@@ -10,19 +10,20 @@
     gap: var(--space-6);
 }
 
-/* The phone's fixed header takes the top header's place.
-    Opening and closing scroll a side to the top: the margin
-    lands it below that header. */
+/* The phone's fixed header takes the top header's place. */
 @media (max-width: 767px) {
     .list-detail {
         --list-detail-header: var(--height-mobile-header);
     }
+}
 
-    .list-detail-list,
-    .list-detail-panel {
-        scroll-margin-top:
-            calc(var(--list-detail-header) + var(--space-2));
-    }
+/* A pick scrolls to a panel under its list, and closing one
+    scrolls back to the list: the margin lands either below
+    the page's header. */
+.list-detail-list,
+.list-detail-panel {
+    scroll-margin-top:
+        calc(var(--list-detail-header) + var(--space-2));
 }
 
 /* The card whose item the panel holds. */
