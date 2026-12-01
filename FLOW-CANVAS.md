@@ -51,9 +51,15 @@ consumed by `detail.ts` through
 sanctioned seam, no shared mutable state. After every
 commit the page pushes the committed interaction state
 back in the gesture context, so a gesture reduces from
-the committed camera. The page restores canvas focus
-after every rebuild in `update()` (`canvasFocusOf` /
-`restoreCanvasFocus`).
+the committed camera. The machine owns gesture state:
+the setter `bindInteractions` returns always takes the
+pushed context, but takes its interaction state only
+when neither the machine's state nor the pushed one is
+mid-gesture (dragging, connecting, selecting, or
+panning), because a pushed gesture state is the
+presenter's gesture-start snapshot. The page restores
+canvas focus after every rebuild in `update()`
+(`canvasFocusOf` / `restoreCanvasFocus`).
 
 ## Gesture rendering
 
