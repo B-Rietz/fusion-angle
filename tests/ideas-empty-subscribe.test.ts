@@ -59,7 +59,7 @@ function makeListStub(): {
     };
 }
 
-function makeCreateButtonStub(): {
+function makeHideableStub(): {
     classList: {
         add: (c: string) => void;
         remove: (c: string) => void;
@@ -104,9 +104,9 @@ Deno.test(
             string, unknown
         >;
         const listStub = makeListStub();
-        const createButton = makeCreateButtonStub();
+        const createButton = makeHideableStub();
         // The open idea's panel: the empty list hides it.
-        const panel = makeCreateButtonStub();
+        const panel = makeHideableStub();
         const win = {
             fusionAngleDataChannel: CHANNEL_NAME,
             addEventListener: () => {},

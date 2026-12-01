@@ -37,7 +37,7 @@ function makeListStub(): {
     };
 }
 
-function makeCreateButtonStub(): {
+function makeHideableStub(): {
     classList: {
         add: (c: string) => void;
         remove: (c: string) => void;
@@ -76,9 +76,9 @@ Deno.test(
         async () => {
         const g = globalThis as Record<string, unknown>;
         const listStub = makeListStub();
-        const createButton = makeCreateButtonStub();
+        const createButton = makeHideableStub();
         // The open idea's panel: the empty list hides it.
-        const panel = makeCreateButtonStub();
+        const panel = makeHideableStub();
         // After the first boot, the list element is gone:
         // the second init's $required throws before
         // loadInto ever runs. The error state renders into
