@@ -82,7 +82,6 @@ const RECORDED_ARCH: Record<typeof Deno.build.arch, string> = {
 
 // Detail pages whose URL must be scraped from a list page.
 const DETAIL_FROM_LIST: Record<string, string> = {
-    'idea-detail': 'ideas',
     'project-detail': 'projects',
     'flow-detail': 'flows',
     'record-detail': 'records',
@@ -197,6 +196,26 @@ function queryOf(url: string): string {
 
 // ── Login / discovery ──────
 
+async function discoverFirstIdeaId(
+    cdp: CdpClient,
+    baseUrl: string,
+): Promise<string> {
+    await pageNavigate(cdp, registryUrl(baseUrl, 'ideas'));
+    await waitPageReady(cdp, 'list ideas', PAGE_READY_MS);
+    const id = await evaluateJson<string | null>(
+        cdp,
+        `document.querySelector('[data-idea-card]')
+            ?.getAttribute('data-idea-card') ?? null`,
+    );
+    if (id === null || id.length === 0) {
+        throw new Error(
+            'Idea discovery failed on list page "ideas":'
+            + ' no [data-idea-card] found',
+        );
+    }
+    return id;
+}
+
 async function discoverDetailUrls(
     cdp: CdpClient,
     baseUrl: string,
@@ -209,9 +228,6 @@ async function discoverDetailUrls(
         }
         if (key === 'flow-stats') {
             needDetail.add('flow-detail');
-        }
-        if (key === 'idea-convert') {
-            needDetail.add('idea-detail');
         }
         if (
             key === 'identity-providers'
@@ -267,18 +283,14 @@ async function discoverDetailUrls(
             );
         }
     }
-    if (
-        pageKeys.includes('idea-convert')
-        || pageKeys.includes('idea-detail')
-    ) {
-        const ideaDetail = discovered['idea-detail'];
-        if (ideaDetail !== undefined) {
-            discovered['idea-convert'] = registryUrl(
-                baseUrl,
-                'idea-convert',
-                queryOf(ideaDetail),
-            );
-        }
+    // Ideas open beside their list, so the first card names
+    // the idea to convert.
+    if (pageKeys.includes('idea-convert')) {
+        discovered['idea-convert'] = registryUrl(
+            baseUrl,
+            'idea-convert',
+            'ideaId=' + await discoverFirstIdeaId(cdp, baseUrl),
+        );
     }
     const identityDetail =
         discovered['identity-detail'];

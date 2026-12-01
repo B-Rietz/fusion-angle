@@ -188,7 +188,7 @@ export async function init():
                     );
                     return;
                 }
-                navigateTo('ideas');
+                navigateTo('ideas', { id: ideaId });
             },
         );
 

@@ -77,6 +77,8 @@ Deno.test(
         const g = globalThis as Record<string, unknown>;
         const listStub = makeListStub();
         const createButton = makeCreateButtonStub();
+        // The open idea's panel: the empty list hides it.
+        const panel = makeCreateButtonStub();
         // After the first boot, the list element is gone:
         // the second init's $required throws before
         // loadInto ever runs. The error state renders into
@@ -100,6 +102,7 @@ Deno.test(
                     return listGone ? null : listStub;
                 }
                 if (sel === '.page-content') return listStub;
+                if (sel === '#idea-panel') return panel;
                 if (sel === '#create-idea-btn') {
                     return createButton;
                 }

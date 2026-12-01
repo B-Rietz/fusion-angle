@@ -16,7 +16,7 @@ const STARK_IDEA = 'YvOylAxOjQcgmNmsSoVBPQ';
 // Wayne's seeded approved idea, "Automated Report
 // Generation".
 const WAYNE_IDEA = 'WurwPqXxGtLhRAoCEcPzfQ';
-const WAYNE_IDEA_QUERY = 'ideaId=' + WAYNE_IDEA
+const WAYNE_IDEA_QUERY = 'id=' + WAYNE_IDEA
     + '&organization=' + ORGANIZATION_TWO;
 // A Wayne-only member of the seed.
 const WAYNE_MEMBER_EMAIL = 'mike.thompson@company.com';
@@ -76,14 +76,13 @@ Deno.test(
                 STARK_ORGANIZATION,
             );
             await page.navigate(registryUrl(
-                origin.baseUrl, 'idea-detail',
-                'ideaId=' + STARK_IDEA,
+                origin.baseUrl, 'ideas', 'id=' + STARK_IDEA,
             ));
-            await page.ready('idea-detail');
+            await page.ready('ideas');
             assertStrictEquals(
                 await page.evaluate<string>(
                     `new URLSearchParams(location.search)`
-                    + `.get('ideaId')`,
+                    + `.get('id')`,
                 ),
                 STARK_IDEA,
             );
@@ -106,7 +105,7 @@ Deno.test(
                 STARK_ORGANIZATION,
             );
             await page.navigate(registryUrl(
-                origin.baseUrl, 'idea-detail', WAYNE_IDEA_QUERY,
+                origin.baseUrl, 'ideas', WAYNE_IDEA_QUERY,
             ));
             await page.waitFor('[data-switch-organization-btn]');
             assert(await page.evaluate<boolean>(
@@ -129,7 +128,7 @@ Deno.test(
                 STARK_ORGANIZATION,
             );
             await page.click('[data-switch-organization-btn]');
-            await page.ready('idea-detail');
+            await page.ready('ideas');
             assertStrictEquals(
                 await page.evaluate<string>(ACTIVE_ORGANIZATION),
                 ORGANIZATION_TWO,
@@ -198,7 +197,7 @@ Deno.test(
                 () => true,
                 async (hold) => {
                     await page.navigate(registryUrl(
-                        origin.baseUrl, 'idea-detail',
+                        origin.baseUrl, 'ideas',
                         WAYNE_IDEA_QUERY,
                     ));
                     // The boot waits on the lookup, so while it

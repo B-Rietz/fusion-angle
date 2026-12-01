@@ -1,5 +1,5 @@
 import {
-    $, $required, getRequiredAttribute,
+    $, $$, $required, getRequiredAttribute,
     populateIcons,
 } from '../app/dom.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
@@ -19,6 +19,17 @@ import {
     iconPlus, iconLightbulb,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
+import { showToast } from '../app/toast.ts';
+import { getHref, putAddress } from
+    '../app/adapters/location.ts';
+import { ideaAddress } from '../app/idea-address.ts';
+import {
+    initIdeaPanel,
+    openIdea,
+    openIdeaId,
+    ideaIsEditing,
+    reloadIdea,
+} from './idea-panel.ts';
 import {
     getIdeas,
     getIdeaSubmissions,
@@ -50,19 +61,29 @@ const { signal } = createPageAbort();
 let ideaState: IdeaListState | null = null;
 let listEl: HTMLElement | null = null;
 let badgesEl: HTMLElement | null = null;
+let panelEl: HTMLElement | null = null;
 
-export async function init(): Promise<void> {
+const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
+const EDITING_NOTICE = 'Save or cancel your changes first';
+
+export async function init(
+    params?: Record<string, string>,
+): Promise<void> {
     const listen = bindCrossTab();
     const teamListEl = $required(
         '#ideas-list', document,
     );
+    panelEl = $required('#idea-panel', document);
+    // The named idea's read, so the page is ready once both
+    // sides have painted.
+    let opened: Promise<void> = Promise.resolve();
 
     const ctx = sessionContext();
     await loadInto({
         container: teamListEl,
         skeleton: buildSkeleton('card-list', 4),
         fetch: () => getIdeas(ctx),
-        retry: init,
+        retry: () => init(params),
         emptyState: {
             icon: iconLightbulb(ICON_SIZE['2xl'], ''),
             title: 'No Ideas Yet',
@@ -75,6 +96,7 @@ export async function init(): Promise<void> {
                 href: 'create.html',
             },
             onEmpty: () => {
+                panelEl?.classList.add('hidden');
                 $(
                     '#create-idea-btn', document,
                 )?.classList.add('hidden');
@@ -90,9 +112,11 @@ export async function init(): Promise<void> {
                 );
             },
         },
-        onData: ideas => onIdeasLoaded(
-            ideas, teamListEl,
-        ),
+        onData: ideas => {
+            opened = onIdeasLoaded(
+                ideas, teamListEl, params,
+            );
+        },
     });
 
     populateIcons([
@@ -105,6 +129,7 @@ export async function init(): Promise<void> {
             () => navigateTo('idea-create'),
             { signal },
         );
+    await opened;
 }
 
 // Each card's submission lands on its own read after the
@@ -162,10 +187,13 @@ function paintSubmission(
     }
 }
 
+// The address names the idea to open; with none named, or
+// one no longer listed, the first card opens.
 function onIdeasLoaded(
     ideas: Idea[],
     teamListEl: HTMLElement,
-): void {
+    params: Record<string, string> | undefined,
+): Promise<void> {
     // The button is static markup: the empty render hides it
     // (onEmpty) and a populated one shows it again, so the
     // empty→populated re-init keeps its CTA.
@@ -176,6 +204,9 @@ function onIdeasLoaded(
     badgesEl = $(
         '#status-badges', document,
     );
+    const panel = $required('#idea-panel', document);
+    panel.classList.remove('hidden');
+    initIdeaPanel(panel, signal);
 
     rerenderIdeas();
     fillSubmissions(ideas);
@@ -190,17 +221,7 @@ function onIdeasLoaded(
         { signal },
     );
 
-    subscribeIdeaChanges(async () => {
-        if (!ideaState || !listEl) return;
-        const updated = await getIdeas(
-            sessionContext(),
-        );
-        ideaState = applyIdeaListUpdate(
-            ideaState, updated,
-        );
-        rerenderIdeas();
-        fillSubmissions(updated);
-    });
+    subscribeIdeaChanges(() => void refresh());
 
     initDragReorder(
         listEl,
@@ -230,6 +251,58 @@ function onIdeasLoaded(
             );
         },
     );
+
+    const named = params?.id;
+    const id = named !== undefined && isListed(named)
+        ? named
+        : firstCardId();
+    if (id === null) return Promise.resolve();
+    const opened = openIdea(id);
+    markOpenIdea();
+    return opened;
+}
+
+function isListed(id: string): boolean {
+    return ideaState?.ideas.some(i => i.idForLink() === id)
+        ?? false;
+}
+
+function firstCardId(): string | null {
+    if (!listEl) return null;
+    const card = $('[data-idea-card]', listEl);
+    return card === null
+        ? null
+        : getRequiredAttribute(card, 'data-idea-card');
+}
+
+// A write here or in another tab: list again, then read the
+// open idea again. An idea that has left the list, archived,
+// gives way to the first card, unless its form is open.
+async function refresh(): Promise<void> {
+    if (!ideaState || !listEl) return;
+    const updated = await getIdeas(
+        sessionContext(),
+    );
+    ideaState = applyIdeaListUpdate(
+        ideaState, updated,
+    );
+    rerenderIdeas();
+    fillSubmissions(updated);
+    const open = openIdeaId();
+    if (open !== null && isListed(open)) {
+        await reloadIdea();
+        return;
+    }
+    if (ideaIsEditing()) return;
+    const first = firstCardId();
+    if (first === null) {
+        panelEl?.replaceChildren();
+        return;
+    }
+    putAddress(ideaAddress(getHref(), first));
+    const opened = openIdea(first);
+    markOpenIdea();
+    await opened;
 }
 
 function rerenderIdeas(): void {
@@ -240,8 +313,24 @@ function rerenderIdeas(): void {
         presenter.renderBadges(badgesEl);
     }
     presenter.renderList(listEl);
+    markOpenIdea();
 }
 
+// The card whose idea the panel holds carries aria-current;
+// no other card does.
+function markOpenIdea(): void {
+    if (!listEl) return;
+    const openId = openIdeaId();
+    for (const card of $$('[data-idea-card]', listEl)) {
+        if (card.getAttribute('data-idea-card') === openId) {
+            card.setAttribute('aria-current', 'true');
+        } else {
+            card.removeAttribute('aria-current');
+        }
+    }
+}
+
+// A filter narrows the list only: the open idea stays open.
 function onBadgeClick(e: MouseEvent): void {
     if (
         !ideaState || !badgesEl || !listEl
@@ -261,15 +350,15 @@ function onBadgeClick(e: MouseEvent): void {
     rerenderIdeas();
 }
 
+// A plain click on a card opens its idea in the panel; a
+// modified click on its title follows the link, as any link
+// does. The card's Convert button goes to conversion.
 function onCardClick(e: MouseEvent): void {
     if (
         !(e.target instanceof Element)
     ) return;
-    // Real links navigate themselves, and
-    // the reorder handle is not navigation.
-    if (e.target.closest(
-        'a[href], .drag-handle',
-    )) return;
+    // The reorder handle is not navigation.
+    if (e.target.closest('.drag-handle')) return;
     const convertBtn = e.target
         .closest<HTMLElement>(
             '[data-idea-convert]',
@@ -280,18 +369,34 @@ function onCardClick(e: MouseEvent): void {
                 convertBtn,
                 'data-idea-convert',
             ),
-            from: 'list',
         });
         return;
     }
     const card = e.target.closest<HTMLElement>(
         '[data-idea-card]',
     );
-    if (card) {
-        navigateTo('idea-detail', {
-            ideaId: getRequiredAttribute(
-                card, 'data-idea-card',
-            ),
-        });
+    if (!card) return;
+    if (e.target.closest('a[href]') && isModified(e)) return;
+    e.preventDefault();
+    selectIdea(getRequiredAttribute(card, 'data-idea-card'));
+}
+
+// An open form is never dropped by picking another idea.
+function selectIdea(id: string): void {
+    if (id !== openIdeaId()) {
+        if (ideaIsEditing()) {
+            showToast(EDITING_NOTICE, 'info');
+            return;
+        }
+        void openIdea(id);
+        putAddress(ideaAddress(getHref(), id));
+        markOpenIdea();
     }
+    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
+        panelEl?.scrollIntoView({ block: 'start' });
+    }
+}
+
+function isModified(e: MouseEvent): boolean {
+    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 }

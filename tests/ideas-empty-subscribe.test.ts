@@ -105,6 +105,8 @@ Deno.test(
         >;
         const listStub = makeListStub();
         const createButton = makeCreateButtonStub();
+        // The open idea's panel: the empty list hides it.
+        const panel = makeCreateButtonStub();
         const win = {
             fusionAngleDataChannel: CHANNEL_NAME,
             addEventListener: () => {},
@@ -117,6 +119,7 @@ Deno.test(
             }),
             querySelector: (sel: string) => {
                 if (sel === '#ideas-list') return listStub;
+                if (sel === '#idea-panel') return panel;
                 if (sel === '#create-idea-btn') {
                     return createButton;
                 }

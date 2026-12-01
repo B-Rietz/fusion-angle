@@ -1,0 +1,203 @@
+import { assert, assertStrictEquals } from '@std/assert';
+import { handleRequest } from '../../api/api.ts';
+import { STARK_ORGANIZATION } from
+    '../../api/mock-data/seed-constants.ts';
+import { generateIdentifier } from
+    '../../shared/identifier.ts';
+import { apiRequest } from '../http-fixtures.ts';
+import {
+    adminToken,
+    useBrowser,
+    withAdminPage,
+    type Origin,
+    type Page,
+} from './fixtures.ts';
+import { registryUrl } from
+    '../../web-app/app/browser-drive.ts';
+
+const browser = useBrowser();
+const PANEL_TITLE = `document.querySelector(`
+    + `'#idea-panel h2')?.textContent.trim()`;
+
+// An idea of the given title, waiting for review.
+async function putIdeaInReview(
+    origin: Origin, title: string,
+): Promise<string> {
+    const ideaId = generateIdentifier();
+    const res = await handleRequest(origin.db, apiRequest({
+        method: 'PUT',
+        path: `/organizations/${STARK_ORGANIZATION}`
+            + `/ideas/${ideaId}`,
+        token: await adminToken(),
+        body: {
+            title,
+            position: 0,
+            problem_statement: 'p',
+            target_users: 't',
+            proposed_solution: 's',
+            expected_outcome: 'o',
+            success_metrics: 'm',
+            state: 'in_review',
+        },
+    }));
+    assertStrictEquals(res.status, 201);
+    return ideaId;
+}
+
+function addressId(page: Page): Promise<string | null> {
+    return page.evaluate<string | null>(
+        `new URLSearchParams(location.search).get('id')`,
+    );
+}
+
+async function openIdeas(
+    page: Page, origin: Origin, query = '',
+): Promise<void> {
+    await page.navigate(
+        registryUrl(origin.baseUrl, 'ideas', query),
+    );
+    await page.ready('ideas');
+    await page.waitFor('#idea-edit-btn');
+}
+
+function untilPanelNames(page: Page, title: string): Promise<unknown> {
+    return page.until(
+        `${PANEL_TITLE} === ${JSON.stringify(title)}`,
+        'the panel holds ' + title,
+    );
+}
+
+function isCurrent(page: Page, id: string): Promise<boolean> {
+    return page.evaluate<boolean>(
+        `document.querySelector('[data-idea-card="${id}"]')`
+        + `.getAttribute('aria-current') === 'true'`,
+    );
+}
+
+Deno.test(
+    'the ideas page opens the first idea beside the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const first = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card] h3')
+                    .textContent.trim()`,
+            );
+            await untilPanelNames(page, first);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-card]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '[data-idea-card][aria-current]').length`,
+                ),
+                1,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a card click opens its idea in the panel and names it'
+    + ' in the address',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // The second card: the first is already open.
+            const [id, title] = await page.evaluate<[string, string]>(
+                `(c => [c.getAttribute('data-idea-card'),
+                    c.querySelector('h3').textContent.trim()])(
+                    document.querySelectorAll('[data-idea-card]')[1])`,
+            );
+            await page.click(`[data-idea-card="${id}"] .flex-fill`);
+            await untilPanelNames(page, title);
+            assertStrictEquals(await addressId(page), id);
+            assert(await page.evaluate<boolean>(
+                `location.pathname.endsWith('/ideas/index.html')`,
+            ));
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'an open edit form keeps its idea when another card'
+    + ' is clicked',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Keep me');
+            await openIdeas(page, origin, 'id=' + id);
+            await page.waitFor('#idea-edit-btn');
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            const other = await page.evaluate<string>(
+                `[...document.querySelectorAll('[data-idea-card]')]
+                    .map(c => c.getAttribute('data-idea-card'))
+                    .find(c => c !== ${JSON.stringify(id)})`,
+            );
+            await page.click(
+                `[data-idea-card="${other}"] .flex-fill`,
+            );
+            await page.until(
+                `[...document.querySelectorAll('.toast')]
+                    .some(t => t.textContent.includes(
+                        'Save or cancel your changes first'))`,
+                'the notice',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `document.querySelector('#idea-edit-title')
+                        .value`,
+                ),
+                'Keep me',
+            );
+            assertStrictEquals(await addressId(page), id);
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'approving keeps the idea open in its new state',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Approve me');
+            await openIdeas(page, origin, 'id=' + id);
+            await untilPanelNames(page, 'Approve me');
+            await page.click('#approval-approve-btn');
+            await page.until(
+                `!!document.querySelector('#idea-convert-btn')`,
+                'the approved idea',
+            );
+            await untilPanelNames(page, 'Approve me');
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-convert=`
+                + `"${id}"]') !== null`,
+            ));
+            assertStrictEquals(await addressId(page), id);
+            assert(await page.evaluate<boolean>(
+                `location.pathname.endsWith('/ideas/index.html')`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the convert page\'s back button reopens the list on'
+    + ' its idea',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Return here');
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'idea-convert', 'ideaId=' + id,
+            ));
+            await page.ready('idea-convert');
+            await page.click('#convert-back-to-ideas');
+            await page.ready('ideas');
+            await untilPanelNames(page, 'Return here');
+            assertStrictEquals(await addressId(page), id);
+        });
+    },
+);

@@ -85,18 +85,6 @@ export const PAGE_REGISTRY: Record<
         cssBundles: ['pages-ideas'],
         loader: () => import('../ideas/index.ts'),
     },
-    'idea-detail': {
-        organizationScoped: true,
-        title: 'Idea Detail',
-        layout: 'sidebar',
-        sidebarKey: 'ideas',
-        sourceDir: 'ideas',
-        sourceFile: 'detail',
-        icon: iconLightbulb,
-        searchable: false,
-        cssBundles: ['pages-ideas'],
-        loader: () => import('../ideas/detail.ts'),
-    },
     'idea-create': {
         organizationScoped: true,
         title: 'Create Idea',

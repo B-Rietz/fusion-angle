@@ -974,7 +974,7 @@ Off the critical path; each with its oracle.
   concatenation (`'approval-send-back' + '-feedback'`),
   so a grep for the whole id finds not even the render,
   and `grep -rn "\-feedback'"` finds no read: the confirm path
-  (`web-app/ideas/detail.ts:292-309` → `transitionIdea`
+  (`web-app/ideas/idea-panel.ts:303-320` → `transitionIdea`
   → `postIdeaStateChange`) has no feedback parameter, so
   whatever a reviewer types is thrown away. No
   TEST-PLAN case claims the feedback survives. Oracle: a
@@ -1118,7 +1118,7 @@ Off the critical path; each with its oracle.
   (`RequestError.response`, `shared/http-errors.ts`),
   yet a page that holds a message
   and is refused keeps the stale head
-  (`web-app/ideas/detail.ts`, `web-app/ideas/index.ts`,
+  (`web-app/ideas/idea-panel.ts`, `web-app/ideas/index.ts`,
   `web-app/projects/detail.ts`,
   `web-app/projects/index.ts`,
   `web-app/records/detail.ts`,
@@ -1360,8 +1360,8 @@ Off the critical path; each with its oracle.
 
 ## Later work
 
-- Restore an archived idea. Archive on the idea detail
-  page is one-way: `ideaIsVisible`
+- Restore an archived idea. Archive in the Ideas
+  page's panel is one-way: `ideaIsVisible`
   (`shared/types.ts:1747`) drops `archived` from the
   list, and no page lists or reactivates an archived
   idea, where objectives have Reactivate. The PUT
@@ -2235,7 +2235,7 @@ Off the critical path; each with its oracle.
     `projects/detail.html?projectId=<id>` (E3) — Layer 1,
     a `buildPageUrl('project-detail', { projectId })`
     case in `tests/navigation.test.ts`, whose detail-page
-    cases name only `idea-detail` and `idea-create`
+    cases carry no `projectId`
   - The project detail page's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
