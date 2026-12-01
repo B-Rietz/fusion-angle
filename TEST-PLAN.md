@@ -1843,7 +1843,7 @@ the second organization.
 
 ### Header Sign-out
 
-- [ ] **B23** On any gated page (e.g. dashboard), click "Sign out", the last control in the header at top right (the mobile header's, below the mobile breakpoint); the sidebar, whose member chip names the person, carries none. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`), a revocation row is recorded, and the page navigates to `auth`; pressing Back to the protected page bounces again to `auth?return=`.
+- [ ] **B23** On any gated page (e.g. dashboard), click "Sign out", the last control in the header at top right (the mobile header's, below the mobile breakpoint); the sidebar, whose member chip names the person, carries none. PASS: the `refresh_token` cookie is cleared (`Set-Cookie` `Max-Age=0`), a revocation row is recorded, and the page navigates to `auth`; pressing Back to the protected page bounces again to `auth?return=`. The revocation is one stamp for the identity, so every other cookie jar signed in as it is refused at its next refresh: a pin below proves that, and this case does not drive it.
   Pin: tests/api-identity-token-revocations-self.test.ts
        'logout-everywhere success clears the refresh
        cookie' (the self-revoke PUT sign-out triggers
@@ -1856,7 +1856,13 @@ the second organization.
        tests/account-chrome-placement.test.ts 'Sign out
        is the last control in both headers' and 'Sign
        out leaves both sidebars' (decide where the
-       control sits); exploratory — the live
+       control sits);
+       tests/api-token-exchange-revocation.test.ts 'a
+       sign-out in one jar refuses the same
+       identity's refresh in another' (decides the
+       identity's one stamp refuses another jar's
+       live jti, in a refresh chain of its own, at
+       its next refresh); exploratory — the live
        navigation to `auth` and the Back-bounce
 - [ ] **B24** Open the app in two tabs (both signed in). Click "Sign out" in tab A, then trigger a fetch in tab B (navigate within it). PASS: tab B's next request 401s against the shared revocation ledger and bounces to `auth` — eventual cross-tab convergence, no corruption.
   Pin: tests/browser/two-jars.test.ts 'two tabs share
@@ -8776,9 +8782,24 @@ applies here.
   hold a live access token in memory until that
   navigation — that is the access-TTL covenant, not
   a failed cookie clear.)
+  The stamp is the identity's, not the jar's: a second
+  cookie jar signed in as the same identity is refused at
+  its next refresh too. A jar that still holds a live
+  access token keeps it until that refresh or the token's
+  expiry.
   Pin: tests/browser/two-jars.test.ts 'two tabs
        share the cookie; sign-out in one bounces
-       the other'; exploratory — the live
+       the other';
+       tests/api-token-exchange-revocation.test.ts 'a
+       sign-out in one jar refuses the same
+       identity's refresh in another' (decides a
+       second jar's refresh is refused by the
+       identity's stamp);
+       tests/api-token-gate.test.ts 'a
+       logout-everywhere does not kill a live access
+       token' (decides a live access token is still
+       admitted to a read after the identity's stamp);
+       exploratory — the live
        in-memory-access-token nuance before
        navigation
 

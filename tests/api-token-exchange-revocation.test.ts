@@ -8,7 +8,10 @@ import {
     type MemoryDbAdapter,
 } from '../api/db-memory.ts';
 import { PUT } from './in-page-facade.ts';
-import { postToken } from '../api/authentication.ts';
+import {
+    postToken,
+    type TokenResult,
+} from '../api/authentication.ts';
 import type { AuthMessagePairSeed } from '../api/message-pair.ts';
 import {
     mintAccessToken,
@@ -30,6 +33,9 @@ const USER_1 = generateIdentifier();
 const USER_2 = generateIdentifier();
 const ORGANIZATION_A = generateIdentifier();
 const LIVE_JTI = generateIdentifier();
+const LIVE_JTI_ISSUED_AT = '2019-01-01T00:00:00.000000Z';
+const JAR_A_JTI = generateIdentifier();
+const JAR_B_JTI = generateIdentifier();
 
 // A revoked-but-unexpired token must not be launderable into a
 // fresh valid pair by the token-exchange or refresh grants —
@@ -138,7 +144,7 @@ async function seedTokenRevocationPair(
         operationIdHeader());
 }
 
-async function revokedDb(): Promise<MemoryDbAdapter> {
+async function memberDb(): Promise<MemoryDbAdapter> {
     const db = memoryDbAdapter();
     await db.postSchemaCreation();
     await seedRootAdmin(db);
@@ -151,6 +157,11 @@ async function revokedDb(): Promise<MemoryDbAdapter> {
         db, 'AjdvjuECVZEgZoFajaIEkg', USER_1, 'member',
         '2020-01-01T00:00:00.000000Z',
     );
+    return db;
+}
+
+async function revokedDb(): Promise<MemoryDbAdapter> {
+    const db = await memberDb();
     // logout-everywhere as of now: every USER_1 token minted
     // before this stamp is dead.
     await seedTokenRevocationPair(
@@ -158,6 +169,42 @@ async function revokedDb(): Promise<MemoryDbAdapter> {
         , nowUtc(),
     );
     return db;
+}
+
+// A live issued jti of USER_1's in the ledger, in `chainId`'s
+// refresh chain. Seeded via the PUT route (not a raw store
+// write, Phase 13 Task 9: the row plane no longer receives
+// writes at all) — memberDb already grants
+// 'XXZruirZyAOoRpNxaDnpSA' admin, the role this route needs.
+async function seedLiveJti(
+    db: MemoryDbAdapter,
+    jti: string,
+    chainId: string,
+): Promise<void> {
+    await PUT(db, 'identities/' + USER_1 + '/tokens/' + jti, {
+        jti, identity_id: USER_1,
+        action: 'issued', chain_id: chainId,
+        at: LIVE_JTI_ISSUED_AT,
+    }, await devToken(),
+        operationIdHeader());
+}
+
+// The refresh grant on the cookie a jar holding `jti` sends.
+async function refreshWith(
+    db: MemoryDbAdapter,
+    jti: string,
+): Promise<TokenResult> {
+    const iat = Math.floor(Date.parse(LIVE_JTI_ISSUED_AT) / 1000);
+    const token = await mintAccessToken({
+        aud: TOKEN_AUDIENCE,
+        sub: USER_1, roles: [], name: 'X',
+        iat, ttlSeconds: 10_000_000_000, jti,
+    });
+    return postToken(db, {
+        grant_type: 'refresh',
+    }, tokenRequestSeed(), grantRequest(
+        undefined, 'refresh_token=' + token,
+    ));
 }
 
 Deno.test('token-exchange rejects a logged-out subject token',
@@ -274,33 +321,37 @@ Deno.test('refresh on a logged-out but live jti is the'
     // A LIVE issued jti in the ledger: without the
     // logout-everywhere stamp this would rotate cleanly, so
     // the ONLY thing that can reject it is the revoked-through
-    // branch — pinning that branch, not the reuse path. Seeded
-    // via the PUT route (not a raw store write, Phase 13 Task 9:
-    // the row plane no longer receives writes at all) — revokedDb
-    // already grants 'XXZruirZyAOoRpNxaDnpSA' admin, the role this route
-    // needs.
-    await PUT(db, 'identities/' + USER_1
-        + '/tokens/' + LIVE_JTI, {
-        jti: LIVE_JTI, identity_id: USER_1,
-        action: 'issued', chain_id: 'WeXjAaAxGSpLpamfEuvcww',
-        at: '2019-01-01T00:00:00.000000Z',
-    }, await devToken(),
-        operationIdHeader());
-    const iat = Math.floor(
-        Date.parse('2019-01-01T00:00:00.000000Z') / 1000);
-    const token = await mintAccessToken({
-        aud: TOKEN_AUDIENCE,
-        sub: USER_1, roles: [], name: 'X',
-        iat, ttlSeconds: 10_000_000_000, jti: LIVE_JTI,
-    });
-    const res = await postToken(db, {
-        grant_type: 'refresh',
-    }, tokenRequestSeed(), grantRequest(
-        undefined, 'refresh_token=' + token,
-    ));
+    // branch — pinning that branch, not the reuse path.
+    await seedLiveJti(db, LIVE_JTI, 'WeXjAaAxGSpLpamfEuvcww');
+    const res = await refreshWith(db, LIVE_JTI);
     assertStrictEquals(res.ok, false);
     if (!res.ok) {
         assertStrictEquals(res.status, 401);
         assertStrictEquals(res.error, 'token revoked');
+    }
+});
+
+// Two jars are two sign-ins: each holds its own jti in its own
+// refresh chain, so nothing jar A's sign-out could do to a
+// chain reaches jar B. Only the identity-wide stamp does.
+Deno.test("a sign-out in one jar refuses the same"
+    + " identity's refresh in another", async () => {
+    // Control: unrevoked, jar B's token refreshes.
+    const live = await memberDb();
+    await seedLiveJti(live, JAR_B_JTI, generateIdentifier());
+    assertStrictEquals(
+        (await refreshWith(live, JAR_B_JTI)).ok, true);
+
+    const db = await memberDb();
+    await seedLiveJti(db, JAR_A_JTI, generateIdentifier());
+    await seedLiveJti(db, JAR_B_JTI, generateIdentifier());
+    // Jar A signs out: one stamp, for the identity.
+    await seedTokenRevocationPair(
+        db, generateIdentifier(), USER_1, nowUtc());
+    const refused = await refreshWith(db, JAR_B_JTI);
+    assertStrictEquals(refused.ok, false);
+    if (!refused.ok) {
+        assertStrictEquals(refused.status, 401);
+        assertStrictEquals(refused.error, 'token revoked');
     }
 });
