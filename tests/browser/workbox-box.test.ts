@@ -975,6 +975,29 @@ Deno.test(
     },
 );
 
+Deno.test('a bell\'s repaint leaves focus in the box', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        await openRow(page, DATA_CAPTURE);
+        const claim = `document.getElementById(`
+            + `'work-order-claim-btn')`;
+        await page.evaluate(
+            `(() => { const b = ${claim}; b.focus();`
+            + ` b.dataset.painted = 'before'; })()`,
+        );
+        await ringBells(page);
+        await page.until(
+            `(() => { const b = ${claim}; return b !== null`
+            + ` && b.dataset.painted === undefined; })()`,
+            'the box repainted',
+        );
+        assertStrictEquals(
+            await page.evaluate<string>(FOCUSED_ID),
+            'work-order-box',
+        );
+    });
+});
+
 const FIRST_ROWS = `[...document.querySelectorAll(`
     + `'[data-work-order-card]')].slice(0, 2)`
     + `.map(c => c.dataset.workOrderCard)`;

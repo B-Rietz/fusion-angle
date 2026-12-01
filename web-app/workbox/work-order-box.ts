@@ -14,6 +14,7 @@ import {
     type WorkOrderTab,
 } from '../app/presenters/index.ts';
 import { initTabs } from '../app/dialog.ts';
+import { repaintPanel } from '../app/card-picker.ts';
 import {
     INSTANCE_CONFLICT_NOTICE,
 } from '../app/presenters/record-detail.ts';
@@ -180,16 +181,14 @@ export class WorkOrderBox {
         this.#openId = null;
         this.#read = null;
         this.#conflictNotice = null;
-        const held = this.#el.contains(document.activeElement);
         this.#rememberTab();
-        setHtml(this.#el, buildWorkOrderBoxEmpty());
         // Focus the box held went with the content: it moves
         // to the box, which no repaint replaces. Focus the
         // person moved elsewhere while the page closed the
         // box stays there.
-        if (held) {
-            this.#el.focus({ preventScroll: true });
-        }
+        repaintPanel(this.#el, () => {
+            setHtml(this.#el, buildWorkOrderBoxEmpty());
+        });
         this.#events.opened(null, by);
     }
 
@@ -243,13 +242,11 @@ export class WorkOrderBox {
     ): Promise<void> {
         this.#sequence += 1;
         const sequence = this.#sequence;
-        const held = this.#el.contains(document.activeElement);
         this.#rememberTab();
-        setHtml(this.#el, buildWorkOrderBoxLoading());
         // Focus the box held stays in it while it loads.
-        if (held) {
-            this.#el.focus({ preventScroll: true });
-        }
+        repaintPanel(this.#el, () => {
+            setHtml(this.#el, buildWorkOrderBoxLoading());
+        });
         // A work order opens at its top, wherever the box's
         // own scroll left the last one.
         this.#el.scrollTop = 0;
@@ -344,12 +341,16 @@ export class WorkOrderBox {
             && this.#el.contains(focused)
             ? focused.dataset['tab']
             : undefined;
-        setHtml(this.#el, page);
-        initTabs('[data-tab]', '.tab-panel', 'active');
-        if (heldTab !== undefined) {
-            $(`[data-tab="${heldTab}"]`, this.#el)
-                ?.focus({ preventScroll: true });
-        }
+        // A tab that held focus hands it to the tab painted
+        // in its place; any other control, to the box.
+        repaintPanel(this.#el, () => {
+            setHtml(this.#el, page);
+            initTabs('[data-tab]', '.tab-panel', 'active');
+            if (heldTab !== undefined) {
+                $(`[data-tab="${heldTab}"]`, this.#el)
+                    ?.focus({ preventScroll: true });
+            }
+        });
     }
 
     // The tab the person left showing: read off the page
