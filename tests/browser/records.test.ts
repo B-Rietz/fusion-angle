@@ -718,11 +718,48 @@ const SM = 640;
 const PANEL_WIDTH = width('#record-panel');
 const COLUMN_TRACKS = `getComputedStyle(document.querySelector(`
     + `'.list-detail')).gridTemplateColumns.split(' ').length`;
-const EDIT_ROW_TRACKS = `getComputedStyle(document.querySelector(`
-    + `'.record-attribute-edit-row')).gridTemplateColumns`
-    + `.split(' ').length`;
-const STACKED_TRACKS = 2;
-const ONE_ROW_TRACKS = 5;
+
+// Every attribute's name, type, and remove button share one line,
+// the types and remove buttons line up from row to row, a select's
+// options and the constraints sit under that line, and no row is
+// wider than the editor. Answers 'ok' or what is out of line.
+const EDIT_ROWS_LINED_UP = `(() => {
+    const rows = [...document.querySelectorAll(
+        '.record-attribute-edit-row')];
+    if (rows.length < 2) return 'fewer than two rows';
+    const part = (row, action) => row.querySelector(
+        ':scope > [data-action="' + action + '"]')
+        .getBoundingClientRect();
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    const typeLeft = part(rows[0], 'attribute-type').left;
+    const removeLeft = part(rows[0], 'remove-attribute').left;
+    for (const [i, row] of rows.entries()) {
+        const name = part(row, 'attribute-name');
+        const type = part(row, 'attribute-type');
+        const remove = part(row, 'remove-attribute');
+        const middle = remove.top + remove.height / 2;
+        if (!near(name.top, type.top)
+            || middle < name.top || middle > name.bottom) {
+            return 'row ' + i + ' breaks its first line';
+        }
+        if (!near(type.left, typeLeft)
+            || !near(remove.left, removeLeft)) {
+            return 'row ' + i + ' is out of line';
+        }
+        for (const below of row.querySelectorAll(
+            ':scope > [data-action="attribute-options"],'
+            + ' :scope > .record-constraint-list')) {
+            const box = below.getBoundingClientRect();
+            if (box.height > 0 && box.top < name.bottom) {
+                return 'row ' + i + ' sets its details beside its name';
+            }
+        }
+        if (row.scrollWidth > row.clientWidth) {
+            return 'row ' + i + ' overflows';
+        }
+    }
+    return 'ok';
+})()`;
 
 async function editWithSidebarCollapsed(
     page: Page, origin: Origin, viewportWidth: number,
@@ -740,8 +777,8 @@ async function editWithSidebarCollapsed(
 }
 
 Deno.test(
-    'an attribute\'s editor stacks in a narrow panel beside'
-    + ' the list',
+    'an attribute\'s editor lines up its rows in a narrow panel'
+    + ' beside the list',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await editWithSidebarCollapsed(page, origin, 1152);
@@ -752,28 +789,27 @@ Deno.test(
                 await page.evaluate<number>(COLUMN_TRACKS), 2,
             );
             assertStrictEquals(
-                await page.evaluate<number>(EDIT_ROW_TRACKS),
-                STACKED_TRACKS,
+                await page.evaluate<string>(EDIT_ROWS_LINED_UP), 'ok',
             );
         });
     },
 );
 
-Deno.test('an attribute\'s editor stacks on a phone', async () => {
+Deno.test('an attribute\'s editor lines up its rows on a phone',
+async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, true);
         await openRecords(page, origin);
         await press(page, '#record-edit-btn');
         await page.waitFor('.record-attribute-edit-row');
         assertStrictEquals(
-            await page.evaluate<number>(EDIT_ROW_TRACKS),
-            STACKED_TRACKS,
+            await page.evaluate<string>(EDIT_ROWS_LINED_UP), 'ok',
         );
     });
 });
 
 Deno.test(
-    'an attribute\'s editor keeps one row in a wide panel',
+    'an attribute\'s editor lines up its rows in a wide panel',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await editWithSidebarCollapsed(page, origin, 1440);
@@ -781,16 +817,15 @@ Deno.test(
                 `${PANEL_WIDTH} >= ${SM}`, 'a panel of sm or more',
             );
             assertStrictEquals(
-                await page.evaluate<number>(EDIT_ROW_TRACKS),
-                ONE_ROW_TRACKS,
+                await page.evaluate<string>(EDIT_ROWS_LINED_UP), 'ok',
             );
         });
     },
 );
 
 Deno.test(
-    'with the sidebar open an attribute\'s editor stacks in a'
-    + ' wide panel',
+    'with the sidebar open an attribute\'s editor lines up its'
+    + ' rows in a wide panel',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await page.setViewport(1440, 800, false);
@@ -801,8 +836,7 @@ Deno.test(
                 `${PANEL_WIDTH} >= ${SM}`, 'a panel of sm or more',
             );
             assertStrictEquals(
-                await page.evaluate<number>(EDIT_ROW_TRACKS),
-                STACKED_TRACKS,
+                await page.evaluate<string>(EDIT_ROWS_LINED_UP), 'ok',
             );
         });
     },

@@ -8450,11 +8450,12 @@ K30 only describes.
   list sits above the record, and there picking a card
   scrolls to the record, clear of the page's header, at
   900 wide as on a phone.
-  Press Edit with the sidebar collapsed at 1152 wide, and
-  on a phone. PASS: each attribute's editor stacks its
-  fields two to a row. Collapsed at 900 and 1440 wide,
-  PASS: each editor lies on one row. With the sidebar
-  open it stacks at every width.
+  Press Edit with the sidebar collapsed at 900, 1152 and
+  1440 wide, with it open at 1440, and on a phone. PASS:
+  each attribute's name, type, and remove button share
+  one line; the types and remove buttons line up from
+  row to row; a select's options and the constraints sit
+  under that line; every option line shows.
   Pin: tests/browser/records.test.ts 'the record heading
        stays while the panel scrolls';
        tests/browser/records.test.ts 'the records page
@@ -8465,13 +8466,14 @@ K30 only describes.
        tests/browser/records.test.ts 'under the list
        picking a card scrolls to its record';
        tests/browser/records.test.ts 'an attribute's
-       editor stacks in a narrow panel beside the list',
-       'an attribute's editor stacks on a phone', 'an
-       attribute's editor keeps one row in a wide panel'
-       (1440 wide), and 'with the sidebar open an
-       attribute's editor stacks in a wide panel' (1440
-       wide); exploratory — the list above the record
-       below 1024, and the editor at 900 collapsed
+       editor lines up its rows in a narrow panel beside
+       the list', 'an attribute's editor lines up its rows
+       on a phone', 'an attribute's editor lines up its
+       rows in a wide panel' (1440 wide), and 'with the
+       sidebar open an attribute's editor lines up its
+       rows in a wide panel' (1440 wide); exploratory —
+       the list above the record below 1024, the editor
+       at 900 collapsed, and every option line showing
 
 - [ ] **R26 — Arrow keys.** Click a card, then press
   Down and Up. PASS: focus and the open record move one

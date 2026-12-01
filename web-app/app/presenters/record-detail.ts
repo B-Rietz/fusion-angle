@@ -818,7 +818,7 @@ export class RecordDetailEditPresenter {
             return html``;
         }
         return html`<textarea
-            class="input input-sm"
+            class="textarea"
             data-action="attribute-options"
             rows="2"
             placeholder="Options (one per line)"

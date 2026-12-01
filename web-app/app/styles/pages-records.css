@@ -27,24 +27,42 @@
     overflow-wrap: anywhere;
 }
 
+/* One layout at every width: name, type and remove share the
+    first line, lined up from row to row whatever the type. A
+    select's options and the constraints sit full width under
+    the name and type. */
 .record-attribute-edit-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
+    grid-template-columns:
+        minmax(0, 1fr) 7.5rem auto;
+    align-items: center;
+    column-gap: 0.5rem;
+    padding: 0.75rem 0;
     border-bottom: 1px solid
         hsl(var(--border));
 }
 
-/* Collapsed, the sidebar leaves the panel sm or wider in these
-    ranges; open, it keeps the panel under sm up to 1367px. */
-@media (min-width: 768px) and (max-width: 1023px),
-    (min-width: 1280px) {
-    html.sidebar-collapsed .record-attribute-edit-row {
-        grid-template-columns:
-            1.2fr 0.8fr 1.5fr 1.5fr auto;
-    }
+.record-attribute-edit-row > [data-action="attribute-name"] {
+    grid-area: 1 / 1;
+}
+
+.record-attribute-edit-row > [data-action="attribute-type"] {
+    grid-area: 1 / 2;
+}
+
+.record-attribute-edit-row > [data-action="remove-attribute"] {
+    grid-area: 1 / 3;
+}
+
+.record-attribute-edit-row > [data-action="attribute-options"],
+.record-attribute-edit-row > .record-constraint-list {
+    grid-column: 1 / 3;
+    margin-top: 0.5rem;
+}
+
+/* Types that take no constraints leave the list empty. */
+.record-constraint-list:not(:has(*)) {
+    display: none;
 }
 
 .record-attribute-pending-row {
@@ -57,19 +75,23 @@
 .record-constraint-list {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-}
-
-.record-constraint-row {
-    display: grid;
-    grid-template-columns:
-        auto 1fr auto;
-    align-items: center;
     gap: 0.5rem;
 }
 
+/* A fixed label column keeps regex, range_min and range_max
+    values lined up. */
+.record-constraint-row {
+    display: grid;
+    grid-template-columns:
+        5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Sized to its label, not stretched across the row. */
 .record-constraint-add {
-    margin-top: 0.25rem;
+    max-width: 12rem;
 }
 
 .record-bound-flows,
