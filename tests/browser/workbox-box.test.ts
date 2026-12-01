@@ -143,6 +143,13 @@ async function openWorkbox(
         + `.length > 0`,
         'available cards',
     );
+    // The step times read every history once; holds on a
+    // versions GET wait until they have.
+    await page.until(
+        `document.querySelector('[data-step-times="known"]')`
+        + ` !== null`,
+        'the step times',
+    );
 }
 
 async function untilBoxHolds(
@@ -813,7 +820,8 @@ async function staleTheBoxHead(origin: Origin): Promise<void> {
 }
 
 // The box's re-reads of DATA_CAPTURE start with its
-// versions GET; nothing else on the page asks for one.
+// versions GET; past openWorkbox nothing else on the page
+// asks for one.
 function holdBoxReads(
     page: Page, fn: (hold: RequestHold) => Promise<void>,
 ): Promise<void> {

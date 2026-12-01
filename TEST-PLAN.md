@@ -5273,11 +5273,14 @@ all-see-all as the default.
        with no live claim answers the head'
 - [ ] **WB34 — Waiting legend.** Navigate to
   `workbox/`. PASS: above the lists one legend shows a
-  red swatch, "Waiting 30+ days", and an amber swatch,
-  "Waiting 14–29 days", in the same tints as the waiting
-  rows; the lists have no group headings and the rows
-  keep their oldest-first order. Type in the search box.
-  PASS: the legend stays and the matches keep their
+  red swatch, "Much slower than usual", an amber swatch,
+  "Slower than usual", in the same tints as the waiting
+  rows, on one line at 1280×800; hovering it says rows
+  are compared with each step's usual time over the last
+  90 days, and that a step with under 10 visits uses 14
+  and 30 days; the lists have no group headings and the
+  rows keep their oldest-first order. Type in the search
+  box. PASS: the legend stays and the matches keep their
   best-match order.
   Pin: tests/presenter-workbox-inbox.test.ts 'one legend
        above the lists explains the row tints';
@@ -5310,17 +5313,34 @@ all-see-all as the default.
        counts the rows it draws'; exploratory — the
        painted tones and column widths
 - [ ] **WB31 — Waiting rows.** Navigate to
-  `workbox/`. PASS: an open row that last moved 30 or
-  more days ago is tinted in the error tone, one that
-  last moved 14 to 29 days ago in the warning tone, and
-  a newer one is untinted; each tinted row's age is bold
-  in the same tone. Rows under "Archived by Me" are
-  never tinted.
-  Pin: tests/presenter-workbox-inbox.test.ts 'a row waits
-       from 14 days and is late from 30';
+  `workbox/` and wait for the lists to settle. PASS: an
+  open row whose step has 10 or more visits in the last
+  90 days is tinted in the warning tone once it has
+  waited longer than that step's mean time plus one
+  standard deviation, and in the error tone past two;
+  hovering its age shows "Usual time at <step>: <time>".
+  A row whose step has fewer visits is tinted from 14 and
+  30 days instead, and its age's tooltip says there is
+  too little history to compare. Each tinted row's age is
+  bold in the same tone, and a screen reader hears
+  "Slower than usual" or "Much slower than usual". Rows
+  under "Archived by Me" are never tinted.
+  Pin: tests/presenter-workbox-inbox.test.ts 'a row is
+       slower than usual past one standard deviation over
+       its step's mean and much slower past two';
+       tests/presenter-workbox-inbox.test.ts 'a row with
+       history is compared with its step's usual time, and
+       says so';
+       tests/presenter-workbox-inbox.test.ts 'a step with
+       under 10 visits falls back to fixed days and says
+       why';
+       tests/presenter-workbox-inbox.test.ts 'with too
+       little history a row waits from 14 days and is late
+       from 30';
        tests/presenter-workbox-inbox.test.ts 'a stalled
        open row is marked and a completed one is not';
-       exploratory — the painted tints
+       tests/workbox-step-times.test.ts; exploratory — the
+       painted tints
 
 ---
 
