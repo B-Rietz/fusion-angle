@@ -2831,8 +2831,16 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   scrolls with the page. Below 1024px the panel sits
   under the list and its header sticks under the top
   bar; on a phone a card click scrolls to the panel.
-  Pin: exploratory — the sticky header and the
-       stacked layout
+  Pin: tests/browser/ideas.test.ts 'the open idea
+       sits beside the list from 1024px and under it
+       below'; 'the open idea's heading stays in view
+       while its fields scroll' (decides the panel
+       scrolls on its own under a heading that stays);
+       'under the list the open idea's heading sticks
+       below the page's header' (at 1023px and on a
+       phone); 'on a phone a card click scrolls to the
+       panel'; exploratory — the list scrolling with
+       the page
 - [ ] **D40** Click "Edit" on the open idea, then
   click another card. PASS: an info toast reads "Save
   or cancel your changes first"; the form, its typed

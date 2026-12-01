@@ -11,6 +11,7 @@ import {
     adminToken,
     stays,
     useBrowser,
+    VIEWPORT,
     withAdminPage,
     withHeldRequests,
     type Origin,
@@ -27,6 +28,27 @@ const SAVE_SETTLED_MS = 1_000;
 // How long an open form is watched after a bell's list
 // repaint, for the read that would replace it.
 const FORM_KEPT_MS = 1_000;
+// DESIGN-SYSTEM.md's lg, where the panel moves beside the
+// list.
+const BESIDE_WIDTH = 1024;
+const PHONE_WIDTH = 375;
+// A window shorter than an open idea, so its panel, or the
+// page under it, has somewhere to scroll.
+const SHORT_HEIGHT = 300;
+// Where the panel sits against the list.
+const PANEL_PLACE = `(() => {
+    const box = (id) => document.getElementById(id)
+        .getBoundingClientRect();
+    const list = box('ideas-list');
+    const panel = box('idea-panel');
+    if (panel.left >= list.right && panel.top === list.top) {
+        return 'beside';
+    }
+    if (panel.top >= list.bottom && panel.left === list.left) {
+        return 'under';
+    }
+    return 'neither';
+})()`;
 
 // An idea of the given title, waiting for review.
 async function putIdeaInReview(
@@ -367,6 +389,138 @@ Deno.test(
             assertStrictEquals(
                 await page.evaluate<string>(typed), 'Typed so far',
             );
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'the open idea sits beside the list from 1024px and'
+    + ' under it below',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                BESIDE_WIDTH, VIEWPORT.height, false,
+            );
+            await openIdeas(page, origin);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_PLACE), 'beside',
+            );
+            await page.setViewport(
+                BESIDE_WIDTH - 1, VIEWPORT.height, false,
+            );
+            await openIdeas(page, origin);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_PLACE), 'under',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'the open idea\'s heading stays in view while its fields'
+    + ' scroll',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                VIEWPORT.width, SHORT_HEIGHT, false,
+            );
+            await openIdeas(page, origin);
+            // The heading's distance below the panel's top, the
+            // fields' place in the window, and how far the
+            // panel and the page have scrolled.
+            const places = `(() => {
+                const panel = document.getElementById('idea-panel');
+                const top = (el) => Math.round(
+                    el.getBoundingClientRect().top);
+                return [
+                    top(panel.querySelector('.idea-panel-head'))
+                        - top(panel),
+                    top(panel.querySelector('.idea-cards-slot')),
+                    panel.scrollTop,
+                    scrollY,
+                ];
+            })()`;
+            type Places = [number, number, number, number];
+            const [, fieldsBefore] =
+                await page.evaluate<Places>(places);
+            await page.evaluate(`(() => {
+                const panel = document.getElementById('idea-panel');
+                panel.scrollTop = panel.scrollHeight;
+                return true;
+            })()`);
+            const [heading, fields, panelScroll, pageScroll] =
+                await page.evaluate<Places>(places);
+            assert(panelScroll > 0, 'the panel scrolls on its own');
+            assertStrictEquals(pageScroll, 0);
+            assertStrictEquals(heading, 0);
+            assert(
+                fields < fieldsBefore,
+                'the fields move under the heading',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'under the list the open idea\'s heading sticks below the'
+    + ' page\'s header',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            for (const [width, mobile, header] of [
+                [BESIDE_WIDTH - 1, false, '.top-header'],
+                [PHONE_WIDTH, true, '.mobile-header'],
+            ] as const) {
+                await page.setViewport(width, SHORT_HEIGHT, mobile);
+                await openIdeas(page, origin);
+                // Past the place the heading would scroll away
+                // from.
+                await page.evaluate(`(() => {
+                    scrollTo(0, scrollY + document.querySelector(
+                        '.idea-panel-head')
+                        .getBoundingClientRect().bottom);
+                    return true;
+                })()`);
+                const [heading, headerBottom] =
+                    await page.evaluate<[number, number]>(
+                        `[document.querySelector('.idea-panel-head')
+                            .getBoundingClientRect().top,
+                        document.querySelector('${header}')
+                            .getBoundingClientRect().bottom]
+                            .map(Math.round)`,
+                    );
+                assertStrictEquals(heading, headerBottom);
+            }
+        });
+    },
+);
+
+Deno.test(
+    'on a phone a card click scrolls to the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                PHONE_WIDTH, VIEWPORT.height, true,
+            );
+            await openIdeas(page, origin);
+            const top = `document.getElementById('idea-panel')`
+                + `.getBoundingClientRect().top`;
+            assert(
+                await page.evaluate<boolean>(
+                    `${top} >= innerHeight`,
+                ),
+                'the panel starts below the fold',
+            );
+            const id = await page.evaluate<string>(
+                `document.querySelectorAll('[data-idea-card]')[1]`
+                + `.getAttribute('data-idea-card')`,
+            );
+            await page.click(`[data-idea-card="${id}"] .flex-fill`);
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= 0 && t < innerHeight; })()`,
+                'the panel in view',
+            ));
             assert(await isCurrent(page, id));
         });
     },
