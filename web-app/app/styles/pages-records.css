@@ -21,6 +21,12 @@
     border-bottom: none;
 }
 
+/* A regex has no spaces to wrap at; on a phone it would push
+    the row past the panel. */
+.record-attribute-row > :last-child {
+    overflow-wrap: anywhere;
+}
+
 .record-attribute-edit-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
