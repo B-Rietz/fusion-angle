@@ -7449,8 +7449,16 @@ K30 only describes.
   text/number/select/date/checkbox, and selecting it
   reveals the same "Options (one per line)" textarea that
   `select` shows; `checkbox` and the scalar types show no
-  options field.
-  Pin: exploratory — the type picker's live options and
+  options field. Add four more attributes in the same
+  edit, then change each one's type in turn. PASS: every
+  change shows at once and the tab stays responsive; each
+  change renders the page once, however many edits came
+  before it.
+  Pin: tests/browser/record-editor-listeners.test.ts
+       'each edit in the record editor renders the page
+       once, however many edits came before' (decides one
+       render per change after five earlier actions);
+       exploratory — the type picker's live options and
        the textarea reveal
 - [ ] **R6b** Give a `select` or `radio` attribute zero
   options and click Save. PASS: the save is rejected — a

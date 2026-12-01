@@ -99,6 +99,9 @@ export async function init(
     const root = $required(
         '#page-root', document,
     );
+    // Once: the listeners delegate from #page-root, which every
+    // render keeps, so they reach whatever the render draws.
+    bindActions(root);
 
     await load(root);
     const instance = params?.instance;
@@ -229,7 +232,6 @@ async function load(
                 roles: heldRoles(),
             });
             render(root);
-            bindActions(root);
         },
     });
 }
@@ -339,7 +341,6 @@ function onKeydown(
     e.preventDefault();
     commitPendingAttribute();
     render(root);
-    bindActions(root);
     const next = $(
         '#record-pending-attribute-name', root,
     );
@@ -393,7 +394,6 @@ function onClick(
         if (pageState.kind === 'editing') {
             pageState = { kind: 'reading' };
             render(root);
-            bindActions(root);
             return;
         }
         navigateTo('records');
@@ -415,7 +415,6 @@ function onClick(
             pendingAttributeName: '',
         };
         render(root);
-        bindActions(root);
         return;
     }
     if (btn.id === 'record-save-btn') {
@@ -430,7 +429,6 @@ function onClick(
         }
         commitPendingAttribute();
         render(root);
-        bindActions(root);
         return;
     }
     if (btn.id === 'record-new-instance-btn') {
@@ -446,7 +444,6 @@ function onClick(
     ) {
         pageState = { kind: 'reading' };
         render(root);
-        bindActions(root);
         return;
     }
     const action = btn.getAttribute(
@@ -473,7 +470,6 @@ function onClick(
         if (!id) return;
         removeAttribute(id);
         render(root);
-        bindActions(root);
         return;
     }
     if (action === 'remove-constraint') {
@@ -500,7 +496,6 @@ function onClick(
         }
         removeConstraint(attrId, idx);
         render(root);
-        bindActions(root);
     }
 }
 
@@ -560,7 +555,6 @@ async function handleNewInstance(
         };
         loadedInstances = [...loadedInstances, created];
         render(root);
-        bindActions(root);
     } catch (err) {
         reportFault(
             ctx, 'Failed to create instance', err,
@@ -593,7 +587,6 @@ async function handleEditInstance(
             conflictNotice: null,
         };
         render(root);
-        bindActions(root);
     } catch (err) {
         reportFault(
             ctx, 'Failed to load instance', err,
@@ -670,7 +663,6 @@ async function handleInstanceSave(
                         INSTANCE_CONFLICT_NOTICE,
                 };
                 render(root);
-                bindActions(root);
                 showToast(
                     INSTANCE_CONFLICT_NOTICE,
                     'warning',
@@ -840,7 +832,6 @@ function onChange(
             ],
         );
         render(root);
-        bindActions(root);
         return;
     }
     if (action === 'constraint-kind'
@@ -853,7 +844,6 @@ function onChange(
         );
         target.value = '';
         render(root);
-        bindActions(root);
     }
 }
 
@@ -1100,7 +1090,6 @@ async function handleSave(
     if (!attributesChanged && !recordChanged) {
         pageState = { kind: 'reading' };
         render(root);
-        bindActions(root);
         return;
     }
     const ctx = sessionContext();
