@@ -2425,8 +2425,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        "Try Again" retry control when its fetch
        rejects); tests/browser/ideas.test.ts 'an
        address naming no listed idea opens the first
-       card' (decides the unlisted id); exploratory —
-       the live error state
+       card' (decides the unlisted id) and 'an idea
+       whose read fails offers Try Again in the panel'
+       (decides the panel's error state beside a
+       whole list, and that Try Again opens the idea)
 - [ ] **D38** Create an idea titled "Archive me"
   from `ideas/create.html` and open it, so the
   visible list ends where it began. Click

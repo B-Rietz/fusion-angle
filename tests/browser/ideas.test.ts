@@ -12,6 +12,7 @@ import {
     stays,
     useBrowser,
     withAdminPage,
+    withHeldRequests,
     type Origin,
     type Page,
 } from './fixtures.ts';
@@ -268,6 +269,37 @@ Deno.test(
                 `document.querySelector('[data-retry-btn]')
                     !== null`,
             ));
+        });
+    },
+);
+
+Deno.test(
+    'an idea whose read fails offers Try Again in the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Read again');
+            const retry = `document.querySelector(`
+                + `'#idea-panel [data-retry-btn]') !== null`;
+            await withHeldRequests(
+                page,
+                '*/ideas/' + id,
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'ideas', 'id=' + id,
+                    ));
+                    // next() throws when no request arrives
+                    // within its bound, so the loop ends.
+                    while (!(await page.evaluate<boolean>(retry))) {
+                        await hold.fail(await hold.next());
+                    }
+                    // The list beside the failed panel is whole.
+                    assert(await isCurrent(page, id));
+                    hold.stopHolding();
+                    await page.click('#idea-panel [data-retry-btn]');
+                    await untilPanelNames(page, 'Read again');
+                },
+            );
         });
     },
 );
