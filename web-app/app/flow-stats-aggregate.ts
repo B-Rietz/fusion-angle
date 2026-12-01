@@ -12,6 +12,10 @@ import type { TransitionEvent }
 import { shouldShowMemberHazard } from './flow-graph.ts';
 import type { MemberHazardLevel } from './flow-graph.ts';
 
+// How far back Flow Statistics looks; the Workbox's usual
+// step times look as far, so both pages mean one thing.
+export const FLOW_STATS_WINDOW_DAYS = 90;
+
 export interface FlowStatsInput {
     readonly nodes: readonly GraphNode[];
     readonly edges: readonly GraphEdge[];
@@ -32,6 +36,8 @@ export interface NodeStat {
     readonly heatPct: number;
     readonly heatT:   number;
     readonly avgSeconds: number | null;
+    // Population standard deviation of the same sojourns.
+    readonly sdSeconds: number | null;
     readonly medianSeconds: number | null;
     readonly p90Seconds: number | null;
     readonly visitsInWindow: number;
@@ -95,6 +101,7 @@ function emptyNodeStat(n: GraphNode): NodeStat {
         heatPct: 0,
         heatT: 0,
         avgSeconds: null,
+        sdSeconds: null,
         medianSeconds: null,
         p90Seconds: null,
         visitsInWindow: 0,
@@ -451,6 +458,9 @@ export function buildFlowStats(
                         (acc, x) => acc + x, 0,
                     ) / sojourns.length,
                 ),
+            sdSeconds: sojourns.length === 0
+                ? null
+                : Math.round(standardDeviation(sojourns)),
             medianSeconds: sojourns.length === 0
                 ? null
                 : Math.round(
@@ -560,6 +570,20 @@ export function buildFlowStats(
         pathsWithDroppedStepsCount:
             runs.filter(r => r.hadDroppedStep).length,
     };
+}
+
+export function standardDeviation(
+    values: readonly number[],
+): number {
+    if (values.length === 0) {
+        throw new Error('standardDeviation: no values');
+    }
+    const mean =
+        values.reduce((acc, x) => acc + x, 0) / values.length;
+    const variance = values.reduce(
+        (acc, x) => acc + (x - mean) ** 2, 0,
+    ) / values.length;
+    return Math.sqrt(variance);
 }
 
 export function quantile(

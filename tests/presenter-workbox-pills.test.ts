@@ -23,6 +23,7 @@ function item(id: string, flowName: string): InboxItem {
         kind: 'placed',
         id,
         flowName,
+        nodeId: 'n-review',
         stateName: 'Review',
         transitionerName: null,
         claimedByName: null,

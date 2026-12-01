@@ -126,11 +126,13 @@ export {
     buildInboxItems,
     buildInboxLists,
     inboxSectionsOf,
+    NO_STEP_TIMES,
     partitionInboxItems,
     type InboxFilter,
     type InboxListKind,
     type InboxLists,
     type InboxItem,
+    type StepTimes,
 } from './workbox-inbox.ts';
 export {
     NO_PILL,
@@ -148,6 +150,7 @@ export {
     buildWorkOrderBoxLoading,
     WorkboxDetailPresenter,
     type WorkOrderBinding,
+    type WorkOrderTab,
 } from './workbox-detail.ts';
 export {
     FlowStatsPresenter,

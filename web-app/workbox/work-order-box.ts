@@ -11,7 +11,9 @@ import {
     buildWorkOrderBoxFailed,
     buildWorkOrderBoxLoading,
     type WorkOrderBinding,
+    type WorkOrderTab,
 } from '../app/presenters/index.ts';
+import { initTabs } from '../app/dialog.ts';
 import {
     INSTANCE_CONFLICT_NOTICE,
 } from '../app/presenters/record-detail.ts';
@@ -80,10 +82,15 @@ type WorkOrderRead = {
     readonly instance: HttpMessage | null;
 };
 
+// Who moved the box: the person, or the page on its own.
+// Only the person's move takes focus to a failed state,
+// names itself in the address, and scrolls on a phone.
+export type Mover = 'person' | 'page';
+
 // What the page hears from the box.
 export interface WorkOrderBoxEvents {
     // A work order opened (its id), or the box closed.
-    readonly opened: (id: string | null) => void;
+    readonly opened: (id: string | null, by: Mover) => void;
     // A claim or release landed: the head it answered.
     readonly claimMoved: (moved: WorkOrder) => void;
     // A claim or release was refused.
@@ -94,7 +101,7 @@ export interface WorkOrderBoxEvents {
 }
 
 // The workbox's right box: one work order at a time, read
-// and painted in place. Its claim switch, its transitions,
+// and painted in place. Its claim button, its transitions,
 // and its 412 recovery latch the heads it read.
 export class WorkOrderBox {
     readonly #el: HTMLElement;
@@ -105,6 +112,9 @@ export class WorkOrderBox {
     // writes latch. Null while it loads or after it failed.
     #read: WorkOrderRead | null = null;
     #conflictNotice: string | null = null;
+    // The view showing, kept from one work order to the
+    // next.
+    #tab: WorkOrderTab = 'review';
     // Bumped by every open, close, read, and claim: a read
     // that lands under an older number paints nothing.
     #sequence = 0;
@@ -134,28 +144,44 @@ export class WorkOrderBox {
         return this.#openId;
     }
 
-    // Opening never claims. The row already open opens
+    // Whether the form holds something typed or picked that
+    // opening another work order would drop.
+    holdsEdits(): boolean {
+        return $$('[data-attribute-id]', this.#el).some(isEdited);
+    }
+
+    // Opening never claims. The row already open reads
     // nothing new, so a stray click keeps typed values —
-    // unless the box is waiting to move on from it.
-    open(id: string): void {
+    // unless the box is waiting to move on from it. The
+    // person's click on it is still heard: the page may
+    // have opened it, below a phone's fold.
+    open(id: string, by: Mover): void {
         if (id === this.#openId && !this.#movingOn) {
+            if (by === 'person') this.#events.opened(id, by);
             return;
         }
         this.#movingOn = false;
         this.#openId = id;
         this.#read = null;
         this.#conflictNotice = null;
-        this.#events.opened(id);
-        void this.#show(id, 'person');
+        this.#events.opened(id, by);
+        void this.#show(id, by);
     }
 
-    close(): void {
+    // A new work order is there to be worked.
+    openNew(id: string): void {
+        this.open(id, 'person');
+        this.#tab = 'review';
+    }
+
+    close(by: Mover): void {
         this.#sequence += 1;
         this.#movingOn = false;
         this.#openId = null;
         this.#read = null;
         this.#conflictNotice = null;
         const held = this.#el.contains(document.activeElement);
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxEmpty());
         // Focus the box held went with the content: it moves
         // to the box, which no repaint replaces. Focus the
@@ -164,7 +190,7 @@ export class WorkOrderBox {
         if (held) {
             this.#el.focus({ preventScroll: true });
         }
-        this.#events.opened(null);
+        this.#events.opened(null, by);
     }
 
     // The bell: re-read the open work order in place, or
@@ -178,7 +204,7 @@ export class WorkOrderBox {
             return;
         }
         if (this.#read === null) {
-            void this.#show(this.#openId, 'bell');
+            void this.#show(this.#openId, 'page');
             return;
         }
         void this.#refresh(sessionContext(), this.#openId);
@@ -186,19 +212,15 @@ export class WorkOrderBox {
 
     #onClick(e: MouseEvent): void {
         if (!(e.target instanceof Element)) return;
-        if (e.target.closest('#work-order-close')) {
-            this.close();
-            return;
-        }
         if (e.target.closest('[data-retry-btn]')) {
             void this.#show(this.#requireOpenId(), 'person');
             return;
         }
-        const claimSwitch = e.target.closest(
-            '#work-order-claim-switch',
+        const claimButton = e.target.closest(
+            '#work-order-claim-btn',
         );
-        if (claimSwitch instanceof HTMLButtonElement) {
-            void this.#toggleClaim(claimSwitch);
+        if (claimButton instanceof HTMLButtonElement) {
+            void this.#toggleClaim(claimButton);
             return;
         }
         const edge = e.target.closest('[data-edge-id]');
@@ -213,15 +235,16 @@ export class WorkOrderBox {
     // then the work order, or the failed state when its read
     // fails or the presenter cannot build it. Only the
     // person's own open or retry takes focus to Try Again
-    // from elsewhere; the bell's takes it from nowhere, and
+    // from elsewhere; the page's takes it from nowhere, and
     // keeps the focus the box held.
     async #show(
         id: string,
-        by: 'person' | 'bell',
+        by: Mover,
     ): Promise<void> {
         this.#sequence += 1;
         const sequence = this.#sequence;
         const held = this.#el.contains(document.activeElement);
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxLoading());
         // Focus the box held stays in it while it loads.
         if (held) {
@@ -251,7 +274,7 @@ export class WorkOrderBox {
         this.#paint(read, page);
     }
 
-    #paintFailed(err: unknown, by: 'person' | 'bell'): void {
+    #paintFailed(err: unknown, by: Mover): void {
         const held = this.#el.contains(document.activeElement);
         setHtml(this.#el, buildWorkOrderBoxFailed(
             extractErrorMessage(err, LOAD_FAILED),
@@ -316,13 +339,34 @@ export class WorkOrderBox {
     // so a gesture never latches a read it could not show.
     #paint(read: WorkOrderRead, page: SafeHtml): void {
         this.#read = read;
+        const focused = document.activeElement;
+        const heldTab = focused instanceof HTMLElement
+            && this.#el.contains(focused)
+            ? focused.dataset['tab']
+            : undefined;
         setHtml(this.#el, page);
+        initTabs('[data-tab]', '.tab-panel', 'active');
+        if (heldTab !== undefined) {
+            $(`[data-tab="${heldTab}"]`, this.#el)
+                ?.focus({ preventScroll: true });
+        }
+    }
+
+    // The tab the person left showing: read off the page
+    // before it is replaced.
+    #rememberTab(): void {
+        const shown = $('[data-tab].active', this.#el)
+            ?.dataset['tab'];
+        if (shown === 'review' || shown === 'history') {
+            this.#tab = shown;
+        }
     }
 
     // The presenter refuses a head its graph does not hold
     // and a history naming a node or an attribute it lacks.
     #pageOf(read: WorkOrderRead): SafeHtml {
-        return this.#presenterOf(read).buildPage();
+        this.#rememberTab();
+        return this.#presenterOf(read).buildPage(this.#tab);
     }
 
     #presenterOf(read: WorkOrderRead): WorkboxDetailPresenter {
@@ -341,22 +385,23 @@ export class WorkOrderBox {
         );
     }
 
-    // On is a PUT, off a DELETE, each latching the head the
-    // box holds. The switch is disabled while the write is
-    // in flight and moves only when it answers. A refusal
-    // leaves it where it was, and the lists and the box
-    // read again so the claim place names who holds it.
+    // Claim is a PUT, Release a DELETE, each latching the
+    // head the box holds. The button is disabled while the
+    // write is in flight, and the claim place changes only
+    // when it answers. A refusal leaves it as it was, and
+    // the lists and the box read again so the claim place
+    // names who holds it.
     async #toggleClaim(
-        switchEl: HTMLButtonElement,
+        button: HTMLButtonElement,
     ): Promise<void> {
         if (this.#writeInFlight) return;
         const read = this.#requireRead();
         const held = read.workOrder;
-        // The gesture is the one the switch shows, whatever
+        // The gesture is the one the button names, whatever
         // this clock has done to the claim since it painted.
         const releasing =
-            switchEl.getAttribute('aria-checked') === 'true';
-        switchEl.disabled = true;
+            button.getAttribute('data-claim') === 'release';
+        button.disabled = true;
         this.#writeInFlight = true;
         this.#sequence += 1;
         const sequence = this.#sequence;
@@ -372,19 +417,19 @@ export class WorkOrderBox {
                 'workbox', err,
             );
             showToast(refusalMessage(err, releasing), 'error');
-            switchEl.disabled = false;
+            button.disabled = false;
             // A focused control that turns disabled loses
             // focus to <body> (the HTML focus fixup rule).
-            // Unless the person has moved on, the switch
+            // Unless the person has moved on, the button
             // takes it back now, so a re-read that fails
             // leaves focus where they pressed.
             const active = document.activeElement;
             if (
                 active === null
                 || active === document.body
-                || active === switchEl
+                || active === button
             ) {
-                switchEl.focus();
+                button.focus();
             }
             this.#events.claimRefused();
             if (sequence === this.#sequence) {
@@ -394,21 +439,28 @@ export class WorkOrderBox {
         } finally {
             this.#writeInFlight = false;
         }
-        this.#events.claimMoved(moved);
-        if (sequence !== this.#sequence) return;
+        // Read before the page hears of the move, which may
+        // open another row over the button pressed.
         const mayTakeFocus = this.#mayTakeFocus();
+        this.#events.claimMoved(moved);
+        if (sequence !== this.#sequence) {
+            if (mayTakeFocus) {
+                this.#el.focus({ preventScroll: true });
+            }
+            return;
+        }
         if (
             this.#repaint(
                 ctx, { ...read, workOrder: moved }, REFRESH_FAILED,
             )
             && mayTakeFocus
         ) {
-            $('#work-order-claim-switch', this.#el)?.focus();
+            $('#work-order-claim-btn', this.#el)?.focus();
         }
     }
 
     // A write's answer takes focus only when none is held or
-    // it is still in the box: the disabled switch dropped it,
+    // it is still in the box: the disabled button dropped it,
     // or the button pressed is about to be repainted away.
     // Focus the person put elsewhere meanwhile stays there.
     #mayTakeFocus(): boolean {
@@ -419,10 +471,10 @@ export class WorkOrderBox {
     }
 
     // A refused claim's re-read names who holds the work
-    // order now. If the box held focus, the switch it
+    // order now. If the box held focus, the button it
     // repainted takes it back, or the box does when a
-    // member's name stands in its place; focus the person
-    // moved elsewhere meanwhile stays there.
+    // member's name stands alone in its place; focus the
+    // person moved elsewhere meanwhile stays there.
     async #rereadRefused(
         ctx: RequestContext,
         id: string,
@@ -433,9 +485,9 @@ export class WorkOrderBox {
         if (!this.#repaint(ctx, read, REFRESH_FAILED) || !held) {
             return;
         }
-        const switchEl = $('#work-order-claim-switch', this.#el);
-        if (switchEl) {
-            switchEl.focus();
+        const button = $('#work-order-claim-btn', this.#el);
+        if (button) {
+            button.focus();
             return;
         }
         this.#el.focus({ preventScroll: true });
@@ -536,6 +588,7 @@ export class WorkOrderBox {
         this.#sequence += 1;
         this.#read = null;
         this.#movingOn = true;
+        this.#rememberTab();
         setHtml(this.#el, buildWorkOrderBoxLoading());
         this.#events.sentOn(id);
     }
@@ -563,7 +616,7 @@ export class WorkOrderBox {
         }
     }
 
-    // The switch and the transition buttons exist only on a
+    // The claim and transition buttons exist only on a
     // painted work order, so its read is on hand.
     #requireRead(): WorkOrderRead {
         if (this.#read === null) {
@@ -660,6 +713,24 @@ function refusalMessage(
     return releasing
         ? 'Failed to release work order'
         : 'Failed to claim work order';
+}
+
+// A control that no longer shows what it was painted with.
+function isEdited(el: Element): boolean {
+    if (el instanceof HTMLSelectElement) {
+        // Unpicked, a select shows the option painted
+        // selected, or its first when none was.
+        const painted = [...el.options].findIndex(
+            (option) => option.defaultSelected,
+        );
+        return el.selectedIndex !== (painted === -1 ? 0 : painted);
+    }
+    if (el instanceof HTMLInputElement) {
+        return el.type === 'checkbox' || el.type === 'radio'
+            ? el.checked !== el.defaultChecked
+            : el.value !== el.defaultValue;
+    }
+    return false;
 }
 
 function collectAttributeValues(

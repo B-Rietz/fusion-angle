@@ -7,6 +7,10 @@ import {
 import {
     buildInboxLists,
     inboxSectionsOf,
+    NO_STEP_TIMES,
+    levelForStepWait,
+    type StepTimes,
+    levelForWait,
     type InboxFilter,
     type InboxItem,
     type InboxListKind,
@@ -29,6 +33,7 @@ function placed(
         kind: 'placed',
         id: 'wo-1',
         flowName: 'Onboarding',
+        nodeId: 'n-review',
         stateName: 'Review',
         transitionerName: 'Ada',
         claimedByName: 'Ada',
@@ -50,7 +55,7 @@ function capture(
     filter: InboxFilter,
 ): string {
     return buildInboxLists(
-        [{ kind, items }], filter, NO_PILL,
+        [{ kind, items }], filter, NO_PILL, NO_STEP_TIMES,
     ).toString();
 }
 
@@ -289,6 +294,7 @@ function listsHtml(
 ): string {
     return buildInboxLists(
         inboxSectionsOf(lists, pressed), filter, pressed,
+        NO_STEP_TIMES,
     ).toString();
 }
 
@@ -338,6 +344,22 @@ Deno.test(
         );
     },
 );
+
+Deno.test('a heading counts the rows it draws', () => {
+    const out = listsHtml({
+        claimed: [],
+        available: [
+            placed({ id: 'a-1' }), placed({ id: 'a-2' }),
+        ],
+        archivedByMe: [],
+    }, NO_FILTER, NO_PILL);
+    assertMatch(
+        out, /Work Orders claimed by me <span[^>]*>0</,
+    );
+    assertMatch(
+        out, /Work Orders available to me <span[^>]*>2</,
+    );
+});
 
 Deno.test('a flow pill narrows both lists to its flow', () => {
     assertEquals(
@@ -395,6 +417,7 @@ Deno.test('a row\'s title links to the workbox with its id', () => {
         [{ kind: 'available', items: [placed()] }],
         NO_FILTER,
         NO_PILL,
+        NO_STEP_TIMES,
     ).toString();
     assertStringIncludes(
         out,
@@ -410,5 +433,189 @@ Deno.test('a row carries no position', () => {
         capture([placed()], 'available', NO_FILTER)
             .includes('data-position'),
         false,
+    );
+});
+
+const NOW_MS = Date.parse('2026-05-01T12:00:00.000000Z');
+
+function daysBefore(days: number): string {
+    return new Date(NOW_MS - days * 86_400_000).toISOString();
+}
+
+Deno.test('with too little history a row waits from 14 days'
++ ' and is late from 30', () => {
+    assertEquals(
+        [0, 13, 14, 29, 30, 90].map(
+            (days) => levelForWait(daysBefore(days), NOW_MS),
+        ),
+        ['normal', 'normal', 'warning', 'warning', 'danger', 'danger'],
+    );
+});
+
+Deno.test('a row with no move on record is not marked', () => {
+    const out = capture(
+        [placed({ lastTransitionedAt: null })],
+        'available', NO_FILTER,
+    );
+    assertStringIncludes(out, 'data-level="normal"');
+    assertStringIncludes(
+        out, '<span class="inbox-age text-sm text-muted">—</span>',
+    );
+});
+
+Deno.test('a stalled open row is marked and a completed one'
++ ' is not', () => {
+    const old = '2026-01-01T00:00:00.000000Z';
+    const open = capture(
+        [placed({ lastTransitionedAt: old })],
+        'available', NO_FILTER,
+    );
+    assertStringIncludes(open, 'data-level="danger"');
+    const done = capture(
+        [placed({
+            lastTransitionedAt: old, completed: true,
+        })],
+        'archivedByMe', NO_FILTER,
+    );
+    assertStringIncludes(done, 'data-level="normal"');
+});
+
+function daysAgo(days: number): string {
+    return new Date(Date.now() - days * 86_400_000)
+        .toISOString();
+}
+
+function waitingLists(): InboxLists {
+    return {
+        claimed: [placed({
+            id: 'c-1', lastTransitionedAt: daysAgo(40),
+        })],
+        available: [
+            placed({ id: 'a-40', lastTransitionedAt: daysAgo(40) }),
+            placed({ id: 'a-20', lastTransitionedAt: daysAgo(20) }),
+            placed({ id: 'a-2', lastTransitionedAt: daysAgo(2) }),
+        ],
+        archivedByMe: [],
+    };
+}
+
+// The legend keys and rows in the order they are drawn.
+function drawn(out: string): string[] {
+    return [...out.matchAll(
+        /<li\s+data-level="(\w+)"|data-work-order-card="([\w-]+)"/g,
+    )].map(([, key, id]) => key ?? id!);
+}
+
+Deno.test('one legend above the lists explains the row'
++ ' tints', () => {
+    const out = listsHtml(waitingLists(), NO_FILTER, NO_PILL);
+    assertEquals(drawn(out), [
+        'danger', 'warning', 'c-1', 'a-40', 'a-20', 'a-2',
+    ]);
+    assertStringIncludes(out, 'aria-label="Row colors"');
+    assertStringIncludes(out, 'Much slower than usual');
+    assertStringIncludes(out, 'Slower than usual');
+    assertStringIncludes(
+        out,
+        'title="Compared with each step&#39;s usual time over'
+        + ' the last 90 days. A step with under 10 visits uses'
+        + ' 14 and 30 days."',
+    );
+    assertEquals(out.includes('Needs you'), false);
+});
+
+Deno.test('the legend stays when no row is waiting', () => {
+    const lists = waitingLists();
+    const out = listsHtml(
+        { ...lists, claimed: [], available: [lists.available[2]!] },
+        NO_FILTER, NO_PILL,
+    );
+    assertEquals(drawn(out), ['danger', 'warning', 'a-2']);
+});
+
+Deno.test('a search keeps its order under the legend', () => {
+    const out = listsHtml(
+        waitingLists(),
+        { kind: 'matched', text: 'zz' }, NO_PILL,
+    );
+    assertEquals(drawn(out), [
+        'danger', 'warning', 'c-1', 'a-40', 'a-20', 'a-2',
+    ]);
+});
+
+
+const USUAL = {
+    stepName: 'Data Capture',
+    meanSeconds: 240,
+    sdSeconds: 60,
+    visits: 10,
+};
+
+function secondsBefore(seconds: number): string {
+    return new Date(NOW_MS - seconds * 1000).toISOString();
+}
+
+Deno.test('a row is slower than usual past one standard'
++ ' deviation over its step\'s mean and much slower past two',
+() => {
+    assertEquals(
+        [240, 300, 301, 360, 361].map((seconds) =>
+            levelForStepWait(secondsBefore(seconds), NOW_MS, USUAL)),
+        ['normal', 'normal', 'warning', 'warning', 'danger'],
+    );
+});
+
+function timesAt(visits: number): StepTimes {
+    return {
+        kind: 'known',
+        byNode: new Map([['n-review', { ...USUAL, visits }]]),
+    };
+}
+
+function rowFor(stepTimes: StepTimes, minutesAgo: number): string {
+    return buildInboxLists(
+        [{
+            kind: 'available',
+            items: [placed({
+                lastTransitionedAt: new Date(
+                    Date.now() - minutesAgo * 60_000,
+                ).toISOString(),
+            })],
+        }],
+        NO_FILTER, NO_PILL, stepTimes,
+    ).toString();
+}
+
+Deno.test('a row with history is compared with its step\'s'
++ ' usual time, and says so', () => {
+    const out = rowFor(timesAt(10), 10);
+    assertStringIncludes(out, 'data-level="danger"');
+    assertStringIncludes(
+        out, 'title="Usual time at Data Capture: 4m"',
+    );
+    assertStringIncludes(
+        out, '<span class="sr-only">Much slower than usual</span>',
+    );
+    assertStringIncludes(rowFor(timesAt(10), 2), 'data-level="normal"');
+});
+
+Deno.test('a step with under 10 visits falls back to fixed days'
++ ' and says why', () => {
+    const out = rowFor(timesAt(9), 10);
+    assertStringIncludes(out, 'data-level="normal"');
+    assertStringIncludes(
+        out,
+        'title="Too little history at Review to compare:'
+        + ' marked after 14 and 30 days"',
+    );
+    assertEquals(out.includes('class="sr-only"'), false);
+});
+
+Deno.test('before step times land a row is marked by fixed days',
+() => {
+    const out = rowFor(NO_STEP_TIMES, 10);
+    assertStringIncludes(out, 'data-level="normal"');
+    assertStringIncludes(
+        out, 'title="Marked after 14 and 30 days without a move"',
     );
 });

@@ -338,7 +338,7 @@ not repeat the note in every case.
   the bearer is memory-only. Witness the pair once,
   in this order: a claimed-by-me work order open in
   the box (a live create birth-claims, binds, and
-  opens it there; or turn the claim switch on first),
+  opens it there; or press Claim first),
   fill, arm the read, click `submit`. One attempt.
   Append WB16's line after WB15's, out of document
   order, holding the witnessed read until then; a
@@ -422,7 +422,7 @@ not repeat the note in every case.
 - WB11: from a claimed-by-me work order open in the
   box (a live create on Customer Onboarding
   birth-claims, binds a fresh instance, and opens it
-  there; or turn the claim switch on first), fill,
+  there; or press Claim first), fill,
   submit. Opening inspects; bind is gone. Layer 2 pin
   tests/browser/workbox-transition.test.ts
   'fill and submit moves the box to my next work
@@ -555,7 +555,7 @@ limit that note already names.
 | D. Core: Ideas Workflow | 39 |
 | E. Core: Projects | 12 |
 | F. Tools | 73 |
-| F2. Workbox | 39 |
+| F2. Workbox | 44 |
 | FS. Flow Statistics | 9 |
 | G. Admin Pages | 41 |
 | H. Reference & System | 2 |
@@ -564,7 +564,7 @@ limit that note already names.
 | R. Records | 26 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **402** |
+| **Total** | **407** |
 
 A3 **is** SV1 — counted once, in A. The explorer
 skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
@@ -572,7 +572,7 @@ plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 402 distinct
+The per-section table above counts 407 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -4561,8 +4561,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   orders" holds "Claimed by Me", "Archived by Me", a
   thin divider, then one pill per flow by name. The left
   box lists "Work Orders claimed by me" above "Work
-  Orders available to me"; the right box reads "Work
-  Order" and "Select a work order to open it here".
+  Orders available to me"; the right box holds the
+  first row's work order.
   There is no Active / Archived by Me segmented control.
   The user-facing word is the past participle Archived,
   never Archive.
@@ -4572,8 +4572,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-pills.test.ts 'the pills
        run Claimed by Me, Archived by Me, a divider, then
        flows by name';
-       tests/presenter-workbox-detail.test.ts 'an
-       unopened box says how to open a work order';
+       tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
        tests/browser/workbox-transition.test.ts 'the
        workbox shows the pills and the claimed list above
        the available list'
@@ -4592,8 +4592,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   is dimmed; the left box holds one list, "Work Orders
   archived by me", most recently archived first, in
   place of the other two. Press it again. PASS: both
-  lists return and no pill is dimmed. The right box
-  does not change.
+  lists return and no pill is dimmed. The right box moves
+  only if the pill takes its row away (WB35).
   Pin: tests/presenter-workbox-inbox.test.ts 'Archived
        by Me draws one list in place of the two';
        tests/workbox-inbox.test.ts 'this member's archive
@@ -4694,8 +4694,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   the right box at the first post-start state ("Data
   Capture") without leaving the page: the address gains
   `?id=<id>`, the label `Work order <id>` is in the box's
-  header, and the claim switch is on, "Claimed by
-  <you>" — a create birth-claims.
+  header, and the claim place reads "Claimed by <you>"
+  beside "Release" — a create birth-claims.
   Pin: tests/adapters-work-orders.test.ts
        'postWorkOrderCreation seeds work order, flow
        link, and three state events in one call' (decides
@@ -4705,7 +4705,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        submit moves the box to my next work (WB11)'
        (creates through the page and finds the new work
        order in the box and the address); exploratory —
-       the switch's live label
+       the claim place's live label
 - [ ] **WB5a** Click the Data Capture → Review `submit`
   edge to select it, then click the Delete (trash)
   toolbar button — F28's own gesture. Reload Workbox and
@@ -4736,11 +4736,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 
 - [ ] **WB6** Open a work order. PASS: the right box
   shows a title row — the flow name, then at its right
-  end the claim place and an icon-only close control
-  named "Close work order" — then the work order id
+  end the claim place — then the work order id
   badge, the current state badge, and attributes
   rendered from the current node's attribute
-  references. There is no back button.
+  references. There is no close or back button.
   Pin: tests/presenter-workbox-detail.test.ts
        'WorkboxDetailPresenter exposes id and flow name
        from the work order';
@@ -4749,7 +4748,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        and buildPage renders a labeled input per required
        attribute with a marker';
        tests/presenter-workbox-detail.test.ts 'the box has
-       a close control and no back button'; exploratory —
+       no close or back control'; exploratory —
        the live state badge
 - [ ] **WB7** Attribute types render correctly: text
   inputs, selects, number inputs, date inputs,
@@ -4782,21 +4781,34 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-detail.test.ts 'buildPage
        unclaimed shows disabled fields with values and
        disabled transitions'
-- [ ] **WB9** No Release button. Turning the claim switch
-  off releases (WB13).
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases'
-- [ ] **WB10** A collapsible History section shows all
-  transitions with from/to state names, user name, and
-  relative timestamp.
+- [ ] **WB9** One claim button, "Claim" or "Release".
+  Pressing "Release" releases (WB13).
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases'
+- [ ] **WB10** Open a work order. PASS: below the badges
+  are "Review" and "History" tabs, Review showing the
+  attributes and transitions (an archived work order
+  reads "This work order is complete"). Press History.
+  PASS: all transitions with from/to state names, user
+  name, and relative timestamp. Type a value, look at
+  History, and come back. PASS: the value is still there.
+  Open another row. PASS: the same tab shows. A newly
+  created work order shows Review. Left and Right move
+  between the tabs.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        shows a single Created -> Triage history row for a
        freshly created work order';
        tests/presenter-workbox-detail.test.ts 'buildPage
        history lists transitions newest first with their
-       attribute values'; exploratory — the collapsible
-       interaction and the relative-timestamp formatting
-       live
+       attribute values';
+       tests/presenter-workbox-detail.test.ts 'the box
+       shows one of its two views';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
+       tests/browser/workbox-box.test.ts 'the History tab
+       keeps typed values and stays through rows';
+       exploratory — the relative-timestamp formatting, a
+       new work order's tab, and the Left and Right keys
 - [ ] **WB10a — No bind chrome.** Open a work order on a
   flow that has a record-type join. PASS: there is no
   "Bind instance" button, no bind-instance dialog, and
@@ -4816,29 +4828,25 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   Open an unclaimed (or lapsed) work order that has
   instance values. PASS: attribute inputs are disabled
   and still show those values; transition buttons are
-  shown and disabled; the claim switch is off, labelled
-  "Claim". To work it, turn the switch on.
+  shown and disabled; the claim button reads "Claim".
+  To work it, press it.
   Pin: tests/presenter-workbox-detail.test.ts
        'buildPage unclaimed shows disabled fields with
        values and disabled transitions';
        tests/presenter-workbox-detail.test.ts 'an
-       unclaimed work order offers the claim switch off'
-- [ ] **WB27 — Open, close, and the address.** Click an
+       unclaimed work order offers Claim'
+- [ ] **WB27 — Open and the address.** Click an
   available row. PASS: its work order fills the right
   box, the row is outlined (`aria-current="true"`), the
   address gains `?id=<id>` beside `organization=`, and
-  the page does not navigate. Press "Close work order".
-  PASS: the box returns to "Select a work order to open
-  it here", the outline goes, and `id` leaves the
-  address. Reload with `?id=<id>`. PASS: that work order
-  opens. Cmd/Ctrl-click a row's title. PASS: a new tab
-  opens `workbox/index.html?id=<id>` with it open. From
+  the page does not navigate. Reload with `?id=<id>`.
+  PASS: that work order opens. Cmd/Ctrl-click a row's
+  title. PASS: a new tab opens
+  `workbox/index.html?id=<id>` with it open. From
   Customer Profile's record detail, click a work order
   link. PASS: the workbox opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
-       tests/browser/workbox-box.test.ts 'the close
-       control empties the box and clears the id';
        tests/browser/workbox-box.test.ts 'loading the page
        with an id opens that work order';
        tests/browser/workbox-box.test.ts 'the Records
@@ -4848,29 +4856,65 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-inbox.test.ts 'a row's
        title links to the workbox with its id';
        exploratory — the modified click's new tab
+- [ ] **WB35 — One row stays open.** Navigate to
+  `workbox/`. PASS: the first row's work order is open
+  and outlined, and the address names none. Open an
+  available row, then press "Claimed by Me" while holding
+  a claim. PASS: the box moves to the first claim. Search
+  for text nothing matches. PASS: the box reads "No work
+  order is open"; clear the search and a row opens. Under
+  "Claimed by Me" press "Release". PASS: the next claim
+  opens. Claim a work order, type a value, and search it
+  away. PASS: the box keeps it and the value. Open a row,
+  and let another member claim it. PASS: the box keeps it
+  and names them.
+  Pin: tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
+       tests/browser/workbox-box.test.ts 'a pill that takes
+       the open row opens the first one drawn';
+       tests/browser/workbox-box.test.ts 'a search with no
+       match empties the box until a row is back';
+       tests/browser/workbox-box.test.ts 'releasing under
+       Claimed by Me opens the next claim';
+       tests/browser/workbox-box.test.ts 'typed values keep
+       their work order through a search';
+       tests/browser/workbox-box.test.ts 'a claim another
+       member took leaves no button';
+       tests/workbox-next.test.ts 'the first drawn row that
+       opens is the box's';
+       tests/workbox-next.test.ts 'a first row that was
+       sent on is passed over'
 - [ ] **WB28 — The claim place.** Open, in turn, an
   unclaimed work order, one I claim, one another member
-  claims, and an archived one. PASS: a switch, off,
-  labelled "Claim"; the same switch, on, labelled
-  "Claimed by <me>"; the words "Claimed by <them>" and
-  no switch; nothing. A lapsed claim reads as no claim.
+  claims, and an archived one. PASS: a "Claim" button;
+  the words "Claimed by <me>" and a "Release" button;
+  the words "Claimed by <them>" and no button; nothing.
+  A lapsed claim reads as no claim.
   Pin: tests/presenter-workbox-detail.test.ts 'an
-       unclaimed work order offers the claim switch off';
+       unclaimed work order offers Claim';
        tests/presenter-workbox-detail.test.ts 'my claim
-       shows the switch on with my name';
+       shows my name and Release';
        tests/presenter-workbox-detail.test.ts 'another
-       member's claim names them with no switch';
+       member's claim names them with no button';
        tests/presenter-workbox-detail.test.ts 'an archived
        work order has no claim place'
 - [ ] **WB29 — Phones.** At 375×800, open a row. PASS:
   the page scrolls the box into view below the mobile
-  header. Close it. PASS: the page scrolls back to the
-  lists. At 1280×800 with a long list, scroll the
-  lists. PASS: the open work order stays in view.
-  Pin: tests/browser/workbox-box.test.ts 'on a phone
-       opening scrolls to the box and closing scrolls
-       back'; exploratory — the sticky box at desktop
-       width
+  header; arriving, before any tap, it stays at the top.
+  Submit the only row drawn on to a step that is not
+  yours (WB30 c). PASS: the box empties and the page
+  returns to the lists.
+  At 1280×800 with a long list, scroll the
+  lists. PASS: the open work order stays in view. At
+  375×800 claim the open work order. PASS: the flow name
+  keeps its line, the claim controls below it.
+  Pin: tests/browser/workbox-box.test.ts 'on a phone only
+       the person's open scrolls to the box';
+       tests/browser/workbox-box.test.ts 'on a phone a
+       claim leaves the title its width'; exploratory —
+       the sticky box at desktop width, and the return to
+       the lists (the emptied page is too short to scroll,
+       so no test can tell the return from the clamp)
 
 ### Workbox — Transitions
 
@@ -4899,10 +4943,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   one work order, then submit a Data Capture one. PASS:
   the box opens the topmost claimed work order. (c)
   Press "Claimed by Me" while holding one claim, and
-  submit it. PASS: the box closes — no available list is
+  submit it. PASS: the box empties — no available list is
   drawn to fall back to. (d) Search for one work order's
   id and submit it. PASS: it shows in available-to-me,
-  and the box closes rather than reopen it. The roster
+  and the box empties rather than reopen it. The roster
   decides only where the box goes: the lists still show
   every unclaimed work order (TODO.md item 11a).
   Pin: tests/workbox-next.test.ts 'a step whose roster
@@ -4973,31 +5017,32 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        exploratory — the live network-log read itself
 - [ ] **WB12** Click a work order row. PASS: the box
   opens it and the page does not PUT
-  `work-orders/:id/claim`; the switch stays off.
+  `work-orders/:id/claim`; the button still reads
+  "Claim".
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id'
        (decides the head is still unclaimed after
        opening)
-- [ ] **WB13** On a claimed-by-me work order, turn the
-  claim switch off. PASS: DELETE `work-orders/:id/claim`
-  (200); the switch is disabled while the DELETE is in
-  flight and goes off only when it answers; the row
+- [ ] **WB13** On a claimed-by-me work order, press
+  "Release". PASS: DELETE `work-orders/:id/claim`
+  (200); the button is disabled while the DELETE is in
+  flight and reads "Claim" only when it answers; the row
   moves to available-to-me; the form and the transition
   buttons disable.
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases';
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases';
        tests/adapters-work-orders.test.ts
        'deleteWorkOrderClaim DELETEs claim and derives
        claim_released'
 - [ ] **WB13a — Claim → release → reclaim.** Open an
-  available row and turn the switch on (claim), off
-  (release), and on again (reclaim). PASS: the message
+  available row and press "Claim", "Release", and
+  "Claim" again. PASS: the message
   plane carries `claimed` → `claim_released` →
   `claimed`. On a seeded work order, its first claim
   records `claim_expired` for its creator's lapsed
   birth claim, then `claimed`.
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases';
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases';
        tests/api-work-order-claim.test.ts 'a released
        claim allows a fresh claim';
        tests/mock-data-pairs.test.ts 'claiming a seeded
@@ -5026,7 +5071,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        invariant, not a single assertion)
 - [ ] **WB19a — Two-tab 412 in the box.**
   Subject: the same bound Active WO from WB11–WB13,
-  claimed by the switch (or already claimed-by-me). Drive
+  claimed by "Claim" (or already claimed-by-me). Drive
   before WB14. If the WO is already archived,
   DEFERRED on WB14 — not FAIL. Open it in the box
   in two tabs.
@@ -5102,7 +5147,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   have scored lines in the checkpoint: this case
   archives their subject. If either has no line yet,
   drive it now, then come back. If the work order is
-  not claimed-by-me, first turn its claim switch on
+  not claimed-by-me, first press "Claim"
   (WB13a): without a live claim its transition buttons
   are disabled (WB10b). Transition it to the completion
   (Archive) node (its `isArchive` is true) — on Review
@@ -5118,11 +5163,14 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        the box's move
 - [ ] **WB15** Press "Archived by Me" and click a
   completed row. PASS: the box shows the read-only view
-  — its badges and history, no attributes, transition
-  buttons, or claim place.
+  — its badges, "This work order is complete" under
+  Review, and its history under History; no attributes,
+  transition buttons, or claim place.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        on a complete work order hides the attributes
        card, transition buttons, and release button';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
        tests/presenter-workbox-detail.test.ts 'an archived
        work order has no claim place'; exploratory — the
        live read-only render
@@ -5144,28 +5192,28 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   box as two members in two cookie jars: Tony Stark in
   the walk's tab, and Sarah Chen in a second jar minted
   as SV6 does (Driving notes, SV6/SV7/SV10). In Tony's
-  tab, turn the switch on. Opening inspects. In
-  Sarah's, still showing the switch off, turn it on.
+  tab, press "Claim". Opening inspects. In Sarah's,
+  still offering "Claim", press it.
   PASS: Sarah's claim is refused — her box latched the
   head from before Tony's claim, so `PUT
   work-orders/:id/claim` answers 412 — a toast carries
-  "Failed to claim work order", her switch never shows
-  on, and her box re-reads to the holder's name with no
-  switch: "Claimed by Member without PII" for Sarah, who
+  "Failed to claim work order", her box never offers
+  "Release", and it re-reads to the holder's name with
+  no button: "Claimed by Member without PII" for Sarah, who
   may not read Tony's personal details (an organization
   admin's box reads "Claimed by Tony Stark"); the row is
   in neither of her lists.
   (A claim the server refuses with 409 `work order is
   already claimed` toasts "Someone else holds that work
   order"; a box that read after Tony's claim shows no
-  switch to try.) This work order's version chain
+  button to try.) This work order's version chain
   carries one live `'claimed'` event, Tony's (a stale
   prior claim is superseded by a `'claim_expired'`
   event, never overwritten in place). Inspect via
   derived `GET work-orders/:id/versions/` (oldest
   first; claim events carry `field_values: []`). Two
-  tabs of one jar are one member: the second opens the
-  holder's switch on and appends no claim (WB23's claim
+  tabs of one jar are one member: the second opens on
+  the holder's "Release" and appends no claim (WB23's claim
   half).
   Pin: tests/api-work-order-claim.test.ts 'a live claim by
        another member is a 409';
@@ -5181,7 +5229,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        specific live drive is unlikely to trigger an
        actual expiry);
        tests/browser/workbox-box.test.ts 'a claim another
-       member took leaves the switch off'; exploratory —
+       member took leaves no button'; exploratory —
        Sarah's live toast and lists
 
 ### Workbox — Personal inbox
@@ -5230,8 +5278,8 @@ all-see-all as the default.
        further required parameter
 - [ ] **WB23** Open the holder's work order in the box in
   two tabs of one cookie jar. PASS: the second tab shows
-  the holder's switch on and the form editable, and
-  appends no claim. Release is the switch, not
+  the holder's "Release" and the form editable, and
+  appends no claim. Release is the claim button, not
   `#unclaim-btn`.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id'
@@ -5240,6 +5288,101 @@ all-see-all as the default.
        order box has no bind or unclaim chrome';
        tests/api-work-order-release.test.ts 'a release
        with no live claim answers the head'
+- [ ] **WB34 — Waiting legend.** Navigate to
+  `workbox/`. PASS: above the lists one legend shows a
+  red swatch, "Much slower than usual", an amber swatch,
+  "Slower than usual", in the same tints as the waiting
+  rows, on one line at 1280×800; hovering it says rows
+  are compared with each step's usual time over the last
+  90 days, and that a step with under 10 visits uses 14
+  and 30 days; the lists have no group headings and the
+  rows keep their oldest-first order. Type in the search
+  box. PASS: the legend stays and the matches keep their
+  best-match order.
+  Pin: tests/presenter-workbox-inbox.test.ts 'one legend
+       above the lists explains the row tints';
+       tests/presenter-workbox-inbox.test.ts 'the legend
+       stays when no row is waiting';
+       tests/presenter-workbox-inbox.test.ts 'a search
+       keeps its order under the legend'; exploratory —
+       the painted swatches
+- [ ] **WB33 — Arrow keys.** Open a row, then press
+  Down and Up. PASS: focus and the open work order move
+  one row at a time through the lists as drawn, and stop
+  at either end. Type into a claimed work order's field,
+  or pick an option in one, focus its row, and press
+  Down. PASS: focus moves, the box keeps the work order
+  and the typed or picked value, and Enter opens the
+  focused row. At 375×800 the arrows move focus only.
+  Pin: tests/browser/workbox-box.test.ts 'the arrow keys
+       walk the rows and open them';
+       tests/browser/workbox-box.test.ts 'the arrow keys
+       keep typed values';
+       tests/browser/workbox-box.test.ts 'the arrow keys
+       keep a picked option'; exploratory — Enter and the
+       phone width
+- [ ] **WB32 — The queue.** At 1280×800, read the
+  lists. PASS: each list's heading starts with a dot in
+  the list's tone and ends with how many rows it draws;
+  each row has a left edge in that tone, the flow name
+  with the age at its right, and the state badge beside
+  the work order id below; the lists' column is narrower
+  than the work order box.
+  Pin: tests/presenter-workbox-inbox.test.ts 'a heading
+       counts the rows it draws'; exploratory — the
+       painted tones and column widths
+- [ ] **WB31 — Waiting rows.** Navigate to
+  `workbox/` and wait for the lists to settle. PASS: an
+  open row whose step has 10 or more visits in the last
+  90 days is tinted in the warning tone once it has
+  waited longer than that step's mean time plus one
+  standard deviation, and in the error tone past two;
+  hovering its age shows "Usual time at <step>: <time>".
+  A row whose step has fewer visits is tinted from 14 and
+  30 days instead, and its age's tooltip says there is
+  too little history to compare. Each tinted row's age is
+  bold in the same tone, and a screen reader hears
+  "Slower than usual" or "Much slower than usual". Rows
+  under "Archived by Me" are never tinted, nor is a row
+  with no move on record. Where a history cannot be
+  read, every row is tinted from 14 and 30 days, and its
+  age's tooltip reads "Marked after 14 and 30 days
+  without a move".
+  Pin: tests/presenter-workbox-inbox.test.ts 'a row is
+       slower than usual past one standard deviation over
+       its step's mean and much slower past two';
+       tests/presenter-workbox-inbox.test.ts 'a row with
+       history is compared with its step's usual time, and
+       says so';
+       tests/presenter-workbox-inbox.test.ts 'a step with
+       under 10 visits falls back to fixed days and says
+       why';
+       tests/presenter-workbox-inbox.test.ts 'with too
+       little history a row waits from 14 days and is late
+       from 30';
+       tests/presenter-workbox-inbox.test.ts 'a stalled
+       open row is marked and a completed one is not';
+       tests/presenter-workbox-inbox.test.ts 'a row with no
+       move on record is not marked';
+       tests/presenter-workbox-inbox.test.ts 'before step
+       times land a row is marked by fixed days';
+       tests/workbox-step-times.test.ts 'a step's usual
+       time is the mean and spread of its visits';
+       tests/workbox-step-times.test.ts 'a step nobody has
+       visited has no usual time';
+       tests/workbox-step-times.test.ts 'visits older than
+       the stats window do not count';
+       tests/workbox-step-times.test.ts 'usual times read
+       one history for each work order in the named steps'
+       flows, and none beyond';
+       tests/workbox-step-times.test.ts 'one unreadable
+       history fails the usual times';
+       tests/browser/workbox-box.test.ts 'an unreadable
+       history leaves rows marked by fixed days';
+       tests/browser/workbox-box.test.ts 'a row's text
+       holds 4.5:1 at every level' (decides each level
+       wears a fill of its own and every text on it holds
+       4.5:1); exploratory — the hues of the painted tints
 
 ---
 
@@ -5248,7 +5391,7 @@ all-see-all as the default.
 **Mock-data blast radius:** the mock seed adds ~38 work
 orders to "Customer Onboarding" and ~6 to a second flow,
 plus their flow-work-order join rows and transition
-chains — Workbox cases (WB1–WB30) and dashboard counts
+chains — Workbox cases (WB1–WB35) and dashboard counts
 elsewhere in the walk are lower bounds, not equalities,
 because of this.
 
@@ -8162,7 +8305,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | D | 39 | | | | | |
 | E | 12 | | | | | |
 | F | 73 | | | | | |
-| F2 | 39 | | | | | |
+| F2 | 44 | | | | | |
 | FS | 9 | | | | | |
 | G | 41 | | | | | |
 | H | 2 | | | | | |
