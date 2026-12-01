@@ -388,6 +388,32 @@ Deno.test('the arrow keys keep an unsaved slider', async () => {
     });
 });
 
+Deno.test(
+    'the reorder handle keeps its arrow keys',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(page, origin);
+            const [first] = await page.evaluate<string[]>(CARD_IDS);
+            assert(first !== undefined);
+            await page.evaluate(
+                `document.querySelector(`
+                + `'${card(first)} .drag-handle').focus()`,
+            );
+            await page.key('ArrowDown');
+            await page.until(
+                `(${CARD_IDS})[1] === ${JSON.stringify(first)}`,
+                'the card moved down one slot',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(`${OPEN_CARDS}.join()`),
+                first,
+            );
+            assertStrictEquals(await addressId(page), null);
+            await untilPanelHolds(page, first);
+        });
+    },
+);
+
 Deno.test('the list shows each project title whole', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         await page.setViewport(1024, 800, false);

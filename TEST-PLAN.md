@@ -2991,12 +2991,15 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   slider without saving, focus a card, and press an arrow.
   PASS: focus moves, and the panel and the slider stay.
   The same holds while the edit form is open; on a phone
-  the arrows move focus only.
+  the arrows move focus only. Focus a card's reorder
+  handle and press Down. PASS: the card moves one slot and
+  the open project stays.
   Pin: tests/browser/projects.test.ts 'the arrow keys
        walk the cards and open them';
        tests/browser/projects.test.ts 'the arrow keys keep
-       an unsaved slider'; exploratory — the open form and
-       the phone width
+       an unsaved slider'; tests/browser/projects.test.ts
+       'the reorder handle keeps its arrow keys';
+       exploratory — the open form and the phone width
 
 ---
 
