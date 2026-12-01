@@ -73,7 +73,7 @@ export async function init(
     const teamListEl = $required(
         '#ideas-list', document,
     );
-    panelEl = $required('#idea-panel', document);
+    const panel = $required('#idea-panel', document);
     // The named idea's read, so the page is ready once both
     // sides have painted.
     let opened: Promise<void> = Promise.resolve();
@@ -96,7 +96,7 @@ export async function init(
                 href: 'create.html',
             },
             onEmpty: () => {
-                panelEl?.classList.add('hidden');
+                panel.classList.add('hidden');
                 $(
                     '#create-idea-btn', document,
                 )?.classList.add('hidden');
@@ -114,7 +114,7 @@ export async function init(
         },
         onData: ideas => {
             opened = onIdeasLoaded(
-                ideas, teamListEl, params,
+                ideas, teamListEl, panel, params,
             );
         },
     });
@@ -192,6 +192,7 @@ function paintSubmission(
 function onIdeasLoaded(
     ideas: Idea[],
     teamListEl: HTMLElement,
+    panel: HTMLElement,
     params: Record<string, string> | undefined,
 ): Promise<void> {
     // The button is static markup: the empty render hides it
@@ -204,7 +205,7 @@ function onIdeasLoaded(
     badgesEl = $(
         '#status-badges', document,
     );
-    const panel = $required('#idea-panel', document);
+    panelEl = panel;
     panel.classList.remove('hidden');
     initIdeaPanel(panel, signal);
 
