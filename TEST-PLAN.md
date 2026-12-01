@@ -8190,7 +8190,7 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | C | 9 | | | | | |
 | D | 39 | | | | | |
 | E | 12 | | | | | |
-| F | 73 | | | | | |
+| F | 75 | | | | | |
 | F2 | 39 | | | | | |
 | FS | 9 | | | | | |
 | G | 41 | | | | | |
