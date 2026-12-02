@@ -27,7 +27,19 @@ and a scoped `--allow-env`, no
 driver reads: postgres.js reads `PG<OPTION>` for
 each option the caller leaves unset, and an
 unlisted read throws in the binary only, since
-the test runners grant all env. The
+the test runners grant all env. One name stays
+unlisted on purpose: the driver looks up
+`PGPASSFILE`, libpq's password file, each time
+it reads a connection's options, and takes a
+refusal as no file. Every connection here
+carries its password in its URL, so nothing
+needs the file. Deno asks on a terminal before
+it refuses an unlisted read, which stalled a
+local wipe (2026-12-02), so the binary is
+compiled with `--no-prompt`, and `bin/develop`
+and `bin/test-postgres` run their Postgres
+programs with it: a refusal is the same with a
+terminal as without. The
 process is `server/boot.ts` behind
 `fusion-angle serve`. The client is a fetch
 facade (`web-app/app/server-core.ts`).

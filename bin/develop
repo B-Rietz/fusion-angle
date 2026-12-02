@@ -145,7 +145,7 @@ start_server() {
     # The sha is the log's own head, so a commit between
     # two reads of git cannot split them.
     export FA_GIT_SHA="${FA_GIT_COMMIT_LOG%% *}"
-    deno run --frozen --allow-net \
+    deno run --frozen --no-prompt --allow-net \
         --allow-read="$SITE" \
         --allow-env="$SERVE_ALLOW_ENV" \
         server/develop-main.ts "${SITE}/" \
@@ -281,7 +281,7 @@ docker compose down --remove-orphans
 docker compose up -d --wait postgres
 SEED_TEXT=''
 if ! SEED_TEXT="$(
-    deno run --frozen --allow-net \
+    deno run --frozen --no-prompt --allow-net \
         --allow-env="$SEED_ALLOW_ENV" \
         server/postgres-seed.ts "--$MODE"
 )"

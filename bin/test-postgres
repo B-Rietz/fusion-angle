@@ -35,7 +35,7 @@ postgres_suite() {
     docker compose up -d --wait postgres
 
     # The seed's sign-ins name a database torn down on exit.
-    deno run --frozen \
+    deno run --frozen --no-prompt \
         --allow-net \
         --allow-env=FA_POSTGRES_OWNER_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
 PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,\

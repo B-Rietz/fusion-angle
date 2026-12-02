@@ -158,7 +158,7 @@ ENTRY
 
     # One binary holds serve, seed, and wipe, so it is granted
     # both logins' URLs; each verb reads its own.
-    deno compile --frozen --exclude-unused-npm \
+    deno compile --frozen --no-prompt --exclude-unused-npm \
         --config "$ROOT/deno.json" \
         --include "$BUILD_DIR/site" \
         --allow-net \
