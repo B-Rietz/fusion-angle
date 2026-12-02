@@ -4046,25 +4046,40 @@ Off the critical path; each with its oracle.
   `client/authentication.ts`), scopes to an
   organization by token exchange
   (`client/organization-session.ts`) and refreshes on
-  the cookie line (`client/session-refresh.ts`); a
-  program with no person signs in as a service under
-  `client_credentials` (`api/authentication.ts`).
+  the cookie line (`client/session-refresh.ts`).
   Every request mints its Operation-ID; a create is
   `If-None-Match: *` and a change latches on the held
-  etag, as `client/ideas.ts` does. Tools: status,
-  organizations, a read of any path under the
+  etag, as `client/ideas.ts` does. Built, in a working
+  copy outside this repository
+  (github.com/B-Rietz/fusion-angle-mcp: Deno, stdio,
+  one runtime dependency, an xlsx reader): status,
+  organizations, use an organization, a list of any
+  collection and a read of any path under the
   organization, idea create and edit, conversion with
   one baseline per active objective, and a
   spreadsheet import of ideas in two steps, a preview
   that writes nothing and an apply. The import mints
   each idea's id from the organization, sheet and
-  title, so a second apply stores nothing. A working
-  copy runs outside this repository
-  (github.com/B-Rietz/fusion-angle-mcp: Deno, stdio,
-  one runtime dependency, an xlsx reader). Oracle: an
-  MCP client lists the tools and reads an
-  organization's ideas, and an import applied twice
-  against the memory backend stores each row once.
+  title, so a second apply stores nothing. Still to
+  build, for an agent that works work orders: claim
+  and release (`putWorkOrderClaim`), a transition by
+  edge name with values (`postWorkOrderTransition`),
+  a create (`postWorkOrderCreation`), a field write
+  (`patchRecordInstance`, `client/record-instances.ts`)
+  and a search (the organization-root QUERY), each
+  keeping the client's edge, field and requiredness
+  checks until the gate-validation item lands them
+  server-side; a sign-in with no person, as a service
+  under `client_credentials` (`api/authentication.ts`)
+  with one key per agent; and the same tools over
+  MCP's streamable HTTP for an agent on another
+  machine, stdio staying for a person's own. Oracle:
+  an MCP client lists the tools and reads an
+  organization's ideas; an import applied twice
+  against the memory backend stores each row once;
+  and a service identity claims a work order, writes
+  two fields and transitions it, then is refused the
+  transition out of a node that lists only people.
 
 ## Sequencing
 
