@@ -153,19 +153,32 @@ function deployAt(id: string, deployId: string): ToolAnswer {
     );
 }
 
+// Render refuses a cron job a deploy by commit (`cannot
+// deploy cron job service … by commit reference ID`, CLI
+// v2.40.0, measured 2026-12-02), so the owner deploys its
+// latest commit, and its deploy's row must name SHA.
+function deployLatest(id: string, deployId: string): ToolAnswer {
+    return render(
+        ['deploys', 'create', id, '--confirm'],
+        { id: deployId, status: 'created', commit: { id: SHA } },
+    );
+}
+
 function deploysOf(
     id: string,
     deployId: string,
     status: string,
+    commit: string | null = SHA,
 ): ToolAnswer {
+    const named = commit === null ? {} : { commit: { id: commit } };
     return render(['deploys', 'list', id], [
-        { deploy: { id: deployId, status } },
+        { deploy: { id: deployId, status, ...named } },
         { deploy: { id: 'dep-older', status: 'deactivated' } },
     ]);
 }
 
 const DEPLOYS: readonly ToolAnswer[] = [
-    deployAt(OWNER, 'dep-owner'),
+    deployLatest(OWNER, 'dep-owner'),
     deploysOf(OWNER, 'dep-owner', 'live'),
     deployAt(WEB, 'dep-web'),
     deploysOf(WEB, 'dep-web', 'live'),
@@ -318,6 +331,10 @@ function deployCall(id: string): string {
         + ' --confirm -o json';
 }
 
+function deployLatestCall(id: string): string {
+    return `render deploys create ${id} --confirm -o json`;
+}
+
 function deploysListCall(id: string): string {
     return `render deploys list ${id} -o json`;
 }
@@ -422,7 +439,7 @@ async () => {
         JOBS_LIST_CALL,
         autoDeployCall(WEB, 'false'),
         autoDeployCall(OWNER, 'false'),
-        deployCall(OWNER),
+        deployLatestCall(OWNER),
         deploysListCall(OWNER),
         jobCreateCall(WIPE_START),
         JOBS_LIST_CALL,
@@ -545,23 +562,49 @@ const POSTGRES_FAILURES: readonly Failure[] = [
         wiped: false,
     },
     {
+        name: 'an owner deploy of another commit',
+        table: answering(
+            POSTGRES_TABLE,
+            deploysOf(OWNER, 'dep-owner', 'live', OTHER_SHA),
+        ),
+        stderr: new RegExp(
+            'Error: owner deploy dep-owner list on crn-owner gives'
+                + ` dep-owner commit ${OTHER_SHA}, not ${SHA}\n`,
+        ),
+        lastCall: deploysListCall(OWNER),
+        wiped: false,
+    },
+    {
+        name: 'an owner deploy that names no commit',
+        table: answering(
+            POSTGRES_TABLE,
+            deploysOf(OWNER, 'dep-owner', 'live', null),
+        ),
+        stderr: new RegExp(
+            'Error: owner deploy dep-owner list on crn-owner gives'
+                + ' dep-owner no commit\n',
+        ),
+        lastCall: deploysListCall(OWNER),
+        wiped: false,
+    },
+    {
         name: 'an owner deploy the CLI refuses',
         table: answering(POSTGRES_TABLE, {
-            ...deployAt(OWNER, 'dep-owner'),
+            ...deployLatest(OWNER, 'dep-owner'),
             status: CLI_FAILED_STATUS,
         }),
         stderr: /owner deploy of crn-owner at [0-9a-f]{40} failed/,
-        lastCall: deployCall(OWNER),
+        lastCall: deployLatestCall(OWNER),
         wiped: false,
     },
     ...['', 'not json'].map((stdout): Failure => ({
         name: `an owner deploy answering ${JSON.stringify(stdout)}`,
         table: answering(POSTGRES_TABLE, {
-            ...deployAt(OWNER, 'dep-owner'),
+            ...deployLatest(OWNER, 'dep-owner'),
             stdout,
         }),
         stderr: /owner deploy create on crn-owner answered no id/,
-        lastCall: deployCall(OWNER),
+        lastCall: deployLatestCall(OWNER),
         wiped: false,
     })),
     {
@@ -1025,7 +1068,7 @@ async () => {
     assertInOrder(result.log, [
         'git ls-remote origin refs/heads/master',
         ...DISCOVERY_CALLS,
-        deployCall(OWNER),
+        deployLatestCall(OWNER),
         deploysListCall(OWNER),
         deployCall(WEB),
         deploysListCall(WEB),
@@ -1229,7 +1272,7 @@ async () => {
         deploysListCall(OWNER),
     ]);
     assertInOrder(result.log, [
-        deployCall(OWNER),
+        deployLatestCall(OWNER),
         deploysListCall(OWNER),
         deploysListCall(OWNER),
         deploysListCall(OWNER),

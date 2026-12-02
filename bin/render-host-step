@@ -142,7 +142,7 @@ fi
 discover_render_ids
 refuse_unended_owner_job
 
-deploy_service_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
+deploy_latest_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
 
 CREATED="$TMP/host-step-created.json"
 if ! render jobs create "$OWNER_SERVICE_ID" \
