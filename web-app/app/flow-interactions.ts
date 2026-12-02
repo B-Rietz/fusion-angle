@@ -910,7 +910,15 @@ export function bindInteractions(
 
     return (next) => {
         context = next;
-        if (!isGestureActive(currentState)) {
+        // The presenter keeps the gesture-start state
+        // until pointer-up lands, and a drag's move
+        // commits before that. That pushed state is
+        // this machine's own past: taking it would
+        // put it back in a gesture no pointer holds.
+        if (
+            !isGestureActive(currentState)
+            && !isGestureActive(next.interaction)
+        ) {
             currentState = next.interaction;
         }
     };

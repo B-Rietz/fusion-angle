@@ -1,5 +1,6 @@
-import { assert, assertFalse, assertStrictEquals } from
-    '@std/assert';
+import {
+    assert, assertEquals, assertFalse, assertStrictEquals,
+} from '@std/assert';
 import {
     ORGANIZATION_TWO, STARK_ORGANIZATION,
 } from '../../api/mock-data/seed-constants.ts';
@@ -10,6 +11,7 @@ import {
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
 import { TEST_COMMIT } from '../fixtures/running-commit.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
 
 const browser = useBrowser();
 // Seed index 0, so a Stark idea.
@@ -38,6 +40,16 @@ const RETRY_BUTTON =
 // How long the first organization lookup stays held while
 // the content must show no error state.
 const LOOKUP_HELD_MS = 1_000;
+// A rejection the test raises unhandled in the page, to
+// prove the exception collector hears it.
+const LIVENESS_PROBE = 'collector liveness probe';
+const PROBE_COLLECTED_MS = 5_000;
+const isProbe = (description: string): boolean =>
+    description.startsWith('Error: ' + LIVENESS_PROBE);
+const ORGANIZATION_SWITCHER = '.org-switcher';
+const VISIBILITY = 'document.visibilityState';
+// The key that picks Wayne Enterprises by type-ahead.
+const WAYNE_KEY = { key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 };
 
 // withAdminPage, signed in as another seeded member.
 async function withPageAs(
@@ -60,6 +72,94 @@ async function withPageAs(
             await origin.close();
         }
     })(), 'withPageAs');
+}
+
+// From Stark's ideas page, a person chooses Wayne in the
+// header's organization switcher by keyboard: a click
+// focuses the select and opens its list, Escape closes the
+// list, and W picks the option it begins. Headless Chrome's
+// list takes no input of its own. The page must read
+// `visibility` as W goes. The switch passes through '/' to
+// the Dashboard, and no document on the way may surface a
+// fault: no toast naming a skipped view transition, and no
+// uncaught exception.
+async function assertHeaderSwitchSurfacesNoFault(
+    page: Page,
+    visibility: DocumentVisibilityState,
+): Promise<void> {
+    const exceptions: string[] = [];
+    const off = page.session.client.on(
+        'Runtime.exceptionThrown',
+        (params, sessionId) => {
+            if (sessionId !== page.session.sessionId) return;
+            const { exceptionDetails } = params as {
+                readonly exceptionDetails: {
+                    readonly text: string;
+                    readonly exception?: {
+                        readonly description?: string;
+                    };
+                };
+            };
+            exceptions.push(
+                exceptionDetails.exception?.description
+                    ?? exceptionDetails.text,
+            );
+        },
+    );
+    try {
+        await page.click(ORGANIZATION_SWITCHER);
+        await page.key('Escape');
+        assertStrictEquals(
+            await page.evaluate<string>(VISIBILITY), visibility,
+        );
+        await page.session.send(
+            'Input.dispatchKeyEvent',
+            { type: 'keyDown', text: WAYNE_KEY.key, ...WAYNE_KEY },
+        );
+        await page.session.send(
+            'Input.dispatchKeyEvent', { type: 'keyUp', ...WAYNE_KEY },
+        );
+        // The address gains the organization only once the
+        // Dashboard boots, so this waits past the old page.
+        await page.until<boolean>(
+            `${ADDRESS_ORGANIZATION} === ${
+                JSON.stringify(ORGANIZATION_TWO)}`,
+            'the address in Wayne',
+        );
+        await page.ready('dashboard');
+        assertStrictEquals(
+            await page.evaluate<string>(
+                `document.querySelector(${
+                    JSON.stringify(ORGANIZATION_SWITCHER)}).value`,
+            ),
+            ORGANIZATION_TWO,
+        );
+        assertEquals(
+            await page.evaluate<string[]>(
+                `[...document.querySelectorAll('.toast')]`
+                + `.map(t => t.textContent)`
+                + `.filter(t => /InvalidStateError`
+                + `|Transition was aborted/.test(t))`,
+            ),
+            [],
+        );
+        // Events arrive in order, so once the probe's
+        // rejection is in, any fault the switch raised before
+        // it is too; and it proves the collector hears the
+        // page the switch landed on.
+        await page.evaluate<unknown>(
+            `void Promise.reject(new Error(${
+                JSON.stringify(LIVENESS_PROBE)}))`,
+        );
+        await pollUntil(
+            'the liveness probe collected',
+            PROBE_COLLECTED_MS,
+            () => Promise.resolve(exceptions.some(isProbe) || null),
+        );
+        assertEquals(exceptions.filter((e) => !isProbe(e)), []);
+    } finally {
+        off();
+    }
 }
 
 Deno.test(
@@ -146,6 +246,53 @@ Deno.test(
                 await page.evaluate<string>(ADDRESS_ORGANIZATION),
                 ORGANIZATION_TWO,
             );
+        });
+    },
+);
+
+Deno.test(
+    'an organization switch from the header surfaces no fault',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.navigate(registryUrl(origin.baseUrl, 'ideas'));
+            await page.ready('ideas');
+            await page.waitFor(ORGANIZATION_SWITCHER);
+            await assertHeaderSwitchSurfacesNoFault(page, 'visible');
+        });
+    },
+);
+
+Deno.test(
+    'a switch made while the page is hidden surfaces no fault',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.navigate(registryUrl(origin.baseUrl, 'ideas'));
+            await page.ready('ideas');
+            await page.waitFor(ORGANIZATION_SWITCHER);
+            const cover = await browser.get().newPageIn(
+                page.contextId,
+            );
+            try {
+                // Focus emulation keeps a page visible behind
+                // the page in front of it.
+                await page.session.send(
+                    'Emulation.setFocusEmulationEnabled',
+                    { enabled: false },
+                );
+                await page.until<boolean>(
+                    `${VISIBILITY} === 'hidden'`,
+                    'the page hidden',
+                );
+                await assertHeaderSwitchSurfacesNoFault(
+                    page, 'hidden',
+                );
+                assertStrictEquals(
+                    await page.evaluate<string>(VISIBILITY),
+                    'hidden',
+                );
+            } finally {
+                await cover.close();
+            }
         });
     },
 );

@@ -512,6 +512,9 @@ de-membership, demotion, and logout-everywhere bite at the
 next mint/refresh/exchange or access-token expiry
 (`ACCESS_TTL_SECONDS`, 15 min in `api/authentication.ts`),
 not on the very next request.
+Sign out sends logout-everywhere: one stamp for the
+identity, which ends its sessions in every cookie jar,
+each at its own next refresh.
 
 Two names for people. An **organization admin** is an
 identity holding an accepted membership of

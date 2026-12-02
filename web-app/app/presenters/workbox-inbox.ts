@@ -240,8 +240,8 @@ export interface InboxLists {
 
 // A work order's claim that is live now: the head's claim,
 // judged against its expiresAt by the page that reads the
-// twin. The inbox names the claim-holder on the item it
-// renders — a claimed work order is shown, never hidden.
+// twin. The inbox lists this member's live claims and omits
+// another member's; no row names a claimant.
 export interface ActiveClaim {
     memberId: Id;
     at: string;

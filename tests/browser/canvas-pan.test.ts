@@ -1,12 +1,14 @@
-import { assertStrictEquals } from '@std/assert';
+import {
+    assert, assertNotEquals, assertStrictEquals,
+} from '@std/assert';
 import {
     stays, useBrowser, withAdminPage,
-    type Page, type Point,
+    type Origin, type Page, type Point,
 } from './fixtures.ts';
 import {
     CANVAS, EDGE, LAYOUT_TEST, NODE, ONBOARDING, WRAP,
     openFlow, doubleClick, edgeCount, edgeLabelSelector,
-    nodeCount, nodeIdNamed, nodeSelector,
+    flowGraph, nodeCount, nodeIdNamed, nodeSelector,
 } from './canvas.ts';
 
 const browser = useBrowser();
@@ -25,6 +27,8 @@ const VIEWBOX_OF =
 const ZOOM_IN = '[data-action="zoom-in"]';
 const DELETE_SELECTED = '[data-action="delete-selected"]';
 const EMPTY_INSET_PX = 20;
+const SAVE_TIMEOUT_MS = 5_000;
+const SAVE_POLL_MS = 100;
 
 // A canvas point with nothing under it: the four inset
 // corners, first empty one wins. A node or edge under
@@ -92,6 +96,37 @@ async function focusCanvas(page: Page): Promise<void> {
     );
 }
 
+// A node's position as the server stores it. Auto Layout
+// lays a dragged node back where it was on screen, so the
+// stored position is what shows that a body drag landed.
+async function storedPosition(
+    origin: Origin, flowId: string, nodeId: string,
+): Promise<[number, number]> {
+    const node = (await flowGraph(origin, flowId))
+        .graph.nodes.find((n) => n.id === nodeId);
+    assert(node);
+    return [node.positionX, node.positionY];
+}
+
+async function untilStoredMoved(
+    origin: Origin, flowId: string, nodeId: string,
+    before: [number, number], label: string,
+): Promise<void> {
+    let after = before;
+    const deadline = Date.now() + SAVE_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+        after = await storedPosition(origin, flowId, nodeId);
+        if (after[0] !== before[0] || after[1] !== before[1]) {
+            return;
+        }
+        await new Promise((r) => setTimeout(r, SAVE_POLL_MS));
+    }
+    assertNotEquals(
+        after, before,
+        `${label} timed out after ${SAVE_TIMEOUT_MS}ms`,
+    );
+}
+
 Deno.test('Space under Auto-Fit toasts and does not enter pan',
 async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
@@ -131,6 +166,52 @@ async () => {
         await focusCanvas(page);
         await page.key(' ');
         await page.until(`!(${PAN_ON})`, 'pan cursor off');
+    });
+});
+
+Deno.test('Space toggles pan after a node body drag',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const flowId = await openFlow(page, origin, ONBOARDING);
+        const review = await nodeIdNamed(page, 'Review');
+        const loaded = await storedPosition(origin, flowId, review);
+        await page.click(AUTO_FIT);
+        await untilStoredMoved(
+            origin, flowId, review, loaded,
+            'Auto-Fit saved the layout',
+        );
+        const before = await storedPosition(origin, flowId, review);
+        const from = await page.center(nodeSelector(review));
+        await page.drag(from, { x: from.x + 60, y: from.y + 40 });
+        await untilStoredMoved(
+            origin, flowId, review, before, 'Review moved',
+        );
+        await focusCanvas(page);
+        await page.key(' ');
+        await page.until(PAN_ON, 'pan cursor on');
+    });
+});
+
+Deno.test('Space after a node body drag still toasts under Auto-Fit',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const flowId = await openFlow(page, origin, ONBOARDING);
+        const review = await nodeIdNamed(page, 'Review');
+        const before = await storedPosition(origin, flowId, review);
+        const from = await page.center(nodeSelector(review));
+        await page.drag(from, { x: from.x + 60, y: from.y + 40 });
+        await untilStoredMoved(
+            origin, flowId, review, before, 'Review moved',
+        );
+        await focusCanvas(page);
+        await page.key(' ');
+        await page.until(
+            `[...document.querySelectorAll('.toast')]`
+            + `.some(t => t.textContent.includes(`
+            + `${JSON.stringify(AUTOFIT_TOAST)}))`,
+            'auto-fit toast',
+        );
+        assertStrictEquals(await page.evaluate<boolean>(PAN_ON), false);
     });
 });
 

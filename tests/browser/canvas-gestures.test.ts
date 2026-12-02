@@ -3,8 +3,8 @@ import {
 } from '@std/assert';
 import { pollUntil } from '../../web-app/app/cdp-client.ts';
 import {
-    SHIFT, stays, useBrowser, withAdminPage, type Page,
-    type Point,
+    SHIFT, stays, useBrowser, withAdminPage, type Origin,
+    type Page, type Point,
 } from './fixtures.ts';
 import {
     CANVAS, EDGE, NODE, ONBOARDING, LAYOUT_TEST,
@@ -26,6 +26,7 @@ const PANEL_NODE_NAME =
     + ` : document.querySelector('#prop-node-name')`
     + `?.value ?? null`;
 const STAY_MS = 600;
+const STAY_SAMPLE_MS = 50;
 
 // The properties panel covers the canvas's left edge;
 // a point under it lands on the panel, not the node.
@@ -37,6 +38,34 @@ async function assertClearOfPanel(
         pt.x > panel.x + panel.width,
         `x ${pt.x} sits under the properties panel`,
     );
+}
+
+// A node's position as the server stores it. Auto Layout
+// lays a dragged node back where it was on screen, so the
+// stored position is what shows that a body drag landed.
+async function storedPosition(
+    origin: Origin, flowId: string, nodeId: string,
+): Promise<[number, number]> {
+    const node = (await flowGraph(origin, flowId))
+        .graph.nodes.find((n) => n.id === nodeId);
+    assert(node);
+    return [node.positionX, node.positionY];
+}
+
+// The stored-position form of `stays`: the node keeps
+// `kept` on every sample for windowMs.
+async function storedStays(
+    origin: Origin, flowId: string, nodeId: string,
+    kept: [number, number], windowMs: number,
+): Promise<void> {
+    const deadline = Date.now() + windowMs;
+    while (Date.now() < deadline) {
+        assertEquals(
+            await storedPosition(origin, flowId, nodeId), kept,
+            'the stored position changed',
+        );
+        await new Promise((r) => setTimeout(r, STAY_SAMPLE_MS));
+    }
 }
 
 Deno.test('a port drag onto empty canvas adds a node and its edge',
@@ -135,6 +164,41 @@ async () => {
             `${total} nodes selected`,
         );
         assertStrictEquals(selected, total);
+    });
+});
+
+Deno.test('a marquee after a node body drag moves no node',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const flowId = await openFlow(page, origin, ONBOARDING);
+        const total = await nodeCount(page);
+        const review = await nodeIdNamed(page, 'Review');
+        const loaded = await storedPosition(origin, flowId, review);
+        const from = await page.center(nodeSelector(review));
+        await page.drag(from, { x: from.x + 60, y: from.y + 40 });
+        const dragged = await pollUntil(
+            'Review moved', SAVE_TIMEOUT_MS, async () => {
+                const at = await storedPosition(
+                    origin, flowId, review,
+                );
+                return at[0] !== loaded[0] || at[1] !== loaded[1]
+                    ? at : null;
+            },
+        );
+        const svg = await page.rect(CANVAS);
+        await page.drag(
+            { x: svg.x + 4, y: svg.y + 4 },
+            { x: svg.x + svg.width - 4, y: svg.y + svg.height - 4 },
+        );
+        await page.until<number>(
+            `(() => {
+                const n = document.querySelectorAll(
+                    '${NODE}[aria-current="true"]').length;
+                return n === ${total} ? n : null;
+            })()`,
+            `${total} nodes selected`,
+        );
+        await storedStays(origin, flowId, review, dragged, STAY_MS);
     });
 });
 

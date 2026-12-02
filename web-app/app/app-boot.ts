@@ -74,7 +74,11 @@ import {
     switchToOrganization,
 } from './organization-switcher.ts';
 import { getUrlParam } from './adapters/url-params.ts';
-import { getHref, putAddress } from './adapters/location.ts';
+import {
+    getHref,
+    putAddress,
+    skipViewTransitionsIntoRoot,
+} from './adapters/location.ts';
 import { replayPendingToast } from './toast.ts';
 import { redirectToLogin } from './auth-redirect.ts';
 import { navigateTo } from './navigation.ts';
@@ -483,6 +487,7 @@ async function bootPageOrganization(
 
 export async function bootApp(): Promise<void> {
     initErrorSurfacing();
+    skipViewTransitionsIntoRoot();
     initState();
     initListeners();
     replayPendingToast();

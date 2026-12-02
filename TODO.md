@@ -3939,6 +3939,76 @@ Off the critical path; each with its oracle.
   standard caching headers (`Cache-Control: no-store`).
   Oracle: a test fetches each such response and page
   and asserts the header, red when one lacks it.
+- `./bin/worktree-add` cuts every branch from the main
+  checkout's HEAD. It takes a slug alone, so a spec
+  that names a feature branch or its worktree as its
+  base still starts on `master`: `walk-remediation`,
+  planned against `combined-89-96` (`2b31729b2`), was
+  cut 189 commits behind it and had to be rebased
+  before its first task. Take the base where one is
+  named, a branch or the worktree that holds it, as a
+  second slug under the first's rule, so it carries no
+  path and no option; keep the main checkout's HEAD
+  where none is. Oracle: a test in a repository of its
+  own adds a worktree naming a feature branch and
+  finds the new branch cut at that branch's tip; with
+  no base named it is cut at the main checkout's HEAD;
+  a base that names no branch is refused before
+  anything is created.
+- Other routes into a stuck canvas gesture.
+  `bindInteractions`
+  (`web-app/app/flow-interactions.ts:418`) listens for
+  no `pointercancel` or `lostpointercapture`, and its
+  `pointerup` handler returns early when no
+  `svg.flow-canvas` is in the wrap (`:711-712`), so a
+  gesture that ends with no pointer-up reaching the
+  canvas leaves the machine mid-gesture, where it
+  ignores Space and every pushed state. Undo and Redo
+  by keyboard mid-drag (`web-app/flows/detail.ts:376`,
+  `:392`, bound at `:2094`) build from the presenter's
+  snapshot, which holds the gesture-start state. Both
+  were read, not demonstrated. Oracle: a Layer 2 test
+  ends a node drag with no pointer-up reaching the
+  canvas, presses Space, and finds pan toggled and no
+  move stored that the person did not finish; a
+  second presses Undo mid-drag and finds the same.
+- Back into `/` after a header switch has no Layer 2
+  pin. The `pageswap` skip
+  (`web-app/app/adapters/location.ts:33-45`) reads only
+  the destination, so it also covers Back from the
+  Dashboard into `/`, which raised the same uncaught
+  `InvalidStateError` in the review's probe. Only the
+  unit tests in `tests/adapters-location.test.ts` hold
+  it, and the evidence is Chrome 158 alone. Oracle: a
+  Layer 2 test switches organization from the header,
+  presses Back on the Dashboard, and collects no
+  `Runtime.exceptionThrown` from any document on the
+  way.
+- `claimedByName` is a dead field. Both inbox item
+  types declare it
+  (`web-app/app/presenters/workbox-inbox.ts:98`,
+  `:200`), `toItem` always sets it null (`:487`), and
+  no presenter renders it; three test files still
+  build it. Oracle: `grep -rn claimedByName web-app/`
+  finds nothing and Layer 1 is green.
+- The Workbox flow-pill test fails now and then.
+  "pressing a flow pill narrows both lists and
+  pressing it again restores them"
+  (`tests/browser/workbox-pills.test.ts:56`) failed
+  twice in 58 runs of `./bin/test browser` across
+  `walk-remediation`'s commits on 2026-12-01, both at
+  its last wait (`:119-122`): after the second press
+  the rows never read as they did before the first,
+  and the wait ended `today's lists timed out after
+  10000ms`. One failure, at `bc5310d46`, came with
+  three suites running at once. The other, at
+  `2b8c6a875`, came from a run alone, the one-minute
+  load at 2.8 on 16 cores as it began. The file is
+  `master`'s, and no commit on the branch changes it.
+  The cause was not looked for, and the rate was not
+  measured beyond those runs. Oracle: the cause is
+  named, and a test that holds it in place is red on
+  every run before the change and green after.
 
 ## Sequencing
 
