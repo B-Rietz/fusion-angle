@@ -47,6 +47,18 @@ v2.38.0 (`render services update --help`, read-only):
 `--auto-deploy` is a boolean flag, "Enable auto-deploy";
 the help names no trigger mode (Decision 15).
 
+Measured by the master session on the Render CLI
+v2.40.0 against the live services, 2026-12-02: `render
+deploys create OWNER --commit SHA` is refused, `cannot
+deploy cron job service … by commit reference ID`
+(Render's API reference says of `commitId`, "Not
+supported for cron jobs", and "Defaults to the latest
+commit on the service's connected branch"). Without
+`--commit` it is accepted, and both its answer and the
+deploy's `deploys list` row name the commit as
+`commit.id`. `render services update -o json` answers
+the service under `data` (Decision 15).
+
 Not measured, each failing safe before any data
 changes:
 
@@ -382,10 +394,16 @@ owner drops every object in it.
       timed-out wait could commit after this run's wipe.
    3. Auto-deploy **off** on WEB and OWNER (Decision 15);
       idempotent when already off.
-   4. `render deploys create OWNER --commit SHA`, then
-      the deploy wait: `render deploys list OWNER` every
-      5 s (`POLL_SEC`) under `DEPLOY_TIMEOUT_SEC` (1800 s)
-      until that deploy ends. Exactly `live` succeeds;
+   4. `render deploys create OWNER`, with no `--commit`:
+      Render refuses a cron job a deploy by commit
+      (Facts), so OWNER deploys the latest commit of its
+      branch, which the SHA guard has just proved is SHA.
+      Then the deploy wait: `render deploys list OWNER`
+      every 5 s (`POLL_SEC`) under `DEPLOY_TIMEOUT_SEC`
+      (1800 s) until that deploy ends. Exactly `live`
+      succeeds, and OWNER's live deploy must name SHA as
+      its commit: one that names another, or none, exits
+      1 naming both, before the wipe;
       `*_failed`, `canceled`, or `deactivated` exits 1
       naming the deploy and its status; the bound exits 1
       naming the deploy and saying it may still be
@@ -953,7 +971,10 @@ off, the last line names `./bin/deploy --render TOKEN
   unended owner job, auto-deploy off, the OWNER deploy):
   production is untouched, the old build serving the
   old database. An unended job is named: wait in the
-  dashboard until it ends. Fix the cause and rerun the
+  dashboard until it ends. An OWNER deploy that names
+  another commit means `origin/master` moved after the
+  guard read it: run the block again from `git fetch
+  origin`. Fix the cause and rerun the
   same command; to stop instead, and if the last line
   names it, run `./bin/deploy --render TOKEN --auto-deploy
   on`.

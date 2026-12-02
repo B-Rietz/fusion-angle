@@ -444,7 +444,7 @@ print_seed_report() {
 }
 
 if [ "$MODE_COUNT" -eq 0 ]; then
-    deploy_service_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
+    deploy_latest_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
     deploy_service_at "$SERVICE_ID" "$COMMIT_SHA" web
     probe_hosts
     echo "Revoke the API key at ${DASHBOARD_KEYS}" >&2
@@ -457,7 +457,7 @@ AUTO_DEPLOY_HELD=changing
 set_auto_deploy off
 AUTO_DEPLOY_HELD=off
 
-deploy_service_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
+deploy_latest_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
 WIPE_ISSUED=yes
 run_owner_job wipe "$WIPE_TIMEOUT_SEC" wipe
 run_owner_job seed "$REVEAL_TIMEOUT_SEC" seed "$MODE"

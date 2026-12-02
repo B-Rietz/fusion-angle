@@ -130,7 +130,11 @@ step waits, and nothing runs after a failure:
    earlier run's timed-out wait could otherwise commit
    after this run's wipe.
 4. Auto-deploy off, on WEB then OWNER.
-5. OWNER deployed at SHA (`render deploys create`),
+5. OWNER deployed at its latest commit (`render deploys
+   create` with no `--commit`, since Render refuses a
+   cron job a deploy by commit), which the guard proved
+   is SHA and whose live deploy must name SHA as its
+   commit, or the command exits 1 naming both;
    then the deploy wait (`wait_for_deploy`,
    `bin/postgres-lib`): `render deploys list` every
    5 s until that deploy ends, under

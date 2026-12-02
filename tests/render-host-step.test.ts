@@ -538,7 +538,7 @@ Deno.test('the program prints one error line and no URL when'
 Deno.test('the gun deploys the owner before its one job', () => {
     const gun = Deno.readTextFileSync('bin/render-host-step');
     const discover = gun.indexOf('discover_render_ids');
-    const deploy = gun.indexOf('deploy_service_at "$OWNER_SERVICE_ID"');
+    const deploy = gun.indexOf('deploy_latest_at "$OWNER_SERVICE_ID"');
     const job = gun.indexOf('render jobs create "$OWNER_SERVICE_ID"');
     assert(gun.includes('assert_render_cli'));
     assert(discover >= 0 && deploy > discover && job > deploy);
@@ -678,13 +678,19 @@ function hostStepTable(deployStatus: string): RenderTable {
         ].map((row) => ({
             service: { ...row, serviceDetails: { runtime: 'docker' } },
         }))),
+        // Render refuses a cron job a deploy by commit, so
+        // the owner deploys its latest, which must name SHA.
         render(
-            ['deploys', 'create', OWNER_ID, '--commit', SHA],
-            { id: 'dep-1', status: 'created' },
+            ['deploys', 'create', OWNER_ID, '--confirm'],
+            { id: 'dep-1', status: 'created', commit: { id: SHA } },
         ),
-        render(['deploys', 'list', OWNER_ID], [
-            { deploy: { id: 'dep-1', status: deployStatus } },
-        ]),
+        render(['deploys', 'list', OWNER_ID], [{
+            deploy: {
+                id: 'dep-1',
+                status: deployStatus,
+                commit: { id: SHA },
+            },
+        }]),
         render(
             ['jobs', 'create', OWNER_ID, '--start-command', HOST_STEP_START],
             { id: 'job-1', createdAt: JOB_CREATED_AT },
@@ -734,7 +740,7 @@ async () => {
         [
             [
                 'render', 'deploys', 'create', OWNER_ID,
-                '--commit', SHA, '--confirm', '-o', 'json',
+                '--confirm', '-o', 'json',
             ],
             [
                 'render', 'jobs', 'create', OWNER_ID,

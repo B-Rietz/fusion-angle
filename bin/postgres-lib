@@ -775,15 +775,18 @@ deploy_id_from() {
         - "$file" "$label" "$service_id"
 }
 
-# deploy_status_from_list FILE DEPLOY_ID LABEL SERVICE_ID: the
-# deploy's status in a deploys list of the service; nothing
-# when the list does not hold it yet. A list it cannot read
-# exits 1 naming what it lacks.
+# deploy_status_from_list FILE DEPLOY_ID LABEL SERVICE_ID
+# [SHA]: the deploy's status in a deploys list of the
+# service; nothing when the list does not hold it yet. A
+# list it cannot read exits 1 naming what it lacks, and so
+# does a live deploy that does not name SHA as its commit,
+# where SHA is given.
 deploy_status_from_list() {
     local file="$1"
     local deploy_id="$2"
     local label="$3"
     local service_id="$4"
+    local sha="${5:-}"
     printf '%s' '
         const enc = new TextEncoder();
         function fail(text) {
@@ -819,16 +822,31 @@ deploy_status_from_list() {
                 || deploy.status === "") {
                 fail("gives " + want + " no status");
             }
+            const sha = Deno.args[4] || "";
+            if (sha !== "" && deploy.status === "live") {
+                const commit = deploy.commit
+                    && typeof deploy.commit.id === "string"
+                    ? deploy.commit.id
+                    : "";
+                if (commit === "") {
+                    fail("gives " + want + " no commit");
+                }
+                if (commit !== sha) {
+                    fail("gives " + want + " commit " + commit
+                        + ", not " + sha);
+                }
+            }
             Deno.stdout.writeSync(enc.encode(deploy.status));
             Deno.exit(0);
         }
     ' | deno run --frozen --allow-read="$file" \
-        - "$file" "$deploy_id" "$label" "$service_id"
+        - "$file" "$deploy_id" "$label" "$service_id" "$sha"
 }
 
-# wait_for_deploy SERVICE_ID DEPLOY_ID TIMEOUT LABEL: lists the
-# service's deploys until the deploy ends. Exactly live
-# succeeds; a failed end (build_failed, update_failed,
+# wait_for_deploy SERVICE_ID DEPLOY_ID TIMEOUT LABEL [SHA]:
+# lists the service's deploys until the deploy ends. Exactly
+# live succeeds, naming SHA as its commit where SHA is given;
+# a failed end (build_failed, update_failed,
 # pre_deploy_failed, canceled, deactivated) exits 1 naming
 # the deploy; any other status is still under way.
 wait_for_deploy() {
@@ -836,6 +854,7 @@ wait_for_deploy() {
     local deploy_id="$2"
     local timeout_sec="$3"
     local label="$4"
+    local sha="${5:-}"
     local listed="$TMP/${label}-deploys.json"
     local started=$SECONDS
     local status=''
@@ -848,7 +867,8 @@ wait_for_deploy() {
             exit 1
         fi
         status=$(deploy_status_from_list "$listed" \
-            "$deploy_id" "$label" "$service_id") || exit 1
+            "$deploy_id" "$label" "$service_id" "$sha") \
+            || exit 1
         case "$status" in
             live)
                 return 0
@@ -868,10 +888,26 @@ wait_for_deploy() {
     exit 1
 }
 
+# follow_deploy CREATED SERVICE_ID LABEL [SHA]: waits out the
+# deploy a `deploys create` answer names, under
+# DEPLOY_TIMEOUT_SEC; exits 1 naming LABEL, the service, and
+# the deploy unless it ends live and, where SHA is given,
+# names SHA as its commit.
+follow_deploy() {
+    local created="$1"
+    local service_id="$2"
+    local label="$3"
+    local sha="${4:-}"
+    local deploy_id
+    deploy_id=$(deploy_id_from "$created" "$label" \
+        "$service_id") || exit 1
+    wait_for_deploy "$service_id" "$deploy_id" \
+        "$DEPLOY_TIMEOUT_SEC" "$label" "$sha"
+    echo "${label} deploy ${deploy_id} of ${service_id} live"
+}
+
 # deploy_service_at SERVICE_ID SHA LABEL: deploys the
-# service at SHA and waits, under DEPLOY_TIMEOUT_SEC; exits 1
-# naming LABEL, the service, and the deploy unless it ends
-# live.
+# service at SHA and waits (follow_deploy).
 deploy_service_at() {
     local service_id="$1"
     local sha="$2"
@@ -884,12 +920,26 @@ deploy_service_at() {
             "at ${sha} failed" >&2
         exit 1
     fi
-    local deploy_id
-    deploy_id=$(deploy_id_from "$created" "$label" \
-        "$service_id") || exit 1
-    wait_for_deploy "$service_id" "$deploy_id" \
-        "$DEPLOY_TIMEOUT_SEC" "$label"
-    echo "${label} deploy ${deploy_id} of ${service_id} live"
+    follow_deploy "$created" "$service_id" "$label"
+}
+
+# deploy_latest_at SERVICE_ID SHA LABEL: Render refuses a
+# cron job a deploy by commit, so this deploys the service's
+# latest commit and waits (follow_deploy), and the deploy
+# must name SHA. Every caller has proved origin/master is
+# SHA first.
+deploy_latest_at() {
+    local service_id="$1"
+    local sha="$2"
+    local label="$3"
+    local created="$TMP/${label}-deploy.json"
+    if ! render deploys create "$service_id" \
+        --confirm -o json > "$created"; then
+        echo "Error: ${label} deploy of ${service_id}" \
+            "at ${sha} failed" >&2
+        exit 1
+    fi
+    follow_deploy "$created" "$service_id" "$label" "$sha"
 }
 
 # The auto-deploy setting the update returned, read back:
@@ -918,10 +968,15 @@ auto_deploy_from() {
         } catch {
             fail("auto-deploy read-back is not JSON");
         }
-        const service = json && json.service
-            && typeof json.service === "object"
-            ? json.service
+        // CLI v2.40.0 answers the service under data.
+        const held = json && json.data
+            && typeof json.data === "object"
+            ? json.data
             : json;
+        const service = held && held.service
+            && typeof held.service === "object"
+            ? held.service
+            : held;
         if (!service || typeof service !== "object") {
             fail("auto-deploy read-back is not a service");
         }
