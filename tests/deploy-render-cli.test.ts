@@ -260,6 +260,20 @@ function probes(): ToolAnswer[] {
     ];
 }
 
+// Render stops a web service's old instance some time after
+// its deploy goes live, and a host may answer from it until
+// then: /status is read at most this many times, this many
+// seconds apart, until it names the build.
+const STATUS_READS = 24;
+const STATUS_POLL_SEC = 5;
+const STATUS_URL = 'https://fusionangle.com/status';
+const STATUS_CALL = `curl ${STATUS_URL}`;
+const STATUS_SLEEP_CALL = `sleep ${STATUS_POLL_SEC}`;
+
+function statusNaming(sha: string): ToolAnswer {
+    return curl(STATUS_URL, `${statusBody(sha)}\n200`);
+}
+
 const POSTGRES_TABLE: RenderTable = [
     GUARD,
     ...discovery([WEB_ROW, OWNER_ROW]),
@@ -723,22 +737,6 @@ const POSTGRES_FAILURES: readonly Failure[] = [
         lastCall: 'curl https://fusionangle.com/',
         wiped: true,
     },
-    {
-        name: 'a /status naming another build',
-        table: answering(
-            POSTGRES_TABLE,
-            curl(
-                'https://fusionangle.com/status',
-                `${statusBody(OTHER_SHA)}\n200`,
-            ),
-        ),
-        stderr: new RegExp(
-            `fusionangle\\.com/status names ${OTHER_SHA},`
-            + ` expected ${SHA}`,
-        ),
-        lastCall: 'curl https://fusionangle.com/status',
-        wiped: true,
-    },
 ];
 
 for (const failure of POSTGRES_FAILURES) {
@@ -843,6 +841,75 @@ Deno.test('deploy --postgres reads a seed log a bounded number of'
             + ` "root":${JSON.stringify(ROOT)}`
             + ` after ${JOB_LOG_READS} reads`,
         SEED_MAY_HAVE_COMMITTED,
+        RERUN,
+        LEFT_OFF,
+    ]);
+});
+
+function statusReads(log: readonly string[]): string[] {
+    return log
+        .filter((line) =>
+            isStep(line, STATUS_CALL) || line === STATUS_SLEEP_CALL)
+        .map((line) =>
+            line === STATUS_SLEEP_CALL ? line : STATUS_CALL);
+}
+
+// A host that still answers from the build before, twice, then
+// from this one: each read waits the interval, and the pages
+// are probed only once /status names the build.
+Deno.test('deploy --postgres waits for /status to name the build',
+async () => {
+    const result = await deployRun(
+        POSTGRES_ARGS,
+        answering(POSTGRES_TABLE, {
+            ...statusNaming(OTHER_SHA),
+            then: [statusNaming(OTHER_SHA), statusNaming(SHA)],
+        }),
+    );
+    assertStrictEquals(result.status, 0, result.stderr);
+    assertEquals(statusReads(result.log), [
+        STATUS_CALL, STATUS_SLEEP_CALL,
+        STATUS_CALL, STATUS_SLEEP_CALL,
+        STATUS_CALL,
+    ]);
+    assertInOrder(result.log, [
+        deploysListCall(WEB),
+        STATUS_CALL,
+        STATUS_CALL,
+        STATUS_CALL,
+        ...PROBE_CALLS,
+        LAST_PROBE_CALL,
+        autoDeployCall(WEB, 'true'),
+    ]);
+    assert(result.stdout.includes(
+        `fusionangle.com /status 200 ${SHA}`,
+    ));
+});
+
+// The reads end: the last one exits 1 naming the host, the
+// build it names, the build expected, and the reads made.
+Deno.test('deploy --postgres reads /status a bounded number of'
+    + ' times', async () => {
+    const result = await deployRun(
+        POSTGRES_ARGS,
+        answering(POSTGRES_TABLE, statusNaming(OTHER_SHA)),
+    );
+    assertStrictEquals(result.status, 1, result.stderr);
+    const reads = statusReads(result.log);
+    assertStrictEquals(
+        reads.filter((line) => line === STATUS_CALL).length,
+        STATUS_READS,
+    );
+    assertStrictEquals(
+        reads.filter((line) => line === STATUS_SLEEP_CALL).length,
+        STATUS_READS - 1,
+    );
+    assertLastCall(result.log, STATUS_CALL);
+    assertEquals(linesHolding(result.log, '--auto-deploy=true'), []);
+    const lines = result.stderr.trimEnd().split('\n');
+    assertEquals(lines.slice(-3), [
+        `Error: fusionangle.com/status names ${OTHER_SHA},`
+            + ` expected ${SHA} after ${STATUS_READS} reads`,
         RERUN,
         LEFT_OFF,
     ]);

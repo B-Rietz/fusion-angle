@@ -27,7 +27,19 @@ and a scoped `--allow-env`, no
 driver reads: postgres.js reads `PG<OPTION>` for
 each option the caller leaves unset, and an
 unlisted read throws in the binary only, since
-the test runners grant all env. The
+the test runners grant all env. One name stays
+unlisted on purpose: the driver looks up
+`PGPASSFILE`, libpq's password file, each time
+it reads a connection's options, and takes a
+refusal as no file. Every connection here
+carries its password in its URL, so nothing
+needs the file. Deno asks on a terminal before
+it refuses an unlisted read, which stalled a
+local wipe (2026-12-02), so the binary is
+compiled with `--no-prompt`, and `bin/develop`
+and `bin/test-postgres` run their Postgres
+programs with it: a refusal is the same with a
+terminal as without. The
 process is `server/boot.ts` behind
 `fusion-angle serve`. The client is a fetch
 facade (`web-app/app/server-core.ts`).
@@ -142,12 +154,12 @@ step waits, and nothing runs after a failure:
    `--wait` has no bound. It must end `live`; a
    `*_failed`, `canceled`, or `deactivated` deploy exits
    1 naming it, and the bound exits 1 naming it as maybe
-   still running. That a cron service's deploy ends
-   `live`, and the list's shape, are not yet measured;
-   the 0i runbook
+   still running. A cron service's deploy ends `live`,
+   and the list is an array of bare rows, each with its
+   `id`, `status`, and `commit.id`: measured at the
+   cutover
    (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
-   `## Runbook`) reads the status from the owner
-   service's creation deploy before anything changes.
+   `## The cutover`).
 6. The wipe job on OWNER.
 7. The seed job on OWNER. Its log must carry a line
    holding `"root":"/migrations/0000-root"` (the
@@ -162,10 +174,16 @@ step waits, and nothing runs after a failure:
    5 s apart (`JOB_LOG_READS`, `JOB_LOG_POLL_SEC` in
    `bin/postgres-lib`), until the mark arrives.
 8. WEB deployed at SHA, through the same deploy wait.
-9. The probes: the pages 200 and `/api/organizations`
-   401 on both apexes, then `/status` 200 on both
-   naming SHA as its `git-sha`, then both `www.` hosts
-   301 to their apex.
+9. The probes: `/status` 200 on both apexes naming SHA
+   as its `git-sha`, then the pages 200 and
+   `/api/organizations` 401 on both, then both `www.`
+   hosts 301 to their apex. Render stops a web
+   service's old instance some 60 s after its deploy
+   goes live, and a host may answer from it until then,
+   so each `/status` is read up to 24 times, 5 s apart
+   (`STATUS_READS`, `STATUS_POLL_SEC` in `bin/deploy`),
+   until it names SHA; the probes after it are then of
+   this build.
 10. Auto-deploy on, on WEB then OWNER.
 11. The line naming where to revoke the API key.
 
@@ -319,11 +337,11 @@ job's start command maps `RENDER_GIT_COMMIT` as the
 `bin/postgres-lib`), single-quoted so the operator's
 shell never expands it, and Render expands it inside
 the job. Render sets `RENDER_GIT_COMMIT` in a web
-service's one-off job (measured); in a cron service's
-it is not yet measured, and the first step of the 0i
-runbook (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
-`## Runbook`) measures it with a `printenv RENDER_GIT_COMMIT` job
-before anything changes. Without it the verb refuses
+service's one-off job and in a cron service's: both
+measured, the second by a `printenv RENDER_GIT_COMMIT`
+job at the cutover
+(`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
+`## The cutover`). Without it the verb refuses
 the empty or unexpanded `FA_GIT_SHA` before it
 connects.
 

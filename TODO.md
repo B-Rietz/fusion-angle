@@ -14,10 +14,10 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Eleven items, in this order — each its own brainstorm
+Ten items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
-The 0-items finish the release: the ledger's one
+The 0-items finished the release: the ledger's one
 deploy — `fa_` names (shipped;
 docs/superpowers/specs/fa-prefix-design.md), the
 fence (shipped;
@@ -26,7 +26,10 @@ docs/superpowers/specs/ledger-fence-design.md),
 docs/superpowers/specs/fa-git-sha-design.md), the
 marker retired and boot's gates (shipped;
 docs/superpowers/specs/ledger-migrations-design.md),
-and the wipe and reseed that ships them (0i). Then what
+and the wipe and reseed that landed them (shipped
+2026-12-02;
+docs/superpowers/specs/ledger-wipe-reseed-design.md,
+`## The cutover`). What is left: what
 a pilot tenant needs (5–7), the process engine and
 its AI worker on that (9–12; 11a is the assigned
 workbox pool), two processes (13), and the member
@@ -35,42 +38,6 @@ item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0i.** Wipe and reseed every live database onto the ledger
-  store's table at the ledger's deploy. Nothing
-  alters a database in place: the seed refuses one
-  whose `fa_message_pairs` exists
-  (`assertEmptyDatabase`, `server/seed.ts`), and boot
-  and the seed refuse a master-era database —
-  `message_pairs` and its `schema_marker` row — and one
-  a pre-0h ledger binary seeded, saying to wipe (item
-  0h). So the live ledger is wiped and reseeded by the
-  0i runbook
-  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
-  `## Runbook`): the operator creates the owner service,
-  a Docker cron job service on which every owner verb
-  runs as a one-off job; runs the host step,
-  `./bin/render-host-step TOKEN --commit SHA`; then the
-  one command, `./bin/deploy --render TOKEN --commit SHA
-  --postgres mock-data`, which wipes and seeds on the
-  owner service and deploys the web service at SHA.
-  With it arrive the exact-read
-  shapes (Spec Decision 8: invitation `state` on the
-  head, PII at `('/identities/<id>/', 'pii')`, token
-  `name = jti`, no `/identity-tokens/`), which
-  production derives never dual-read, the membership
-  documents, `fa_message_body_json`, and the partial
-  index `fa_message_pairs_body`
-  (`WHERE path = '/invitations/'`). Oracle: every live
-  database has been wiped and reseeded after the ledger
-  store's landing, and holds `/migrations/0000-root`.
-  Each Render job start command — seed and wipe — is
-  `env FA_GIT_SHA=$RENDER_GIT_COMMIT
-  ./render-out/fusion-angle <verb>` (`OWNER_START`,
-  `bin/postgres-lib`), mapping the variable as the web
-  `CMD` does: the owner verbs run as one-off jobs on the
-  Render owner service, where `RENDER_GIT_COMMIT` is
-  present, and each refuses without a `FA_GIT_SHA` that
-  is the build.
 - **5.** A person's first sign-in — no page mints a
   credential: the seed does
   (`formSeedCredentialMessagePairs`,
@@ -4016,22 +3983,11 @@ Off the critical path; each with its oracle.
   (`docs/superpowers/specs/2026-09-15-one-table-examined-report.md`)
   → 6, 9, 11, 13 (its findings are their oracles).
 - 0d is shipped: an organization's admin stops at its
-  own identities. 0i remains the wipe
-- 0i, one deploy, on the `fa_` names
-  (docs/superpowers/specs/fa-prefix-design.md) and
-  the fence (docs/superpowers/specs/ledger-fence-design.md):
-  names first, so
-  operators rename once and item 0f's verbs read
-  `FA_POSTGRES_API_URL` (serve) and
-  `FA_POSTGRES_OWNER_URL` (seed, wipe); the fence;
-  `FA_GIT_SHA`
-  (shipped); the marker retired and boot's gates
-  (shipped); then the wipe and reseed that land them
-  together
+  own identities
 - 6 → 13 (item 4 shipped: health, then per process)
-- 0i → 14 (the member kinds move storage, and item 0i's
-  wipe and reseed have already landed the ledger store
-  that move rides; a storage move after a tenant's data
+- 14 (item 0i shipped: the member kinds move storage,
+  and its wipe and reseed landed the ledger store that
+  move rides; a storage move after a tenant's data
   exists waits on "Table migrations")
 - 6 → Table migrations (item 6 builds the full check
   that "Table migrations" reuses)

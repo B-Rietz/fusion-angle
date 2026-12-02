@@ -291,6 +291,15 @@ fi
 discover_render_ids
 
 ORACLE_TIMEOUT_SEC=20
+# Render moves a web service's route to the new instance
+# as its deploy goes live, and stops the old one 60 seconds
+# later, with 30 more to exit (render.com/docs/deploys). A
+# host answered from the build before just after its deploy
+# read live (measured 2026-12-02), so each apex's /status is
+# read at most STATUS_READS times, STATUS_POLL_SEC apart,
+# until it names COMMIT_SHA.
+STATUS_READS=24
+STATUS_POLL_SEC=5
 # Nil identifier. Operation-ID is required
 # before the bearer check, so a bare
 # /api/organizations GET is 400. The header
@@ -325,9 +334,54 @@ status_sha_of() {
     ' | deno run --frozen - "$1" "$2"
 }
 
-# Each host answers as a served build does, and /status
-# names COMMIT_SHA; the first that does not exits 1 naming
-# it.
+# wait_for_status HOST: reads HOST's /status until it names
+# COMMIT_SHA, under STATUS_READS; exits 1 naming HOST on a
+# read that fails, answers other than 200, or holds no
+# status document, and on the last read that names another
+# build.
+wait_for_status() {
+    local host="$1"
+    local reads=1
+    local out
+    local code
+    local sha
+    while true; do
+        if ! out=$(curl "https://${host}/status" \
+            -sS --max-time "$ORACLE_TIMEOUT_SEC" \
+            -H 'Accept: application/json' \
+            -w '\n%{http_code}'); then
+            echo "Error: probe of" \
+                "https://${host}/status failed" >&2
+            exit 1
+        fi
+        code=${out##*$'\n'}
+        if [ "$code" != "200" ]; then
+            echo "Error: ${host}/status returned" \
+                "${code}, expected 200" >&2
+            exit 1
+        fi
+        if ! sha=$(status_sha_of "${out%$'\n'*}" "$host"); then
+            exit 1
+        fi
+        if [ "$sha" = "$COMMIT_SHA" ]; then
+            echo "${host} /status ${code} ${sha}"
+            return 0
+        fi
+        if [ "$reads" -ge "$STATUS_READS" ]; then
+            echo "Error: ${host}/status names ${sha}," \
+                "expected ${COMMIT_SHA} after" \
+                "${STATUS_READS} reads" >&2
+            exit 1
+        fi
+        reads=$((reads + 1))
+        sleep "$STATUS_POLL_SEC"
+    done
+}
+
+# /status names COMMIT_SHA on each apex first, so every
+# probe after it is of this build; then each host answers
+# as a served build does. The first that does not exits 1
+# naming it.
 probe_hosts() {
     local host
     local path
@@ -335,7 +389,9 @@ probe_hosts() {
     local code
     local out
     local loc
-    local sha
+    for host in fusionangle.com fusionangle.ai; do
+        wait_for_status "$host"
+    done
     for host in fusionangle.com fusionangle.ai; do
         for path in / /landing/index.html \
             /api/organizations; do
@@ -360,31 +416,6 @@ probe_hosts() {
                 exit 1
             fi
         done
-    done
-    for host in fusionangle.com fusionangle.ai; do
-        if ! out=$(curl "https://${host}/status" \
-            -sS --max-time "$ORACLE_TIMEOUT_SEC" \
-            -H 'Accept: application/json' \
-            -w '\n%{http_code}'); then
-            echo "Error: probe of" \
-                "https://${host}/status failed" >&2
-            exit 1
-        fi
-        code=${out##*$'\n'}
-        if [ "$code" != "200" ]; then
-            echo "Error: ${host}/status returned" \
-                "${code}, expected 200" >&2
-            exit 1
-        fi
-        if ! sha=$(status_sha_of "${out%$'\n'*}" "$host"); then
-            exit 1
-        fi
-        if [ "$sha" != "$COMMIT_SHA" ]; then
-            echo "Error: ${host}/status names ${sha}," \
-                "expected ${COMMIT_SHA}" >&2
-            exit 1
-        fi
-        echo "${host} /status ${code} ${sha}"
     done
     for host in www.fusionangle.com \
         www.fusionangle.ai; do
