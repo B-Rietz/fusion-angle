@@ -95,6 +95,83 @@
     }
 }
 
+/* Beside the list in a window tall enough for it, the page
+    fills the window: its heading and filters stay put, and
+    the list and the panel each scroll on their own down to
+    the window's bottom, so nothing waits below the fold. A
+    shorter window keeps the page scrolling, as above. */
+@media (min-width: 1024px) and (min-height: 600px) {
+    .sidebar-layout:has(.list-detail) {
+        height: 100vh;
+    }
+
+    .page-content:has(.list-detail),
+    .workspace:has(> .list-detail) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    /* Its auto margins would shrink it to its content. */
+    .workspace:has(> .list-detail) {
+        width: 100%;
+    }
+
+    .list-detail {
+        flex: 1;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .list-detail-list {
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .list-detail-panel {
+        position: static;
+        align-self: stretch;
+        max-height: none;
+    }
+}
+
+@media (min-width: 768px) and (min-height: 600px) {
+    .sidebar-layout:has(.list-detail-from-md) {
+        height: 100vh;
+    }
+
+    .page-content:has(.list-detail-from-md),
+    .workspace:has(> .list-detail-from-md) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    /* Its auto margins would shrink it to its content. */
+    .workspace:has(> .list-detail-from-md) {
+        width: 100%;
+    }
+
+    .list-detail-from-md {
+        flex: 1;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .list-detail-from-md > .list-detail-list {
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .list-detail-from-md > .list-detail-panel {
+        position: static;
+        align-self: stretch;
+        max-height: none;
+    }
+}
+
 /* No item, no panel: the list's empty state keeps the row. */
 .list-detail:has(> .list-detail-panel.hidden) {
     grid-template-columns: minmax(0, 1fr);
