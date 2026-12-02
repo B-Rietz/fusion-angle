@@ -436,7 +436,27 @@ export class Page {
         await this.release(p);
     }
 
-    press(pt: Point, modifiers = 0): Promise<unknown> {
+    // A same-origin navigation the page starts itself (the
+    // login's location.assign) opens with a cross-document
+    // view transition (base.css @view-transition), and
+    // page:ready does not wait for it. Until it ends,
+    // Chrome hit-tests every pointer event to <html>, so a
+    // press, hover, or wheel sent then misses its target.
+    // Those three wait for it here. `finished` rejects only
+    // when the transition's DOM update failed, which ends
+    // the transition too, so either outcome lets the input
+    // go. Keys and inserted text go to the focused element
+    // and are never hit-tested; move and release follow a
+    // press that has already waited.
+    private async viewTransitionSettled(): Promise<void> {
+        await this.evaluate<true>(
+            'document.activeViewTransition?.finished'
+            + '.then(() => true, () => true) ?? true',
+        );
+    }
+
+    async press(pt: Point, modifiers = 0): Promise<unknown> {
+        await this.viewTransitionSettled();
         return this.session.send(
             'Input.dispatchMouseEvent', {
                 type: 'mousePressed', x: pt.x, y: pt.y,
@@ -455,7 +475,8 @@ export class Page {
         );
     }
 
-    hover(pt: Point): Promise<unknown> {
+    async hover(pt: Point): Promise<unknown> {
+        await this.viewTransitionSettled();
         return this.session.send(
             'Input.dispatchMouseEvent', {
                 type: 'mouseMoved', x: pt.x, y: pt.y,
@@ -474,7 +495,8 @@ export class Page {
         );
     }
 
-    wheel(pt: Point, deltaY: number): Promise<unknown> {
+    async wheel(pt: Point, deltaY: number): Promise<unknown> {
+        await this.viewTransitionSettled();
         return this.session.send(
             'Input.dispatchMouseEvent', {
                 type: 'mouseWheel', x: pt.x, y: pt.y,

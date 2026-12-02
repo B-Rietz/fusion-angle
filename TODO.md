@@ -899,6 +899,40 @@ Off the critical path; each with its oracle.
 
 ## Later work
 
+- A click right after an in-page navigation is lost.
+  `@view-transition { navigation: auto }`
+  (`web-app/app/styles/base.css:128-130`) opens every
+  same-origin navigation the page starts itself (a
+  link, the login's `location.assign`) with a
+  cross-document view transition, and while it runs
+  Chrome hit-tests every pointer event to `<html>`: a
+  press on Sign out landed `pointerdown`, `mousedown`,
+  `mouseup`, and `click` on `HTML`, no handler ran, and
+  no request left. Hover and wheel land there too; keys
+  and inserted text reach the focused element. Measured
+  on Chrome 157, 16 cores, idle (2026-11-24): the
+  transition reveals at about 14 ms after the page's
+  time origin and finishes at 261–293 ms, where
+  page:ready lands at 110–154 ms, so for 200 to 300 ms
+  after the page looks ready a person's click is
+  dropped without a sign; under load the transition,
+  driven by frames, runs longer. The browser suite's
+  pointer input waits it out
+  (`tests/browser/fixtures.ts`, `viewTransitionSettled`;
+  'sign-out pressed inside a view transition bounces
+  both tabs' in `tests/browser/two-jars.test.ts` is red
+  without the wait); a person does not. Undecided, for
+  the operator: keep the transition, shorten it, or let
+  input through it. Reduced motion's `animation: none`
+  (`base.css:162-170`) leaves the window unmeasured.
+  Oracle: a Layer 2 test that, after a page-initiated
+  navigation, sends raw `Input.dispatchMouseEvent`
+  presses and releases at a control's center (past the
+  fixture's wait) from `pagereveal` on, and reads how
+  long after it the first one runs the control's
+  handler; it asserts that window is no longer than the
+  bound the operator rules, red today at any bound
+  under about 250 ms idle.
 - Restore an archived idea. Archive on the idea detail
   page is one-way: `ideaIsVisible`
   (`shared/types.ts:1747`) drops `archived` from the
