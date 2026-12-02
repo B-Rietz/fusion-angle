@@ -3991,6 +3991,24 @@ Off the critical path; each with its oracle.
   no presenter renders it; three test files still
   build it. Oracle: `grep -rn claimedByName web-app/`
   finds nothing and Layer 1 is green.
+- The Workbox flow-pill test fails now and then.
+  "pressing a flow pill narrows both lists and
+  pressing it again restores them"
+  (`tests/browser/workbox-pills.test.ts:56`) failed
+  twice in 58 runs of `./bin/test browser` across
+  `walk-remediation`'s commits on 2026-12-01, both at
+  its last wait (`:119-122`): after the second press
+  the rows never read as they did before the first,
+  and the wait ended `today's lists timed out after
+  10000ms`. One failure, at `bc5310d46`, came with
+  three suites running at once. The other, at
+  `2b8c6a875`, came from a run alone, the one-minute
+  load at 2.8 on 16 cores as it began. The file is
+  `master`'s, and no commit on the branch changes it.
+  The cause was not looked for, and the rate was not
+  measured beyond those runs. Oracle: the cause is
+  named, and a test that holds it in place is red on
+  every run before the change and green after.
 
 ## Sequencing
 
