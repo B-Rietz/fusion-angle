@@ -918,10 +918,15 @@ auto_deploy_from() {
         } catch {
             fail("auto-deploy read-back is not JSON");
         }
-        const service = json && json.service
-            && typeof json.service === "object"
-            ? json.service
+        // CLI v2.40.0 answers the service under data.
+        const held = json && json.data
+            && typeof json.data === "object"
+            ? json.data
             : json;
+        const service = held && held.service
+            && typeof held.service === "object"
+            ? held.service
+            : held;
         if (!service || typeof service !== "object") {
             fail("auto-deploy read-back is not a service");
         }

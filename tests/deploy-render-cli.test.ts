@@ -124,6 +124,8 @@ const GUARD: ToolAnswer = {
     stdout: `${SHA}\trefs/heads/master\n`,
 };
 
+// `render services update -o json` answers the service
+// under `data`: CLI v2.40.0, measured 2026-12-02.
 function autoDeploy(
     id: string,
     flag: 'false' | 'true',
@@ -131,7 +133,7 @@ function autoDeploy(
 ): ToolAnswer {
     return render(
         ['services', 'update', id, `--auto-deploy=${flag}`],
-        { id, ...returned },
+        { data: { id, ...returned } },
     );
 }
 
