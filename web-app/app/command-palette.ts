@@ -233,7 +233,7 @@ export function humanMemberToSearchItem(
 ): SearchItem {
     const pii = member.pii();
     const profile = member.profile();
-    const title = pii.erased
+    const title = pii.deleted
         ? MEMBER_WITHOUT_PII_NAME
         : pii.name;
     const role = profile.present

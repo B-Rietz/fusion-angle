@@ -21,6 +21,7 @@ import { principalFromToken } from
 import {
     resolveBootOrganizationBranch,
 } from '../client/credential-resolution.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // The tab's one client: each test's transport binds it, as
 // the client binds its own.
@@ -28,6 +29,7 @@ const client = createAppClient(
     createHttpFacade(
         'http://example.test',
         (input, init) => globalThis.fetch(input, init),
+        TEST_GIT_SHA,
     ),
 );
 
@@ -97,6 +99,7 @@ async () => {
         const facade = createHttpFacade(
             'http://example.test',
             (input, init) => globalThis.fetch(input, init),
+            TEST_GIT_SHA,
         )({ ...client, navigateToAuth: () => {} });
         const [a, b] = await Promise.all([
             facade.GET('members', 'dead-access'),
@@ -271,6 +274,7 @@ async () => {
         const facade = createHttpFacade(
             'http://example.test',
             (input, init) => globalThis.fetch(input, init),
+            TEST_GIT_SHA,
         )({ ...client, navigateToAuth: () => {} });
         const rows = await facade.GET(
             'organizations/' + org + '/flows/x',
@@ -308,6 +312,7 @@ Deno.test('a boot refresh asked for Stark keeps Stark when'
     const starkTab = createAppClient(createHttpFacade(
         'http://example.test',
         (input, init) => globalThis.fetch(input, init),
+        TEST_GIT_SHA,
     ));
     const wayneToken = await scopedTo(WAYNE);
     const starkToken = await scopedTo(STARK);
@@ -439,6 +444,7 @@ async function recoverBehindWayne(
         const facade = createHttpFacade(
             'http://example.test',
             (input, init) => globalThis.fetch(input, init),
+            TEST_GIT_SHA,
         )({ ...client, navigateToAuth: () => {} });
         const pending = facade.GET(
             'organizations/' + STARK + '/records/', dead,

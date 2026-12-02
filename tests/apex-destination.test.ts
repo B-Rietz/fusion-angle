@@ -15,6 +15,7 @@ import {
     createAppClient,
     putClient,
 } from '../web-app/app/client.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 let probeClient: Client | undefined;
 
@@ -22,6 +23,7 @@ function installProbeFacade(): void {
     probeClient = createAppClient(createHttpFacade(
         '',
         (input, init) => globalThis.fetch(input, init),
+        TEST_GIT_SHA,
     ));
     putClient(probeClient);
 }

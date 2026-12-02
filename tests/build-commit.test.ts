@@ -1,4 +1,5 @@
 import { assertEquals, assertNotEquals } from '@std/assert';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // A subject that would change a shell program were it
 // spliced into one unquoted.
@@ -42,8 +43,8 @@ async function fetchedCommit(
         env: {
             ...HERMETIC_GIT,
             TMPDIR: scratchTmp,
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -133,14 +134,14 @@ const HOST_LOG = '. ./bin/build-lib && host_commit_log_base64 "$1"';
 const DECODED_LOG = '. ./bin/build-lib && decoded_commit_log "$1"';
 
 async function shLibrary(
-    program: string, arg: string,
+    program: string, ...args: string[]
 ): Promise<{ code: number; stdout: string }> {
     const output = await new Deno.Command('sh', {
-        args: ['-c', program, 'sh', arg],
+        args: ['-c', program, 'sh', ...args],
         env: {
             ...HERMETIC_GIT,
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -203,11 +204,11 @@ async () => {
         args: [
             '-c',
             '. ./bin/compose-lib && mint_compose_env 8080'
-            + ' && printf %s "$FUSION_COMMIT_LOG_BASE64"',
+            + ' && printf %s "$FA_COMMIT_LOG_BASE64"',
         ],
         env: {
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
         },
         stdout: 'piped',
         stderr: 'null',
@@ -221,8 +222,8 @@ async () => {
 });
 
 const COMPOSE_LOG_ARG = new RegExp(
-    '^ {16}FUSION_COMMIT_LOG_BASE64: '
-    + '\\$\\{FUSION_COMMIT_LOG_BASE64:-\\}$',
+    '^ {16}FA_COMMIT_LOG_BASE64: '
+    + '\\$\\{FA_COMMIT_LOG_BASE64:-\\}$',
     'gm',
 );
 
@@ -232,11 +233,11 @@ Deno.test('every local image build receives the host log', () => {
         'COMMIT_LOG="$(commit_log . "$GIT_SHA")"',
     );
     const hostAt = build.indexOf(
-        'elif [ -n "${FUSION_COMMIT_LOG_BASE64:-}" ]; then',
+        'elif [ -n "${FA_COMMIT_LOG_BASE64:-}" ]; then',
     );
     const decodeAt = build.indexOf(
         'decoded_commit_log \\\n'
-        + '        "$FUSION_COMMIT_LOG_BASE64")"',
+        + '        "$FA_COMMIT_LOG_BASE64")"',
     );
     const renderAt = build.indexOf('fetched_commit \\');
     assertEquals(
@@ -249,14 +250,14 @@ Deno.test('every local image build receives the host log', () => {
     const runtimeAt = docker.indexOf(' AS runtime');
     const builder = docker.slice(0, runtimeAt);
     const argAt = builder.indexOf(
-        '\nARG FUSION_COMMIT_LOG_BASE64\n',
+        '\nARG FA_COMMIT_LOG_BASE64\n',
     );
     const runAt = builder.indexOf(
         'RUN ./bin/build --no-zip render-out/',
     );
     assertEquals(argAt > 0 && argAt < runAt, true);
     assertEquals(
-        docker.slice(runtimeAt).includes('FUSION_COMMIT_LOG'),
+        docker.slice(runtimeAt).includes('FA_COMMIT_LOG'),
         false,
     );
 
@@ -265,4 +266,40 @@ Deno.test('every local image build receives the host log', () => {
     const args = compose.match(COMPOSE_LOG_ARG) ?? [];
     assertEquals(builds.length, 3);
     assertEquals(args.length, builds.length);
+});
+
+// bin/serve reads the record a build leaves beside its
+// executable, so the operator never types a sha.
+const BUILD_RECORD =
+    '. ./bin/build-lib && write_build_record "$1" "$2"';
+
+Deno.test('the build records its full sha', async () => {
+    const dir = await Deno.makeTempDir();
+    try {
+        const parent = 'fedcba9876543210fedcba9876543210fedcba98';
+        const log = TEST_GIT_SHA + ' 1795240408 ' + SUBJECT + '\n'
+            + TEST_GIT_SHA + ' 1795240408 ' + SUBJECT + '\n'
+            + parent + ' 1795239823 First';
+        const written = await shLibrary(BUILD_RECORD, dir, log);
+        assertEquals(written.code, 0);
+        assertEquals(
+            await Deno.readTextFile(`${dir}/FA_GIT_SHA`),
+            TEST_GIT_SHA + '\n',
+        );
+    } finally {
+        await Deno.remove(dir, { recursive: true });
+    }
+});
+
+Deno.test('bin/build records the build before it zips', () => {
+    const build = Deno.readTextFileSync('bin/build');
+    const compileAt = build.indexOf('deno compile');
+    const recordAt = build.indexOf(
+        'write_build_record "$BUILD_DIR" "$COMMIT_LOG"',
+    );
+    const zipAt = build.indexOf('zip -r');
+    assertEquals(
+        compileAt > 0 && compileAt < recordAt && recordAt < zipAt,
+        true,
+    );
 });

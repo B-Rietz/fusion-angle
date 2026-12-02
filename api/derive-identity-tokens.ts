@@ -1,9 +1,8 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import { EntityNotFoundError } from './db.ts';
 import type {
     Id,
     IdentityTokenEntity,
-    MessagePairEntity,
 } from '../shared/types.ts';
 import { validateIdentityTokenEntity } from './validators.ts';
 import { canonicalPath } from './message-pair.ts';
@@ -103,7 +102,7 @@ export type TokenHead = {
 
 function tokenHeadOf(
     identityId: Id,
-    head: MessagePairEntity,
+    head: VisiblePair,
 ): TokenHead {
     return {
         entity: nestedTokenEntityOf(

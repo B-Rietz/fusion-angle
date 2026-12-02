@@ -33,6 +33,7 @@ import { generateIdentifier } from
     '../shared/identifier.ts';
 import { createArchiveGraph } from
     './fixtures/create-archive-graph.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 const N_START = generateIdentifier();
 const N_FINISH = generateIdentifier();
 const INV_REC_1 = generateIdentifier();
@@ -405,7 +406,7 @@ async function seededWithMixedBatch(): Promise<MemoryDbAdapter> {
 Deno.test('every stored request message re-hashes to its own'
 + ' message_hash', async () => {
     const db = await seededWithMixedBatch();
-    const requests = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
     assert(requests.length > 0);
     for (const row of requests) {
         assertStrictEquals(
@@ -429,7 +430,7 @@ const BEARER_JWT =
 Deno.test('stored secrets carry the live bearer JWT',
 async () => {
     const db = await seededWithMixedBatch();
-    const requests = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
     assert(requests.length > 0);
     const withBearer = requests.filter(
         row => BEARER_JWT.test(row.request_secrets),

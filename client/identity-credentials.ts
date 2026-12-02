@@ -18,7 +18,6 @@ async function appendCredentialEvent(
     identityId: Id,
     kind: IdentityCredentialKind,
     status: IdentityCredentialStatus,
-    secret: string,
 ): Promise<void> {
     const id = generateIdentifier();
     await ctx.PUT(
@@ -27,7 +26,6 @@ async function appendCredentialEvent(
             identity_id: identityId,
             kind,
             status,
-            secret,
             at: nowUtc(),
         },
     );
@@ -39,11 +37,10 @@ postIdentityCredentialRevocation(
     identityId: Id,
     kind: IdentityCredentialKind,
 ): Promise<void> {
-    // a revocation carries no new secret — the prior
-    // material is simply marked revoked by a new event
-    await appendCredentialEvent(
-        ctx, identityId, kind, 'revoked', '',
-    );
+    // A revocation is a new event that marks the kind
+    // revoked; the server mints every verifier, so the
+    // client sends none.
+    await appendCredentialEvent(ctx, identityId, kind, 'revoked');
 }
 
 export interface IdentityCredentialState {
@@ -51,8 +48,6 @@ export interface IdentityCredentialState {
 }
 
 // Reduce the ledger to the CURRENT validity per kind.
-// The secret is deliberately NOT part of the returned
-// shape — it never escapes this boundary on read.
 export async function getIdentityCredentialState(
     ctx: RequestContext,
     identityId: Id,

@@ -14,8 +14,11 @@ import { RESPONSE_HEADERS } from './response-header-names.ts';
 export const DATE_PLACEHOLDER =
     'Thu, 01 Jan 1970 00:00:00 GMT';
 
-const ROOT_PATH = '/migrations/';
-const ROOT_NAME = '0000-root';
+// The root's address: its writer and every reader take it
+// from here. The root is the nil row at this path and name.
+export const ROOT_PATH = '/migrations/';
+export const ROOT_NAME = '0000-root';
+export const ROOT_ID = NIL_IDENTIFIER;
 const ZERO_SHA =
     'e3b0c44298fc1c149afbf4c8996fb924'
     + '27ae41e4649b934ca495991b7852b855';
@@ -30,7 +33,7 @@ export function rootBind(
     const wire = 'HTTP/1.1 201 \r\n'
         + 'content-length: 64\r\n'
         + 'date: ' + DATE_PLACEHOLDER + '\r\n'
-        + RESPONSE_HEADERS.etag + ': "' + NIL_IDENTIFIER + '"\r\n'
+        + RESPONSE_HEADERS.etag + ': "' + ROOT_ID + '"\r\n'
         + RESPONSE_HEADERS.operationId + ': ' + operationId + '\r\n'
         + '\r\n'
         + ZERO_SHA;
@@ -39,7 +42,7 @@ export function rootBind(
     const bytes = Octets.fromLatin1(wire).asBytes();
     const zeros = new Uint8Array(16);
     return {
-        id: NIL_IDENTIFIER,
+        id: ROOT_ID,
         operationId,
         path: ROOT_PATH,
         name: ROOT_NAME,

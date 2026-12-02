@@ -42,7 +42,7 @@ async function generateInto(
         args: [
             'run', '--frozen', '--allow-read',
             '--allow-write=' + out,
-            '--allow-env=JWT_HMAC_SIGNING_KEY',
+            '--allow-env=FA_JWT_HMAC_SIGNING_KEY',
             MAIN_ENTRY, '--out', out,
         ],
         env,
@@ -63,7 +63,7 @@ Deno.test('two generations write the same bytes', async () => {
             generateInto(utc, { TZ: 'UTC' }),
             generateInto(honolulu, {
                 TZ: 'Pacific/Honolulu',
-                JWT_HMAC_SIGNING_KEY: 'operator-key-sentinel',
+                FA_JWT_HMAC_SIGNING_KEY: 'operator-key-sentinel',
             }),
         ]);
         const first = filesUnder(utc);

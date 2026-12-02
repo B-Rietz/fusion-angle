@@ -10,17 +10,12 @@ import {
     fileSeedFrom,
     landRunSeed,
     RUN_SEED_ENV,
+    storedRowsOf,
     writeRunSeed,
 } from './browser/fixtures.ts';
 
 const READ_ONLY = 0o444;
 const PERMISSION_BITS = 0o777;
-
-function rowsOf(
-    backend: MemoryStorageBackend,
-): Promise<{ id: string }[]> {
-    return backend.read((tx) => tx.getAll());
-}
 
 // One temp directory for one body, removed whatever the
 // body does.
@@ -39,8 +34,10 @@ async function withRunDirectory(
 
 // A browser run seeds once and every file rebuilds its
 // backend from the landed rows, so the rebuild must hold
-// what a seed holds: every row, in the order it landed,
-// and the sign-ins the seed minted.
+// what a seed holds: every row, whole and in the order it
+// landed, and the sign-ins the seed minted. The rows are
+// the owner's view: a read through the fence would compare
+// the visible columns alone.
 Deno.test('a backend rebuilt from the run seed holds its rows',
 async () => {
     await withRunDirectory(async (directory) => {
@@ -48,8 +45,8 @@ async () => {
         const seeded = await landRunSeed(path);
         const rebuilt = await fileSeedFrom(path);
         assertEquals(
-            await rowsOf(rebuilt.backend),
-            await rowsOf(seeded.backend),
+            await storedRowsOf(rebuilt.backend),
+            await storedRowsOf(seeded.backend),
         );
         assertEquals(rebuilt.credentials, seeded.credentials);
     });
@@ -125,30 +122,37 @@ Deno.test('a run seed that repeats a row is refused',
 async () => {
     await withRunDirectory(async (directory) => {
         const path = join(directory, 'seed.json');
+        const backend = new MemoryStorageBackend();
+        await backend.ensureTable();
+        const [root] = await storedRowsOf(backend);
         Deno.writeTextFileSync(path, JSON.stringify({
-            rows: [{ id: 'a' }, { id: 'a' }],
+            rows: [root, root],
             credentials: { identities: [] },
         }));
         await assertRejects(
             () => fileSeedFrom(path),
             Error,
-            `${path} repeats row a`,
+            `${path} repeats row ${root!.id}`,
         );
     });
 });
 
+// A row short of a column is no stored row: the rebuild
+// appends whole rows, the fenced columns among them.
 Deno.test('a run seed not in the landed shape is refused',
 async () => {
     await withRunDirectory(async (directory) => {
         const path = join(directory, 'seed.json');
-        Deno.writeTextFileSync(path, JSON.stringify({
-            rows: [{ id: 1 }],
-            credentials: { identities: [] },
-        }));
-        await assertRejects(
-            () => fileSeedFrom(path),
-            Error,
-            `${path} is not a run seed`,
-        );
+        for (const row of [{ id: 1 }, { id: 'a' }]) {
+            Deno.writeTextFileSync(path, JSON.stringify({
+                rows: [row],
+                credentials: { identities: [] },
+            }));
+            await assertRejects(
+                () => fileSeedFrom(path),
+                Error,
+                `${path} is not a run seed`,
+            );
+        }
     });
 });

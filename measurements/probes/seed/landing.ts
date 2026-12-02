@@ -1,8 +1,8 @@
 // Rehearse the mock-data seed on a scratch memory backend,
 // record each statement's rows, then land the recordings by
 // depth on Postgres in one transaction: the DDL, the root,
-// the batches, and the marker. `fail` duplicates a row id in
-// the last batch and reports whether the table survived.
+// and the batches. `fail` duplicates a row id in the last
+// batch and reports whether the table survived.
 // `full` pads the first batch to the row limit with copies
 // of its rows under fresh ids and names.
 import { BackedDbAdapter } from '../../../api/db-backed.ts';
@@ -148,8 +148,6 @@ try {
                 throw new Error('landing differs from the rehearsal');
             }
         }
-        await tx.unsafe(
-            'INSERT INTO schema_marker ("only") VALUES (true)');
     });
 } catch (error) {
     outcome = 'rolled back: ' + (error as Error).message;

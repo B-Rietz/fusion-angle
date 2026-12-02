@@ -2,6 +2,7 @@ import { PAGE_REGISTRY } from './page-registry.ts';
 import { createHttpFacade } from '../../client/http-facade.ts';
 import { createAppClient, putClient } from './client.ts';
 import { bootApp } from './app-boot.ts';
+import { documentGitSha } from './document-git-sha.ts';
 
 // Server-ZIP esbuild entry. Imports pages (via
 // PAGE_REGISTRY loaders) and the fetch facade.
@@ -20,7 +21,9 @@ document.addEventListener(
     'DOMContentLoaded',
     async () => {
         const client = createAppClient(
-            createHttpFacade(serverOrigin(), fetch),
+            createHttpFacade(
+                serverOrigin(), fetch, documentGitSha(document),
+            ),
         );
         client.setCookieSession(true);
         putClient(client);

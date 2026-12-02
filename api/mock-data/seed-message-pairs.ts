@@ -46,6 +46,8 @@ import {
     strongEtagOf,
 } from '../message-pair.ts';
 import { OPERATION_ID_HEADER } from '../../shared/message-id-fields.ts';
+import { verifierLine } from '../../shared/http-message/credentials.ts';
+import type { FieldLine } from '../../shared/http-message/types.ts';
 import type {
     MessagePair,
     ReceivedRequest,
@@ -1067,25 +1069,23 @@ export function bootstrapCurrentIdentityBody():
 }
 
 // The wire body a live PUT identities/:id/credentials/:cid would
-// carry for this SAME write: {identity_id, kind, status, secret,
-// at} — the ONE shape every seeded credential (12 human
-// passwords, both mock-data and bootstrap) shares.
+// carry for this SAME write: {identity_id, kind, status, at} —
+// the ONE shape every seeded credential (12 human passwords,
+// both mock-data and bootstrap) shares. The body holds no
+// secret: the verifier rides the pair's secrets line (spec
+// decision 6).
 // Hoisted (Phase 10 Task 6) so
 // formSeedCredentialMessagePairs (this file) and
 // postSeedCredentialsIn (mock-data.ts) share the SAME
 // construction — the
 // membershipSeedBody precedent above, for the credential ledger.
-// `secret` is the POST-HASH value only — the plaintext never
-// reaches this construction (scripture: We guard the
-// threshold of trust).
 export function identityCredentialSeedBody(
-    identityId: Id, kind: IdentityCredentialKind, secret: string,
+    identityId: Id, kind: IdentityCredentialKind,
 ): Record<string, unknown> {
     return {
         identity_id: identityId,
         kind,
         status: 'set',
-        secret,
         at: MOCK_SEED_TIMESTAMP,
     };
 }
@@ -1240,6 +1240,9 @@ interface MockDataInvocation {
     readonly organization: Id | undefined;
     readonly requesterIdentityId: Id;
     readonly body: Record<string, unknown>;
+    // Lines the response carries before the split, as a
+    // live write forms them: a credential's verifier line.
+    readonly responseFields?: readonly FieldLine[];
     // The simulated operation this pair belongs to. Pairs
     // one operation writes share its one id (Decision 2).
     readonly operation: string;
@@ -2074,6 +2077,9 @@ export async function formSeedMessagePair(
         requestAt,
         organization: inv.organization,
         responseBody: response.body,
+        ...(inv.responseFields !== undefined
+            ? { responseFields: inv.responseFields }
+            : {}),
         operationId,
         requestId: operationId,
         // Fresh database: every seed pair is genesis.
@@ -2433,8 +2439,9 @@ export async function formSeedCredentialMessagePairs(
                 organization: undefined,
                 requesterIdentityId: SYSTEM_MEMBER_ID,
                 body: identityCredentialSeedBody(
-                    cred.identityId, 'password', cred.secret,
+                    cred.identityId, 'password',
                 ),
+                responseFields: [verifierLine(cred.secret)],
                 operation: key,
             },
             requestAt,

@@ -3,6 +3,7 @@ import { join } from '@std/path';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import { HTTP_OK } from '../shared/http-errors.ts';
 import { listenHttp } from '../server/http-server.ts';
+import { TEST_COMMIT } from './fixtures/running-commit.ts';
 
 // The page fetches an endpoint's sample when it opens,
 // as a .json file beside it.
@@ -22,6 +23,7 @@ async () => {
             port: 0,
             host: '127.0.0.1',
             log: () => {},
+            commit: TEST_COMMIT,
         });
         try {
             const res = await fetch(

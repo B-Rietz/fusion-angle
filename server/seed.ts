@@ -6,18 +6,27 @@
 import type { BackedDbAdapter } from
     '../api/db-backed.ts';
 import {
+    type LandedSeed,
     postBootstrap,
     postMockDataLoad,
     type SeededCredentials,
 } from '../api/mock-data.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
+import { PublicStillHoldsError } from
+    '../api/backend-postgres.ts';
 import { hashPassword } from
     '../shared/password-hash.ts';
 import {
+    LEGACY_MESSAGE_TABLES,
     UTF8_REQUIRED,
     safeErrorMessage,
 } from './postgres-gate.ts';
+import {
+    BUILD_MISMATCH,
+    MALFORMED_GIT_SHA,
+    MISSING_GIT_SHA,
+} from './git-sha.ts';
 
 export const SEED_BOOTSTRAP_FLAG = '--bootstrap';
 export const SEED_MOCK_DATA_FLAG = '--mock-data';
@@ -31,13 +40,20 @@ export const SEED_PASSWORD_HASH_CONCURRENCY = 1;
 
 const SAFE_SEED_MESSAGES: ReadonlySet<string> = new Set([
     UTF8_REQUIRED,
+    LEGACY_MESSAGE_TABLES,
     SEED_NONEMPTY,
     SEED_EXCLUSIVE_FLAGS,
+    MISSING_GIT_SHA,
+    MALFORMED_GIT_SHA,
+    BUILD_MISMATCH,
 ]);
 
 export function seedErrorMessage(
     error: unknown,
 ): string {
+    if (error instanceof PublicStillHoldsError) {
+        return error.message;
+    }
     return safeErrorMessage(
         error,
         SAFE_SEED_MESSAGES,
@@ -171,7 +187,7 @@ export async function seedEmptyDatabase(
     adapter: BackedDbAdapter,
     mode: SeedMode,
     options?: { readonly hashPassword?: SeedPasswordHasher },
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const hash = options?.hashPassword
         ?? serialPasswordHasher();
     if (mode === 'bootstrap') {
@@ -184,15 +200,18 @@ export async function seedEmptyDatabase(
     });
 }
 
+// Reveals the sign-ins, then resolves to the root pair's
+// hash in hex, for the seed's `seeded` line.
 export async function seedPostgres(
     sql: SqlClient,
     adapter: BackedDbAdapter,
     mode: SeedMode,
     options: SeedRunOptions,
-): Promise<void> {
+): Promise<string> {
     await assertEmptyDatabase(sql);
-    const creds = await seedEmptyDatabase(
+    const seed = await seedEmptyDatabase(
         adapter, mode, options,
     );
-    writeSeededCredentials(creds, options.write);
+    writeSeededCredentials(seed, options.write);
+    return seed.rootPairHashHex;
 }

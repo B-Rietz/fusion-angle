@@ -8,7 +8,7 @@ import {
     assertStrictEquals,
 } from '@std/assert';
 import {
-    hasSchemaMarker,
+    assertLedgerRoot,
 } from '../server/boot.ts';
 import {
     assertEmptyDatabase,
@@ -22,17 +22,26 @@ import {
     seedPostgres,
     serialPasswordHasher,
 } from '../server/seed.ts';
+import { LEGACY_MESSAGE_TABLES } from
+    '../server/postgres-gate.ts';
 import { connectPostgres } from
     '../api/postgres-client.ts';
 import type { SqlClient } from
     '../api/postgres-client.ts';
-import { PostgresBackend } from
-    '../api/backend-postgres.ts';
+import {
+    PostgresBackend,
+    PublicStillHoldsError,
+} from '../api/backend-postgres.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import { MemoryStorageBackend } from
     '../api/backend-memory.ts';
 import { testHashPassword } from './mock-seed.ts';
+import {
+    createOwnerSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 function fakeClient(
     rows: Record<string, unknown>[],
@@ -59,26 +68,21 @@ function fakeClient(
     return { sql, texts };
 }
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_seed';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -151,6 +155,24 @@ Deno.test('seedErrorMessage never echoes a URL', () => {
             new Error(SEED_EXCLUSIVE_FLAGS),
         ),
         SEED_EXCLUSIVE_FLAGS,
+    );
+});
+
+Deno.test('seedErrorMessage says to wipe a legacy database',
+() => {
+    assertStrictEquals(
+        seedErrorMessage(new Error(LEGACY_MESSAGE_TABLES)),
+        LEGACY_MESSAGE_TABLES,
+    );
+});
+
+Deno.test('seedErrorMessage names what PUBLIC still holds', () => {
+    assertStrictEquals(
+        seedErrorMessage(new PublicStillHoldsError([
+            'database CONNECT', 'schema public CREATE',
+        ])),
+        'PUBLIC still holds database CONNECT,'
+        + ' schema public CREATE; refuse to seed',
     );
 });
 
@@ -335,16 +357,16 @@ async () => {
     assertStrictEquals(await db.hasSchema(), true);
 });
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'live seed skipped without POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        'live seed skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
     );
     const backend = new PostgresBackend(sql);
     const adapter = new BackedDbAdapter(
@@ -354,18 +376,12 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     );
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createOwnerSchema(sql, schema);
     });
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }
@@ -381,7 +397,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 chunks.push(chunk);
             },
         });
-        assertStrictEquals(await hasSchemaMarker(sql), true);
+        await assertLedgerRoot(sql);
         assertStrictEquals(await isDatabaseEmpty(sql), false);
         assertMatch(
             chunks.join(''),
@@ -429,5 +445,5 @@ Deno.test({
 Deno.test('the seed wrapper runs without the signing key',
 () => {
     const src = Deno.readTextFileSync('bin/postgres-seed');
-    assertNotMatch(src, /JWT_HMAC_SIGNING_KEY/);
+    assertNotMatch(src, /(FA_)?JWT_HMAC_SIGNING_KEY/);
 });

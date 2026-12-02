@@ -30,6 +30,7 @@ import {
     pairRootHex,
     secretsHashHex,
 } from '../shared/pair-root.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 
@@ -1572,7 +1573,7 @@ Deno.test(
         assertStrictEquals(backend.statementExecutions(), 1);
         await db.ensureTable();
         assertStrictEquals(backend.statementExecutions(), 1);
-        const rows = await db.messagePairs.getAll();
+        const rows = await ownerPairsOf(db);
         assertStrictEquals(rows.length, 1);
         const root = rows[0]!;
         assertStrictEquals(root.id, NIL_IDENTIFIER);

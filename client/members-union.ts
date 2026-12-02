@@ -86,7 +86,7 @@ export async function getMembers(
 
 // Live PII fill. getMembers runs this so every roster
 // (designer, workbox, ideas) shows the name unless
-// /pii is actually erased.
+// /pii is actually deleted.
 export async function fillHumanMemberPii(
     ctx: RequestContext,
     members: readonly Member[],
@@ -210,7 +210,7 @@ export function memberName(
     }
     if (member.kind === 'human') {
         const pii = member.pii();
-        return pii.erased
+        return pii.deleted
             ? MEMBER_WITHOUT_PII_NAME
             : pii.name;
     }

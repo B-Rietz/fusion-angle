@@ -91,6 +91,7 @@ import {
 } from '../api/routes.ts';
 import { createArchiveGraph } from
     './fixtures/create-archive-graph.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 
 function ideaDocument(title: string, state: string) {
     return {
@@ -1064,7 +1065,7 @@ Deno.test(
             'request-id',
         );
         assertStrictEquals(response.status, 201);
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.name === id);
         if (stored === undefined) {
             throw new Error('document was not stored');
@@ -1147,7 +1148,7 @@ Deno.test(
             'request-id',
         );
         assertStrictEquals(response.status, 200);
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.request.includes(
                 'POST ' + target,
             ));
@@ -1216,7 +1217,7 @@ Deno.test(
             'request-id',
         );
         assertStrictEquals(response.status, 201);
-        const fresh = (await db.messagePairs.getAll())
+        const fresh = (await ownerPairsOf(db))
             .filter((row) => !before.has(row.id));
         assertStrictEquals(fresh.length, 2);
         // The answer's etag names the created document
@@ -1376,7 +1377,7 @@ Deno.test(
             ),
         );
         await response.text();
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.name === id);
         if (stored === undefined) {
             throw new Error('document was not stored');
@@ -1507,7 +1508,7 @@ Deno.test(
             db, attemptFor([pair]), [pair],
         );
         await answer.response.text();
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.id === pair.id);
         if (stored === undefined) {
             throw new Error('pair was not stored');
@@ -1626,7 +1627,7 @@ Deno.test(
             response.headers.get('set-cookie'),
             null,
         );
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.name === id);
         if (stored === undefined) {
             throw new Error('document was not stored');
@@ -1704,7 +1705,7 @@ Deno.test(
             db, attemptFor([pair]), [pair],
         );
         await answer.response.text();
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.id === pair.id);
         if (stored === undefined) {
             throw new Error('pair was not stored');
@@ -1755,7 +1756,7 @@ Deno.test(
         await runWrite(
             db, attemptFor([pair]), [pair],
         );
-        const stored = (await db.messagePairs.getAll())
+        const stored = (await ownerPairsOf(db))
             .find((row) => row.id === pair.id);
         if (stored === undefined) {
             throw new Error('pair was not stored');
@@ -2000,14 +2001,15 @@ async function passwordDoorDb() {
         phone: '555-0100',
         bio: 'demo user',
     });
+    const phc = await testHashPassword(DOOR_PASSWORD);
     await seedIdentityCredential(
         db, DOOR_IDENTITY, 'WeXjAaAxGSpLpamfEuvcww', {
             identity_id: DOOR_IDENTITY,
             kind: 'password',
             status: 'set',
-            secret: await testHashPassword(DOOR_PASSWORD),
             at: '2026-06-03T00:00:00.000000Z',
         },
+        phc,
     );
     return db;
 }
@@ -2232,7 +2234,7 @@ Deno.test(
         );
         assert(code.length > 0);
         const authorizeRow = (
-            await db.messagePairs.getAll()
+            await ownerPairsOf(db)
         ).find((row) =>
             row.path === '/authentication/authorize/'
         );
@@ -2291,7 +2293,7 @@ Deno.test(
             ?? granted.headers.getSetCookie().join('\n');
         assert(cookie.includes('refresh_token='));
         const tokenRow = (
-            await db.messagePairs.getAll()
+            await ownerPairsOf(db)
         ).find((row) =>
             row.path === '/authentication/token/'
         );
@@ -2488,26 +2490,12 @@ async function authorizeDoor(
     };
 }
 
-function codeDocument(
-    rows: readonly {
-        path: string;
-        name: string;
-        method: string;
-        request: string;
-        response: string;
-        operation_id: string;
-        response_at: string;
-    }[],
+function codeDocument<
+    Row extends { path: string; name: string },
+>(
+    rows: readonly Row[],
     name: string,
-): {
-    path: string;
-    name: string;
-    method: string;
-    request: string;
-    response: string;
-    operation_id: string;
-    response_at: string;
-} {
+): Row {
     const row = rows.find((item) =>
         item.path === CODE_COLLECTION
         && item.name === name
@@ -2528,7 +2516,7 @@ Deno.test(
             await db.messagePairs.getAll()
         ).length;
         const issued = await authorizeDoor(db);
-        const rows = await db.messagePairs.getAll();
+        const rows = await ownerPairsOf(db);
         const grew = rows.length - before;
         assert(grew === 2 || grew === 3);
         const name = await sha256Hex(issued.code);

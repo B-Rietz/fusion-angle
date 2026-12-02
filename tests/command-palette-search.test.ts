@@ -84,9 +84,9 @@ function buildMembershipMessage(
     identityId: string,
     pii:
         | { readonly name: string; readonly email: string }
-        | 'erased',
+        | 'deleted',
 ): HttpMessage<MembershipReadEntity> {
-    const joined = pii === 'erased'
+    const joined = pii === 'deleted'
         ? {}
         : { invitee_name: pii.name, invitee_email: pii.email };
     return responseMessage<MembershipReadEntity>({
@@ -147,7 +147,7 @@ function buildHumanMember(
             team_dimensions: {},
         },
         {
-            erased: false,
+            deleted: false,
             ...pii,
             message: responseMessage<IdentityPiiEntity>({
                 id, ...pii,
@@ -424,10 +424,10 @@ Deno.test(
 );
 
 Deno.test(
-    'membershipToSearchItem names an erased member',
+    'membershipToSearchItem names a deleted member',
     () => {
         const out = membershipToSearchItem(
-            buildMembershipMessage('u1', 'erased'),
+            buildMembershipMessage('u1', 'deleted'),
         );
         assertStrictEquals(out.title, MEMBER_WITHOUT_PII_NAME);
     },

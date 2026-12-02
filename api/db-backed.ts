@@ -9,9 +9,6 @@ import type {
     TxRunner,
 } from './db.ts';
 import type {
-    MessagePairEntity,
-} from '../shared/types.ts';
-import type {
     Attempt,
     StatementAnswer,
     StatementBind,
@@ -49,9 +46,7 @@ export class BackedDbAdapter
     // whole-plane oracle, while nothing typed `DbAdapter` —
     // every derive, route handler, and transaction view —
     // can reach it.
-    readonly messagePairs!: HistoryEntityStore<
-        MessagePairEntity
-    >;
+    readonly messagePairs!: HistoryEntityStore;
 
     constructor(
         backend: StorageBackend,
@@ -154,7 +149,7 @@ export class BackedDbAdapter
     // `getAll`; `DbStores` stays the view's type, and a
     // view never sees the whole-plane read.
     #buildStores(run: TxRunner): {
-        messagePairs: HistoryEntityStore<MessagePairEntity>;
+        messagePairs: HistoryEntityStore;
     } {
         return {
             messagePairs: new HistoryEntityStore(

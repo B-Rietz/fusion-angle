@@ -137,9 +137,9 @@ Deno.test('the generator sets its own signing key', async () => {
     const result = await new Deno.Command('deno', {
         args: [
             'run', '--frozen', '--allow-read',
-            '--allow-env=JWT_HMAC_SIGNING_KEY', KEY_PROBE,
+            '--allow-env=FA_JWT_HMAC_SIGNING_KEY', KEY_PROBE,
         ],
-        env: { JWT_HMAC_SIGNING_KEY: 'operator-key-sentinel' },
+        env: { FA_JWT_HMAC_SIGNING_KEY: 'operator-key-sentinel' },
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     }).output();
     const decoder = new TextDecoder();
@@ -153,9 +153,9 @@ Deno.test('the generator may read only its own key', () => {
     const script = Deno.readTextFileSync(BIN_SCRIPT);
     assertEquals(
         script.match(/--allow-env\S*/g),
-        ['--allow-env=JWT_HMAC_SIGNING_KEY'],
+        ['--allow-env=FA_JWT_HMAC_SIGNING_KEY'],
     );
-    assertEquals(script.includes('POSTGRES_URL'), false);
+    assertEquals(/(FA_)?POSTGRES_URL/.test(script), false);
     assertEquals(
         script.includes('generate-api-documentation-main.ts'),
         true,

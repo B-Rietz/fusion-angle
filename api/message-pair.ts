@@ -1,6 +1,6 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import {
-    nowUtc, type Id, type MessagePairEntity,
+    nowUtc, type Id,
 } from '../shared/types.ts';
 import {
     NEVER_WRITTEN_IDENTIFIER,
@@ -28,6 +28,7 @@ import {
     mergeSecret,
     secretBytes,
     splitCredentials,
+    withoutVerifier,
 } from '../shared/http-message/credentials.ts';
 import {
     familyRegistration,
@@ -768,18 +769,14 @@ export async function runWrite(
     attempt: Attempt,
     rows: readonly (WriteRow | MessagePair)[],
     now?: string,
-    reader?: Reader,
 ): Promise<WriteAnswer> {
     if (rows.length === 0) {
         throw new Error(
             'ledger statement requires a row',
         );
     }
-    // A plain write's family declares no reader but the
-    // credential's, whose PUT passes one.
-    const answering: Reader = reader === undefined
-        ? { sees: 'whole' }
-        : reader;
+    // A plain write's family declares no reader.
+    const answering: Reader = { sees: 'whole' };
     const binds = rows.map((row) => bindOf(attempt, row));
     const pairs = rows.filter(
         (row): row is MessagePair =>
@@ -949,7 +946,7 @@ export type ParentSibling = {
 export type ReadCondition = {
     readonly kind: 'in-order',
     readonly head: Id,
-    readonly read: MessagePairEntity,
+    readonly read: VisiblePair,
 };
 
 export type ReadParent = Omit<ParentSibling, 'condition'> & {
@@ -1018,7 +1015,7 @@ export type FormedStateWrite = {
 // The store sorts JSON keys on write, so state is compared
 // in that same canonical form.
 export function sameAsHead(
-    head: MessagePairEntity,
+    head: VisiblePair,
     state: Record<string, unknown>,
 ): boolean {
     return responseBodyText(head.response)
@@ -1226,7 +1223,7 @@ async function siblingsAnswer(
     const received = stated[0]!;
     const stored = latin1(received.response);
     return {
-        response: responseFromLatin1(mergeSecret(
+        response: responseFromLatin1(answerWithSecrets(
             landedWire(
                 stored,
                 landedEnvelope(received),
@@ -1450,6 +1447,16 @@ function headEnvelope(row: StatementAnswer): Envelope {
     };
 }
 
+// A formed answer carries its pair's secrets back to the
+// wire, except a verifier, which no answer carries (spec
+// decision 6), served or not.
+function answerWithSecrets(
+    message: string,
+    secrets: Uint8Array,
+): string {
+    return mergeSecret(message, withoutVerifier(secrets));
+}
+
 function wireForPair(
     pair: MessagePair,
     stated: readonly StatementAnswer[],
@@ -1459,7 +1466,7 @@ function wireForPair(
     if (answer.outcome !== 'land') return answer.response;
     const row = stated.find((item) => item.id === pair.id);
     if (row === undefined) return answer.response;
-    return responseFromLatin1(mergeSecret(
+    return responseFromLatin1(answerWithSecrets(
         landedWire(
             latin1(row.response),
             landedEnvelope(row),
@@ -1569,7 +1576,7 @@ function answerOf(
         };
     }
     return {
-        response: responseFromLatin1(mergeSecret(
+        response: responseFromLatin1(answerWithSecrets(
             landedWire(
                 latin1(row.response),
                 landedEnvelope(row),

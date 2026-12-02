@@ -7,6 +7,8 @@ import {
     assertStrictEquals,
 } from '@std/assert';
 import { join } from '@std/path';
+import { headSha } from './fixtures/head-sha.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // bin/develop runs with deno and docker stubbed on PATH.
 // Each stub appends one tab-separated line: docker the
@@ -171,7 +173,7 @@ async function runDevelop(
     } = {},
 ): Promise<DevelopRun> {
     const dir = Deno.makeTempDirSync({
-        prefix: 'fusion-develop-',
+        prefix: 'fa-develop-',
     });
     const log = join(dir, 'calls.log');
     const sessionDir = join(dir, 'session');
@@ -192,11 +194,11 @@ async function runDevelop(
             dir,
             'deno',
             '#!/bin/bash\n'
-                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
-                + '    "${POSTGRES_URL-}" \\\n'
-                + '    "${POSTGRES_PASSWORD-}" \\\n'
-                + '    "${JWT_HMAC_SIGNING_KEY-}" \\\n'
-                + '    "${PORT-}" "$*" \\\n'
+                + 'printf \'deno\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n\' \\\n'
+                + '    "${FA_POSTGRES_URL-}" \\\n'
+                + '    "${FA_POSTGRES_OWNER_PASSWORD-}" \\\n'
+                + '    "${FA_JWT_HMAC_SIGNING_KEY-}" \\\n'
+                + '    "${FA_PORT-}" "$*" "${FA_GIT_SHA-}" \\\n'
                 + `    >> "${log}"\n`
                 + 'prev=""\n'
                 + 'for arg in "$@"; do\n'
@@ -244,12 +246,13 @@ async function runDevelop(
         // checkout.
         const env = {
             PATH: `${dir}:${Deno.env.get('PATH') ?? ''}`,
-            POSTGRES_URL: AMBIENT,
-            POSTGRES_PASSWORD: AMBIENT,
-            JWT_HMAC_SIGNING_KEY: AMBIENT,
-            PORT: AMBIENT,
+            FA_POSTGRES_URL: AMBIENT,
+            FA_POSTGRES_OWNER_PASSWORD: AMBIENT,
+            FA_JWT_HMAC_SIGNING_KEY: AMBIENT,
+            FA_PORT: AMBIENT,
+            FA_GIT_SHA: AMBIENT,
             COMPOSE_PROJECT_NAME: AMBIENT,
-            FUSION_DEVELOP_DIR: sessionDir,
+            FA_DEVELOP_DIR: sessionDir,
             TMPDIR: dir,
         };
         let code = 0;
@@ -263,8 +266,8 @@ async function runDevelop(
                 args: [...args],
                 env: {
                     ...env,
-                    SHA_RESULT_CACHE_ROOT: '/dev/null',
-                    TOOL_DURATIONS_PATH: '/dev/null',
+                    FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+                    FA_TOOL_DURATIONS_PATH: '/dev/null',
                 },
                 stdout: 'piped',
                 stderr: 'piped',
@@ -371,8 +374,8 @@ async function runDevelop(
                     signal: AbortSignal.timeout(15_000),
                     env: {
                         ...env,
-                        SHA_RESULT_CACHE_ROOT: '/dev/null',
-                        TOOL_DURATIONS_PATH: '/dev/null',
+                        FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+                        FA_TOOL_DURATIONS_PATH: '/dev/null',
                     },
                 },
             ).output();
@@ -454,7 +457,7 @@ async () => {
     assertMatch(run.stdout, /Usage: \.\/bin\/develop/);
     assertMatch(run.stdout, /Press Return/);
     assertMatch(run.stdout, /Request log/);
-    assertMatch(run.stdout, /fusion-develop down/);
+    assertMatch(run.stdout, /fa-develop down/);
     assertMatch(run.stdout, /browser-use/);
     assertMatch(
         run.stdout,
@@ -499,12 +502,33 @@ Deno.test(
             [
                 'compose down --remove-orphans',
                 'compose up -d --wait postgres',
+                'compose exec -T -e FA_POSTGRES_API_PASSWORD '
+                    + 'postgres psql -v ON_ERROR_STOP=1 '
+                    + '-U fa_owner_compose -d fa_ledger',
                 'compose down --remove-orphans',
             ],
         );
         for (const call of dockerCalls(run)) {
-            assertStrictEquals(call[1], 'fusion-develop');
+            assertStrictEquals(call[1], 'fa-develop');
         }
+        assert(!run.calls.some((call) =>
+            (call[5] ?? '').includes('postgres-migrate.ts')));
+        const seedAt = run.calls.findIndex((call) =>
+            (call[5] ?? '').includes('postgres-seed.ts'));
+        const execAt = run.calls.findIndex((call) =>
+            (call[2] ?? '').startsWith('compose exec'));
+        const serveAt = run.calls.findIndex((call) =>
+            (call[5] ?? '').includes('develop-main.ts'));
+        assert(seedAt >= 0);
+        assert(seedAt < execAt);
+        assert(execAt < serveAt);
+        const served = run.calls.find((call) =>
+            (call[5] ?? '').includes('develop-main.ts'));
+        assert(served !== undefined);
+        assertMatch(
+            served[1] ?? '',
+            /^postgres:\/\/fa_api_compose:[0-9a-f]{32}@127\.0\.0\.1:5432\//,
+        );
         const seed = run.calls.find((call) =>
             (call[5] ?? '').includes('postgres-seed.ts'));
         assert(seed !== undefined);
@@ -512,11 +536,15 @@ Deno.test(
         assertMatch(seed[2] ?? '', /^[0-9a-f]{32}$/);
         assertStrictEquals(
             seed[1],
-            `postgres://fusion:${seed[2]}@127.0.0.1:5432/fusion`,
+            `postgres://fa_owner_compose:${seed[2]}`
+                + '@127.0.0.1:5432/fa_ledger',
         );
         assertNotStrictEquals(seed[2], AMBIENT);
         assertMatch(seed[3] ?? '', /^[0-9a-f]{64}$/);
         assertStrictEquals(seed[4], '8080');
+        const head = headSha();
+        assertStrictEquals(seed[6], head);
+        assertStrictEquals(served[6], head);
         const args = denoArgs(run);
         assert(args.some((line) =>
             line.includes('server/develop-main.ts')));
@@ -563,6 +591,10 @@ Deno.test(
     },
 );
 
+const API_LOGIN_CALL = 'compose exec -T -e '
+    + 'FA_POSTGRES_API_PASSWORD postgres psql -v ON_ERROR_STOP=1 '
+    + '-U fa_owner_compose -d fa_ledger';
+
 Deno.test('a failed seed takes the new database down',
 async () => {
     const run = await runDevelop(
@@ -570,6 +602,8 @@ async () => {
         { failOn: 'postgres-seed.ts' },
     );
     assertStrictEquals(run.code, 1);
+    // The api login follows the seed, so a failed seed
+    // never reaches it.
     assertEquals(
         dockerCalls(run).map((call) => call[2]),
         [
@@ -597,6 +631,7 @@ async () => {
         [
             'compose down --remove-orphans',
             'compose up -d --wait postgres',
+            API_LOGIN_CALL,
             'compose down --remove-orphans',
         ],
     );
@@ -611,11 +646,21 @@ Deno.test('develop does not compile or build an image',
     assertNotMatch(src, /compose build/);
     assertMatch(src, /bundle_client/);
     assertMatch(src, /server\/develop-main\.ts/);
+    // Assigned, then exported: a failed commit_log exits 1
+    // naming it, never an empty FA_GIT_SHA.
+    assertMatch(src, new RegExp([
+        String.raw`if ! FA_GIT_COMMIT_LOG="\$\(commit_log \. HEAD\)"; then`,
+        String.raw`\s*echo "Error: [^"]*" >&2`,
+        String.raw`\s*exit 1`,
+        String.raw`\s*fi`,
+        String.raw`\s*export FA_GIT_COMMIT_LOG\n`,
+    ].join('\n')));
+    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,FA_GIT_COMMIT_LOG"/);
     assertMatch(
         src,
-        /export GIT_COMMIT_LOG="\$\(commit_log \. HEAD\)"/,
+        /export FA_GIT_SHA="\$\{FA_GIT_COMMIT_LOG%% \*\}"/,
     );
-    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,GIT_COMMIT_LOG"/);
+    assertMatch(src, /ALLOW_ENV="\$ALLOW_ENV,FA_GIT_SHA"/);
     assertNotMatch(src, /server\/develop-watch\.ts/);
     const trapAt = src.indexOf(
         "trap 'RESTARTING=1' USR1",
@@ -628,7 +673,7 @@ Deno.test('develop does not compile or build an image',
     assertMatch(src, /server\/postgres-seed\.ts/);
     assertMatch(src, /trap cleanup EXIT/);
     assertNotMatch(src, /exec deno/);
-    assertMatch(src, /fusion-develop/);
+    assertMatch(src, /fa-develop/);
 });
 
 async function runMain(
@@ -644,9 +689,10 @@ async function runMain(
         ],
         signal: AbortSignal.timeout(30_000),
         env: {
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
-            PORT: '',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
+            FA_PORT: '',
+            FA_GIT_SHA: TEST_GIT_SHA,
             ...env,
         },
     }).output();
@@ -689,6 +735,14 @@ Deno.test('return redeploys the server', async () => {
             .length,
         2,
     );
+    const head = headSha();
+    assertEquals(
+        run.calls
+            .filter((call) =>
+                (call[5] ?? '').includes('develop-main.ts'))
+            .map((call) => call[6]),
+        [head, head],
+    );
     assertMatch(run.stderr, /Redeploying/);
     assertNotMatch(run.stderr, /\u0007/);
     assertMatch(run.stdout, /Press Return to redeploy/);
@@ -697,6 +751,7 @@ Deno.test('return redeploys the server', async () => {
         [
             'compose down --remove-orphans',
             'compose up -d --wait postgres',
+            API_LOGIN_CALL,
             'compose down --remove-orphans',
         ],
     );
@@ -748,17 +803,17 @@ Deno.test(
 );
 
 Deno.test(
-    'develop-main reports a missing POSTGRES_URL',
+    'develop-main reports a missing FA_POSTGRES_URL',
     async () => {
         const dir = Deno.makeTempDirSync({
-            prefix: 'fusion-develop-site-',
+            prefix: 'fa-develop-site-',
         });
         try {
             const run = await runMain([`${dir}/`]);
             assertStrictEquals(run.code, 1);
             assertMatch(
                 run.stderr,
-                /missing required env POSTGRES_URL/,
+                /missing required env FA_POSTGRES_URL/,
             );
         } finally {
             Deno.removeSync(dir, { recursive: true });

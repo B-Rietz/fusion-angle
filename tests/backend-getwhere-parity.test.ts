@@ -1,14 +1,14 @@
 import { assertEquals, assertStrictEquals } from '@std/assert';
 import { MemoryStorageBackend }
     from '../api/backend-memory.ts';
-import type { StorageBackend } from '../api/db.ts';
+import type { StorageBackend, VisiblePair } from '../api/db.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
+import { placedPair } from './ledger-row.ts';
 
 // `getCollectionPairs` is the keyed-read seam. On the
 // memory tier it must be byte-identical to
 // `getAll(table).filter` on path — same matches, same
 // order.
-
-interface Row { id: string; path: string; n: number }
 
 const BACKENDS: {
     name: string;
@@ -20,21 +20,23 @@ const BACKENDS: {
     },
 ];
 
-const SAMPLE: Row[] = [
-    { id: 'a', path: '/x/', n: 1 },
-    { id: 'b', path: '/y/', n: 2 },
-    { id: 'c', path: '/x/', n: 3 },
+const AT = '2026-01-01T00:00:00.000001Z';
+
+const SAMPLE = [
+    await placedPair({ id: 'a', path: '/x/', name: '1', response_at: AT }),
+    await placedPair({ id: 'b', path: '/y/', name: '2', response_at: AT }),
+    await placedPair({ id: 'c', path: '/x/', name: '3', response_at: AT }),
 ];
 
 async function seed(
     backend: StorageBackend,
-    rows: Row[],
+    rows: readonly MessagePairEntity[],
 ): Promise<void> {
     await backend.ensureTable();
     await backend.transaction('readwrite',
         async (tx) => {
             for (const row of rows) {
-                await tx.append<Row>(row);
+                await tx.append(row);
             }
         },
     );
@@ -43,19 +45,19 @@ async function seed(
 function byIndex(
     backend: StorageBackend,
     key: string,
-): Promise<Row[]> {
+): Promise<VisiblePair[]> {
     return backend.transaction('readonly',
-        tx => tx.getCollectionPairs<Row>(key),
+        tx => tx.getCollectionPairs(key),
     );
 }
 
 function byScan(
     backend: StorageBackend,
     key: string,
-): Promise<Row[]> {
+): Promise<VisiblePair[]> {
     return backend.transaction('readonly',
         async (tx) => {
-            const all = await tx.getAll<Row>();
+            const all = await tx.getAll();
             return all.filter(r => r.path === key);
         },
     );

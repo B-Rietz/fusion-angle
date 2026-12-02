@@ -15,6 +15,7 @@ import {
     HttpMessageError,
     type FieldLine,
 } from '../shared/http-message/types.ts';
+import { userAgentOf } from '../shared/user-agent.ts';
 import { authParam } from './authentication.ts';
 
 // Fetch transport for the server ZIP. Same RequestContext
@@ -24,6 +25,7 @@ import { authParam } from './authentication.ts';
 // mint one and does not send request-id. A 401
 // single-flights a cookie refresh POST carrying that id,
 // retries once, and bounces to /auth if the refresh fails.
+// Every request names the page's build as its user-agent.
 
 export type HeaderFields = readonly (readonly [string, string])[];
 
@@ -191,12 +193,14 @@ function organizationClaim(
 }
 
 function requestHeaders(
+    userAgent: string,
     token: string,
     contentType: boolean,
     extra: readonly (readonly [string, string])[]
         | undefined,
 ): Headers {
     const headers = new Headers();
+    headers.set('user-agent', userAgent);
     if (token !== '') {
         headers.set('Authorization', 'Bearer ' + token);
     }
@@ -232,7 +236,9 @@ export type HttpTransport = (
 export function createHttpFacade(
     origin: string,
     fetch: typeof globalThis.fetch,
+    gitSha: string,
 ): HttpTransport {
+    const userAgent = userAgentOf(gitSha);
     return (client) => {
         // Bound once as a local, then called with no
         // receiver. A property call (`deps.fetch(url)`)
@@ -252,6 +258,7 @@ export function createHttpFacade(
                 method,
                 credentials: 'same-origin',
                 headers: requestHeaders(
+                    userAgent,
                     token,
                     payload !== undefined,
                     extra,

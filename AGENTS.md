@@ -14,11 +14,13 @@ Claude Code reads it through `CLAUDE.md`, a one-line
 ./bin/test check|lint|schema|api-docs
 ./bin/deploy --local PORT --postgres mock-data|bootstrap
 ./bin/deploy --render TOKEN --commit SHA
-./bin/deploy --render TOKEN --postgres mock-data|bootstrap
+./bin/deploy --render TOKEN --commit SHA --postgres mock-data|bootstrap
+./bin/deploy --render TOKEN --auto-deploy off|on
+./bin/render-host-step TOKEN --commit SHA  # before the first seed
 ./bin/build            # executable ZIP to ~/Desktop/
 ./bin/build --no-zip dir/
 ./bin/worktree-add SLUG # .worktrees/SLUG, branch SLUG
-./bin/serve dir/ port  # ZIP hatch; PORT from argv
+./bin/serve dir/ port  # ZIP hatch; FA_PORT from argv
 ./bin/develop PORT --postgres mock-data|bootstrap
 ./bin/postgres-seed --postgres local --mock-data|--bootstrap
 ./bin/postgres-wipe --postgres local
@@ -36,11 +38,17 @@ Deno 2.9.8 runs `./bin/test`, `./bin/test validate`,
 `./bin/build`, `./bin/test browser`, `./bin/measure`,
 `./bin/develop`, and both generators, each
 invoking the `deno` CLI directly.
-`postgres-lib`'s eight inline programs pipe
-into `deno run --frozen` on stdin. `./bin/deploy`
-composes the walk origin, and `./bin/serve` execs
-the `deno compile` binary, which embeds the
-runtime — neither calls `deno` itself.
+`postgres-lib`'s eleven inline programs pipe
+into `deno run --frozen` on stdin, and every
+`./bin/deploy --render` runs some of them through the
+lib. `./bin/deploy`'s own one, `status_sha_of`, pipes
+the same way when a `--commit` probe reads the build
+`/status` names. `./bin/deploy --local` runs
+`./bin/test validate`, `./bin/test postgres`, and
+`./bin/test browser`, then composes the walk origin.
+`./bin/serve` execs the `deno compile` binary,
+which embeds the runtime, and never calls `deno`
+itself.
 
 Deno is the only server-side runtime this repository uses;
 the browser is the other, and runs the pages. No script
@@ -57,11 +65,12 @@ no `node` binary on `PATH` at all.
 
 **Commit before building, and before testing.** Every
 form of `./bin/test`, `bin/test-postgres`,
-`bin/test-browser`, `./bin/build`, and `./bin/deploy`
-refuse a working directory that is not clean, before
-any work, with one message from `bin/clean-tree-lib`:
-commit, then run; amend the commit to fix what a run
-finds. `./bin/test`, `./bin/build`, and `./bin/deploy` take
+`bin/test-browser`, `./bin/build`, `./bin/deploy`, and
+`./bin/render-host-step` refuse a working directory that
+is not clean, before any work, with one message from
+`bin/clean-tree-lib`: commit, then run; amend the commit
+to fix what a run finds. `./bin/test`, `./bin/build`,
+`./bin/deploy`, and `./bin/render-host-step` take
 arguments, and answer `--help` and a usage error on any
 tree; the two door scripts take no arguments and read
 none.
@@ -91,13 +100,22 @@ commit per feature and run `./bin/test validate` before the
 operator's merge. Run `./bin/test validate browser` before a
 build, a deploy, or a walk.
 
-`./bin/serve` needs `POSTGRES_URL` and
-`JWT_HMAC_SIGNING_KEY` already set;
-`./bin/serve dir/ port` sets `PORT` from `port`.
+`./bin/serve` needs `FA_POSTGRES_URL`, naming an
+`fa_api` login, and `FA_JWT_HMAC_SIGNING_KEY` already
+set; `./bin/serve dir/ port` sets `FA_PORT` from `port`
+and exports `FA_GIT_SHA` from the build's `FA_GIT_SHA`
+record, which `./bin/build` writes beside the binary.
+The operator never types it.
 `./bin/deploy --local`,
 `./bin/test postgres`, and a local `./bin/measure` sweep
 mint those for their children through `bin/compose-lib`
-and take their compose stack down on exit; the measure
+and take their compose stack down on exit. Compose
+mints three logins: `fa_root`, the image's superuser,
+which runs the host's first-login SQL;
+`fa_owner_compose`, an `fa_owner` member, for seed and
+wipe; and `fa_api_compose`, an `fa_api` member, which
+`compose_api_login` creates after the seed. Each script
+runs up → [wipe] → seed → api login → serve. The measure
 and `./bin/test postgres` name a compose project of their
 own, so neither touches an operator's stack. Each needs
 127.0.0.1:5432 free.
@@ -112,10 +130,10 @@ block the redeploy. Return then recomposes the site
 and restarts the server. The request log is a
 file beside the site; its path prints at
 startup. The process creates a fresh Postgres
-(`fusion-develop`), seeds it, and prints the
+(`fa-develop`), seeds it, and prints the
 seeded sign-ins once the site is up. On exit —
 including Ctrl-C and SIGTERM — it runs
-`docker compose -p fusion-develop down`.
+`docker compose -p fa-develop down`.
 Creating the database needs 127.0.0.1:5432
 free. Do not start a second server while that
 port and 5432 are held, and do not compose-down
@@ -128,10 +146,10 @@ development server, start this one and keep
 the rule below for the life of that process.
 The agent owns the browser. Keep the server's
 stdin open: a newline on it is Return. A fifo
-at `/tmp/fusion-develop-stdin`, held open by a
+at `/tmp/fa-develop-stdin`, held open by a
 long-lived writer, is the usual way; record
 that writer in
-`/tmp/fusion-develop-holder.pid`. After every
+`/tmp/fa-develop-holder.pid`. After every
 commit made while the server is up, send
 Return, then reload each changed page in
 browser-use (its MCP tools, or the CLI).
@@ -168,7 +186,7 @@ The sandbox cannot write `~/Library/Caches/deno`
 either, so `export DENO_DIR="$TMPDIR/deno-dir"` before
 any `deno` command and before `./bin/test` or `./bin/deploy`.
 It cannot write `/tmp` itself, so `export
-SHA_RESULT_CACHE_ROOT="$TMPDIR/fusion-angle-sha-result-cache"`
+FA_SHA_RESULT_CACHE_ROOT="$TMPDIR/fusion-angle-sha-result-cache"`
 too: without it every cached step says `cannot use` and
 runs for real.
 All are agent-environment accommodations, never baked
@@ -201,7 +219,8 @@ under `api/`, `client/`, `web-app/`, `tests/`, and `shared/`,
 then `generate-schema-svg --check` and
 `generate-api-documentation --check`, both `deno run`.
 Clean tree for every form of `./bin/test`, its two door
-scripts, `./bin/build`, and `./bin/deploy`: each calls
+scripts, `./bin/build`, `./bin/deploy`, and
+`./bin/render-host-step`: each calls
 `require_clean_tree` once its arguments are read, and
 it lists what `git status --porcelain
 --untracked-files=normal` listed, so no git setting
@@ -234,10 +253,10 @@ documentation check, the Postgres suite, and the browser
 suite each keep
 their stdout and stderr in the SHA result cache, under
 `/tmp/fusion-angle-sha-result-cache`
-(`SHA_RESULT_CACHE_ROOT` moves it), named by HEAD's SHA,
+(`FA_SHA_RESULT_CACHE_ROOT` moves it), named by HEAD's SHA,
 the step, `deno --version`, and `NO_COLOR`; the browser
 suite's name also carries what `Chrome --version` says,
-or `CHROME_DEBUG_URL`. No name carries a worker count,
+or `FA_CHROME_DEBUG_URL`. No name carries a worker count,
 which sets how many files run at once and never the
 result. A repeat
 replays both streams between two lines on stderr,
@@ -245,7 +264,7 @@ replays both streams between two lines on stderr,
 <time> on <sha>` and `sha-result-cache: replayed <step>;
 nothing ran`. Red never replays. A tree that turns dirty
 under a run neither reads nor writes the cache, and
-neither does `./bin/test` with `POSTGRES_URL` set. A replay
+neither does `./bin/test` with `FA_POSTGRES_URL` set. A replay
 runs nothing, so it
 reads no `DENO_JOBS` and refuses none. `check` and
 `schema` repeat in
@@ -273,7 +292,7 @@ COMMAND`, so a replay is not a run: it appends no sample
 and prints no line. `check`, `schema`, and the `--no-zip`
 build are never asked, and are timed as they stand.
 Each run appends one sample to `tool-durations.jsonl`
-under the git common dir (`TOOL_DURATIONS_PATH` moves
+under the git common dir (`FA_TOOL_DURATIONS_PATH` moves
 it; `/dev/null` there means no ledger: the step runs
 untimed and nothing is said), and a green run prints one
 `duration:` line on the script's own stderr, which is no
@@ -286,18 +305,19 @@ as it began and one and a half as it ended. A second
 slow run in a row prints `DURATION REGRESSION:`. It
 gates nothing: no exit status changes, and a run on a
 loaded machine is recorded but never compared.
-`tests/tool-duration-cli.test.ts` fails when a tracked
+`tests/executable-scripts.test.ts` fails when a tracked
 executable or symbolic link sits anywhere but directly
-under `bin/`, when one there neither calls `timed` nor is
-named in the test with its reason, when
+under `bin/`, and when one there neither calls `timed`
+nor is named in the test with its reason.
+`tests/tool-duration-cli.test.ts` fails when
 `./bin/test` runs a step outside a timed call, and when it
 `exec`s a script that does not time its own work.
 
 A test that spawns `./bin/test`, `bin/test-postgres`,
 `bin/test-browser`, `bin/build`, `./bin/deploy`,
 `./bin/measure`, or `./bin/develop` hands it a cache
-root and a ledger of its own, `SHA_RESULT_CACHE_ROOT`
-and `TOOL_DURATIONS_PATH` both, in the env of each
+root and a ledger of its own, `FA_SHA_RESULT_CACHE_ROOT`
+and `FA_TOOL_DURATIONS_PATH` both, in the env of each
 spawn. Each is a path the test made, or `/dev/null`,
 which means none. In this checkout the root is
 `/dev/null`, where a usable root would record a
@@ -320,6 +340,11 @@ In this checkout a test reaches `--help` and a usage
 error and nothing else, and hands the script
 `GIT_DIR=/dev/null`, which is no repository: a case that
 got past the arguments would be refused on any tree.
+`./bin/deploy` and `./bin/render-host-step` alone run
+here past their arguments, and only under
+`tests/fixtures/fail-closed-tools.ts`, whose
+`git` is a stub: the clean-tree door is answered by the
+test's own table, never by this checkout's tree.
 `tests/sha-result-cache-isolation.test.ts` pins that as
 well.
 
@@ -338,12 +363,12 @@ opens one CDP WebSocket per file in
 crosses a test boundary — the reason lives in that
 script's own comment block.
 
-`./bin/test browser` needs Chrome (`CHROME` or
-`CHROME_DEBUG_URL`); it bundles with `deno bundle`
+`./bin/test browser` needs Chrome (`FA_CHROME` or
+`FA_CHROME_DEBUG_URL`); it bundles with `deno bundle`
 into `$TMPDIR` and runs
 `tests/browser/*.test.ts` under `deno test --parallel`,
 four files at a time (an exported `DENO_JOBS` wins) and
-one Chrome per file. Under `CHROME_DEBUG_URL` every file
+one Chrome per file. Under `FA_CHROME_DEBUG_URL` every file
 attaches to the one Chrome, so the files run one at a
 time. Either way it lands the mock seed once, before any
 file starts, into a read-only file in the run's
@@ -554,9 +579,50 @@ when asked.
   checks), `script-replica.ts` (a repository of a
   test's own that holds the scripts as the working tree
   has them, committed, for the scripts that refuse a
-  dirty tree), and `scratch-directory.ts` (directories
+  dirty tree), `scratch-directory.ts` (directories
   of a test file's own, under one made before its first
-  test and removed after its last);
+  test and removed after its last), `owner-pairs.ts`
+  (the owner's view of the ledger, every column of
+  every stored pair, for a test that pins a field
+  `fa_api` cannot read), `postgres-logins.ts` (the
+  three compose logins' URLs as `./bin/test postgres`
+  mints them, and a test file's own fenced schema, made
+  by `fa_owner`), `running-commit.ts` (the build a test
+  names, `TEST_GIT_SHA` and `TEST_COMMIT`, passed
+  explicitly wherever a process needs `FA_GIT_SHA` or a
+  listener a running commit), `toolchain-env.ts`
+  (`PATH`, `HOME`, and `DENO_DIR`, the whole env a
+  `clearEnv` child inherits, so an absence it meets is
+  the test's), `fail-closed-tools.ts` (run a script that
+  can reach Render for one body, with no ambient
+  variable but `PATH` and `DENO_DIR`, a temp `HOME`
+  and `TMPDIR`, `/dev/null` for the result cache's
+  root, the timer's ledger, and `GIT_DIR`, and
+  recording `render`, `git`,
+  `curl`, `docker`, and `sleep` stubs first on `PATH`
+  that answer only the longest argv prefix a test's
+  table names, an answer's `then` replies going to its
+  later calls in order, and otherwise exit 97;
+  `withFailClosedTools`
+  hands a body `answer` for that table, `run` for
+  the script and its argv, `runWith` for the same
+  with named `FA_` variables, `calls()` and `argvs()`
+  for each recorded call, and `keyHolders()` for the
+  tools, a `deno` that records and then runs the real
+  one among them, that saw `RENDER_API_KEY` or
+  `RENDER_TOKEN` set, never its value; the only way
+  a test may spawn `./bin/deploy`, a gun,
+  `./bin/render-host-step`, or `render`, itself or
+  through a fixture that spawns, but one:
+  `tests/clean-tree-cli.test.ts` runs a replica's copy
+  of `./bin/deploy` through `script-replica.ts`, beside
+  stand-ins for `render`, `curl`, `docker`, `deno`, and
+  `chrome` that answer non-zero, in an env with no
+  `HOME` and no Render token, which its own test pins
+  and `tests/fail-closed-spawn.test.ts` names), and
+  `head-sha.ts` (the sha this checkout's
+  HEAD names, for a pin on what a launcher reads from
+  git);
   `client-init.ts` (the test composition
   root) and `in-page-facade.ts` (the in-process
   transport)
@@ -656,10 +722,43 @@ its files still import `node:test`.
 ### Operator seed and wipe
 
 The `fusion-angle` executable has three verbs: `serve`,
-`seed`, and `wipe`. `./bin/postgres-seed` runs
-in-process on an empty database and refuses a
-non-empty one. `./bin/postgres-wipe` is the
-public-schema reset; it does not seed.
+`seed`, and `wipe`; there is no `migrate`. `seed` and
+`wipe` read `FA_POSTGRES_URL` naming an `fa_owner`
+member, and each runs as `fa_owner` (`SET LOCAL ROLE
+fa_owner`) in one transaction. Seed runs in-process on
+an empty database and refuses a non-empty one. It
+creates the absent `fa_` roles, takes the database and
+the schema from PUBLIC — refusing and rolling back if
+PUBLIC still holds one of those rights — applies the
+DDL and the fence, and lands the root and the pairs.
+After it commits, it reports what PUBLIC still holds of
+the four superuser revokes, as information.
+`./bin/postgres-wipe` is the public-schema reset; it
+does not seed, and the roles survive it. The local
+branch of either is `docker compose run --build`: it
+builds its image from the current tree, then runs it,
+so a run on its own needs, in its environment, the
+three compose passwords — `FA_POSTGRES_ROOT_PASSWORD`,
+`FA_POSTGRES_OWNER_PASSWORD`, and
+`FA_POSTGRES_API_PASSWORD` — `FA_GIT_SHA` naming HEAD,
+and `FA_PORT` and `FA_JWT_HMAC_SIGNING_KEY`. Seed and
+wipe read neither of those two, but compose
+interpolates every service, `server` too, so any value
+satisfies them and their absence fails the run before
+anything builds. From a worktree it needs
+`FA_COMMIT_LOG_BASE64` too, the host's commit log as
+`bin/compose-lib` mints it: the image copies the
+worktree's `.git`, a pointer to a directory the image
+lacks, so without it `./bin/build` refuses with `no
+commit SHA to embed`. Every verb proves `FA_GIT_SHA`
+against the build it runs and refuses one that is not with
+`FA_GIT_SHA is not the build`; an image older than that
+proof carries none, so a gun never runs a prebuilt one.
+`seed` and `wipe` sit behind compose profiles, which a
+bare `docker compose build` skips: it builds `server`
+alone. `./bin/deploy --local` runs `docker compose
+--profile '*' build` before its wipe, so every image it
+runs, a later profiled service's too, is this tree's.
 
 ### Same-tab refresh; other browsers stale
 
@@ -737,8 +836,14 @@ as a `--preload`, not an import.
 
 ### Required env is never logged
 
-`POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, and
-`PORT` are required. Never log them.
+`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, and
+`FA_PORT` are required. Never log them, nor the
+compose passwords and URLs `bin/compose-lib` mints.
+`FA_GIT_SHA` is required too — 40 lowercase hex, never
+defaulted — and logged on purpose as `gitSha`: it names
+a commit and is no secret.
+The product never creates a login and never handles a
+database password.
 
 ### Transaction bodies await only row ops
 
@@ -763,7 +868,7 @@ op.
 |---|---|
 | README.md | product sentence, modules |
 | ARCHITECTURE.md | tenancy, KNOWN seams, do-not-resurrect |
-| SCHEMA.md | the one table, secrets, PII erasure |
+| SCHEMA.md | the one table, secrets, the fence, PII removal |
 | API.md | dispatch, compositions, seed count |
 | DESIGN-SYSTEM.md | tokens, heat ramp, breakpoints, CSS |
 | FLOW-CANVAS.md | canvas FSM, camera MUST NOTs, hazards |

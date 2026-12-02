@@ -4,7 +4,8 @@
 
 // token = 1*tchar
 // tchar = "!#$%&'*+-.^_`|~" / DIGIT / ALPHA
-const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+export const TCHAR = "[!#$%&'*+\\-.^_`|~0-9A-Za-z]";
+const TOKEN = new RegExp('^' + TCHAR + '+$');
 
 export function isToken(text: string): boolean {
     return TOKEN.test(text);

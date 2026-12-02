@@ -1,4 +1,4 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import {
     EntityNotFoundError,
 } from './db.ts';
@@ -12,7 +12,6 @@ import type {
     IdentityTokenRevocationEntity,
     ClientRegistrationEntity,
     IdentityKind,
-    MessagePairEntity,
 } from '../shared/types.ts';
 import {
     pickString,
@@ -159,8 +158,8 @@ export async function deriveIdentityPii(
 export async function identityPiiHistories(
     db: DbAdapter,
     identityIds: ReadonlySet<Id>,
-): Promise<[Id, MessagePairEntity[]][]> {
-    const read: [Id, MessagePairEntity[]][] = [];
+): Promise<[Id, VisiblePair[]][]> {
+    const read: [Id, VisiblePair[]][] = [];
     for (const identityId of identityIds) {
         const prefix = identityPrefixFor(identityId);
         read.push([
@@ -178,7 +177,7 @@ export async function identityPiiHistories(
 export function identityPiiFromHistories(
     histories: readonly (readonly [
         Id,
-        readonly MessagePairEntity[],
+        readonly VisiblePair[],
     ])[],
 ): ReadonlyMap<Id, IdentityPiiEntity> {
     const pii = new Map<Id, IdentityPiiEntity>();
@@ -221,9 +220,9 @@ export function credentialsPrefixFor(identityId: Id): string {
     );
 }
 
-// FULL rows from the stored response (the wire) — the secret
-// rides the wire, unlike role-grants (gate 16 above); the route
-// serves it through credentialReader, which drops it.
+// FULL rows from the stored response (the wire). The state
+// holds no secret; the verifier rides the pair's secrets
+// line (spec decision 6).
 function credentialEntityOf(
     document: DerivedDocument,
 ): IdentityCredentialEntity {
@@ -234,7 +233,6 @@ function credentialEntityOf(
         kind: pickString(body, 'kind') as IdentityCredentialKind,
         status:
             pickString(body, 'status') as IdentityCredentialStatus,
-        secret: pickString(body, 'secret'),
         at: pickString(body, 'at'),
     };
 }
@@ -503,7 +501,7 @@ export async function deriveIdentityKindsOf(
     identityIds: ReadonlySet<Id>,
 ): Promise<ReadonlyMap<Id, IdentityKind>> {
     const heads = await db.readTransaction(async (view) => {
-        const read: [Id, MessagePairEntity | null][] = [];
+        const read: [Id, VisiblePair | null][] = [];
         for (const identityId of identityIds) {
             read.push([
                 identityId,

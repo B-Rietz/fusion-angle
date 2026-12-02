@@ -3,10 +3,7 @@ import { handleRequest } from '../api/api.ts';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import { seedAdminSchema } from './test-fixtures.ts';
 import { DEV_TOKEN } from './token-fixtures.ts';
-import {
-    apiRequest,
-    storedMessageBodyText,
-} from './http-fixtures.ts';
+import { apiRequest } from './http-fixtures.ts';
 import { messageStore } from '../api/message-store.ts';
 
 const IDENTITY = 'XXZruirZyAOoRpNxaDnpSA';
@@ -15,9 +12,9 @@ const BODY = {
     identity_id: IDENTITY,
     kind: 'password',
     status: 'set',
-    secret: '$scrypt$ln=17,r=8,p=1$c2FsdA$aGFzaA',
     at: '2026-09-30T00:00:00.000000Z',
 };
+const STATE_KEYS = ['at', 'id', 'identity_id', 'kind', 'status'];
 
 async function put(body: unknown) {
     const db = memoryDbAdapter();
@@ -32,31 +29,40 @@ async function put(body: unknown) {
     return { db, response };
 }
 
-Deno.test('a credential write answers without its secret',
+Deno.test('a credential write answers its state',
 async () => {
     const { response } = await put(BODY);
     assertStrictEquals(response.status, 201);
-    const answer = await response.json();
-    assertStrictEquals('secret' in answer, false);
-    assertStrictEquals(answer.kind, 'password');
-});
-
-Deno.test('the stored credential keeps its secret',
-async () => {
-    const { db } = await put(BODY);
-    const head = await messageStore(db).getDocumentHead(
-        '/identities/' + IDENTITY + '/credentials/',
-        CREDENTIAL,
-    );
     assertEquals(
-        JSON.parse(storedMessageBodyText(head!.response))
-            .secret,
-        BODY.secret,
+        Object.keys(await response.json()).sort(),
+        STATE_KEYS,
     );
 });
 
-Deno.test('a resent credential write answers its head'
-    + ' without the secret', async () => {
+// The server mints every verifier (spec decision 6): a
+// client that sends one is refused at the gate.
+Deno.test('a credential write carrying a secret is refused',
+async () => {
+    const { db, response } = await put({
+        ...BODY,
+        secret: '$scrypt$ln=17,r=8,p=1$c2FsdA$aGFzaA',
+    });
+    assertStrictEquals(response.status, 400);
+    assertEquals(await response.json(), {
+        error: 'unexpected key "secret"'
+            + ' for IdentityCredentialEntity',
+    });
+    assertStrictEquals(
+        await messageStore(db).getDocumentHead(
+            '/identities/' + IDENTITY + '/credentials/',
+            CREDENTIAL,
+        ),
+        null,
+    );
+});
+
+Deno.test('a resent credential write answers its head',
+async () => {
     const { db } = await put(BODY);
     const again = await handleRequest(db, apiRequest({
         method: 'PUT',
@@ -66,8 +72,9 @@ Deno.test('a resent credential write answers its head'
         body: BODY,
     }));
     assertStrictEquals(again.status, 200);
-    assertStrictEquals(
-        'secret' in await again.json(), false,
+    assertEquals(
+        Object.keys(await again.json()).sort(),
+        STATE_KEYS,
     );
 });
 
@@ -77,7 +84,6 @@ async () => {
         identity_id: IDENTITY,
         kind: 'client_secret',
         status: 'set',
-        secret: 'x',
         at: '2026-09-30T00:00:00.000000Z',
     });
     assertStrictEquals(response.status, 400);

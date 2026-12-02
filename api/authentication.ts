@@ -51,6 +51,11 @@ import {
     verifyPassword,
 } from '../shared/password-hash.ts';
 import {
+    quotedAuthParam,
+    verifierLine,
+    verifierOf,
+} from '../shared/http-message/credentials.ts';
+import {
     composeClaimRole,
     currentDefaultOrganizationFor,
 } from './authorization.ts';
@@ -88,6 +93,7 @@ import {
     membershipsOfIdentity,
 } from './memberships.ts';
 import {
+    credentialsPrefixFor,
     deriveCredentialsFor,
     deriveClientRegistration,
     deriveIdentityPii,
@@ -309,18 +315,6 @@ function credentialRides(
         return 'refresh_token rides the Cookie line';
     }
     return null;
-}
-
-function quotedAuthParam(
-    name: string,
-    value: string,
-): string {
-    if (value.includes('"') || value.includes('\\')) {
-        throw new Error(
-            name + ' contains a quote or backslash',
-        );
-    }
-    return name + '="' + value + '"';
 }
 
 function publicTokenBody(
@@ -1644,14 +1638,14 @@ export function identityByEmail(
     );
 }
 
-// The current (non-revoked) password PHC for an identity, or
-// null if none — the latest password-kind credential event.
-// latestByKey's default >= tiebreak keeps the later-appended
-// event on a same-`at` tie.
-function currentPasswordSecret(
+// The current (non-revoked) password credential for an
+// identity, or null if none — the latest password-kind
+// credential event. latestByKey's default >= tiebreak keeps
+// the later-appended event on a same-`at` tie.
+function currentPasswordCredential(
     rows: readonly IdentityCredentialEntity[],
     identityId: Id,
-): string | null {
+): IdentityCredentialEntity | null {
     const passwords = rows.filter(
         row => row.identity_id === identityId
             && row.kind === 'password',
@@ -1661,7 +1655,21 @@ function currentPasswordSecret(
     if (latest === undefined || latest.status === 'revoked') {
         return null;
     }
-    return latest.secret;
+    return latest;
+}
+
+// A credential's PHC, read through its secrets line (spec
+// decision 6), never its state; null when the head carries
+// no verifier.
+async function passwordVerifierOf(
+    adapter: DbAdapter,
+    identityId: Id,
+    credential: IdentityCredentialEntity,
+): Promise<string | null> {
+    const secrets = await adapter.messagePairs.getCredentialSecrets(
+        credentialsPrefixFor(identityId), credential.id,
+    );
+    return secrets === null ? null : verifierOf(secrets);
 }
 
 // A real PHC over a throwaway secret, hashed ONCE then cached.
@@ -1736,15 +1744,17 @@ async function authorizePassword(
         await equalizeFailureTiming(password);
         return denied;
     }
-    // FLIPPED (Phase 13 Task 8): deriveCredentialsFor reads the
-    // identity's own /credentials prefix — a targeted, identity-
-    // keyed read, never a full-ledger scan — carrying full rows
-    // (secret included, gate 16's role-grants-only deviation does
-    // not apply here). currentPasswordSecret (the reducer) is
-    // BYTE-UNCHANGED — only the row source moves.
+    // deriveCredentialsFor reads the identity's own
+    // /credentials prefix — a targeted, identity-keyed read,
+    // never a full-ledger scan. The reducer picks the current
+    // password credential from those states; its verifier
+    // comes through the credential's secrets line.
     const credRows = await deriveCredentialsFor(adapter, identityId);
-    const secret =
-        currentPasswordSecret(credRows, identityId);
+    const credential =
+        currentPasswordCredential(credRows, identityId);
+    const secret = credential === null
+        ? null
+        : await passwordVerifierOf(adapter, identityId, credential);
     if (secret === null) {
         await equalizeFailureTiming(password);
         return denied;
@@ -1803,7 +1813,6 @@ async function authorizePassword(
             identity_id: identityId,
             kind: 'password',
             status: 'set',
-            secret: hashed,
             at,
         };
         rehashMessagePair = await formWriteMessagePair({
@@ -1830,6 +1839,7 @@ async function authorizePassword(
                     credBody,
                 ),
             },
+            responseFields: [verifierLine(hashed)],
             operationId: messagePair.operationId,
             requestId: messagePair.requestId,
             genesis: 'handler',

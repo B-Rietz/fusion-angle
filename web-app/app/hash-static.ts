@@ -10,8 +10,10 @@ const HASHED_NAME = /\.[0-9a-f]{8,}\.[a-z0-9]+$/i;
 const HASH_SLICE = /\.[0-9a-f]{8,}(?=\.[a-z0-9]+$)/i;
 const JS_SPEC =
     /(from|import\(|import)(['"])(\.\/[^'"]+)\2/g;
+// A page names the build per response, so the server
+// compresses it then; no sidecar can hold its bytes.
 const GZIP_EXTS = new Set([
-    '.html', '.js', '.css', '.svg',
+    '.js', '.css', '.svg',
 ]);
 
 function isHashedAssetName(name: string): boolean {

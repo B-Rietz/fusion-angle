@@ -24,8 +24,8 @@ export async function dispatch(
     if (verb === 'serve') {
         return serve(siteRoot, rest, commit);
     }
-    if (verb === 'seed') return seedMain(rest);
-    if (verb === 'wipe') return wipeMain(rest);
+    if (verb === 'seed') return seedMain(rest, commit);
+    if (verb === 'wipe') return wipeMain(rest, commit);
     Deno.stderr.writeSync(enc.encode(USAGE));
     return 2;
 }

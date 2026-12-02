@@ -5,23 +5,44 @@
 # shellcheck source=build-lib
 . ./bin/build-lib
 
-# Mint the stack's secrets and export them, with PORT
-# ($1) and the URL a host process reaches compose's
-# postgres by. An ambient POSTGRES_URL is never read: it
+# The URL a host process reaches compose's postgres by,
+# as login $1 with password $2.
+compose_postgres_url() {
+    printf 'postgres://%s:%s@127.0.0.1:5432/fa_ledger' "$1" "$2"
+}
+
+# Mint the stack's secrets and export them, with FA_PORT
+# ($1) and a URL for each login a child may use:
+# fa_owner_compose, an fa_owner member; and fa_api_compose,
+# an fa_api member. The root password is exported for
+# compose's postgres service alone, and its URL is
+# ./bin/test-postgres's to build. Each child is handed its
+# URL as FA_POSTGRES_URL by the script that starts it; none
+# inherits one. An ambient FA_POSTGRES_URL is never read: it
 # could name a database compose does not run. Compose
-# parses every service, so PORT is required even where
+# parses every service, so FA_PORT is required even where
 # nothing binds it. The host's commit log rides along
 # for the image builds, whose .git may be a worktree's
-# pointer to a directory the image lacks.
+# pointer to a directory the image lacks. FA_GIT_SHA names
+# HEAD, the build every binary service and host verb runs:
+# an ambient one is never read, and the callers' clean
+# trees make HEAD exact.
 mint_compose_env() {
-    POSTGRES_PASSWORD="$(openssl rand -hex 16)"
-    JWT_HMAC_SIGNING_KEY="$(openssl rand -hex 32)"
-    POSTGRES_URL="postgres://fusion:${POSTGRES_PASSWORD}"
-    POSTGRES_URL="${POSTGRES_URL}@127.0.0.1:5432/fusion"
-    PORT="$1"
-    FUSION_COMMIT_LOG_BASE64="$(host_commit_log_base64 .)"
-    export POSTGRES_PASSWORD JWT_HMAC_SIGNING_KEY
-    export POSTGRES_URL PORT FUSION_COMMIT_LOG_BASE64
+    FA_POSTGRES_ROOT_PASSWORD="$(openssl rand -hex 16)"
+    FA_POSTGRES_OWNER_PASSWORD="$(openssl rand -hex 16)"
+    FA_POSTGRES_API_PASSWORD="$(openssl rand -hex 16)"
+    FA_JWT_HMAC_SIGNING_KEY="$(openssl rand -hex 32)"
+    FA_POSTGRES_OWNER_URL="$(compose_postgres_url \
+        fa_owner_compose "$FA_POSTGRES_OWNER_PASSWORD")"
+    FA_POSTGRES_API_URL="$(compose_postgres_url \
+        fa_api_compose "$FA_POSTGRES_API_PASSWORD")"
+    FA_PORT="$1"
+    FA_COMMIT_LOG_BASE64="$(host_commit_log_base64 .)"
+    FA_GIT_SHA="$(git rev-parse HEAD)"
+    export FA_POSTGRES_ROOT_PASSWORD FA_POSTGRES_OWNER_PASSWORD
+    export FA_POSTGRES_API_PASSWORD FA_JWT_HMAC_SIGNING_KEY
+    export FA_POSTGRES_OWNER_URL FA_POSTGRES_API_URL
+    export FA_PORT FA_COMMIT_LOG_BASE64 FA_GIT_SHA
 }
 
 # Take the stack down once, however many traps fire.
@@ -32,4 +53,21 @@ compose_down_once() {
     fi
     COMPOSE_DOWN_DONE=1
     docker compose down --remove-orphans || true
+}
+
+# Create fa_api_compose, an fa_api member, once a seed
+# has made fa_api. The password reaches psql through the
+# container's environment, never through the heredoc.
+compose_api_login() {
+    docker compose exec -T -e FA_POSTGRES_API_PASSWORD \
+        postgres psql -v ON_ERROR_STOP=1 \
+        -U fa_owner_compose -d fa_ledger <<'SQL'
+\getenv api_pw FA_POSTGRES_API_PASSWORD
+SET ROLE fa_owner;
+SELECT to_regrole('fa_api_compose') IS NULL AS absent \gset
+\if :absent
+CREATE ROLE fa_api_compose LOGIN PASSWORD :'api_pw'
+    IN ROLE fa_api;
+\endif
+SQL
 }

@@ -26,12 +26,30 @@ postgres_suite() {
 
     # This process never starts server; 8080 unblocks parse.
     mint_compose_env 8080
-    export COMPOSE_PROJECT_NAME="fusion-test-postgres-$$"
+    export COMPOSE_PROJECT_NAME="fa-test-postgres-$$"
+    FA_POSTGRES_ROOT_URL="$(compose_postgres_url \
+        fa_root "$FA_POSTGRES_ROOT_PASSWORD")"
+    export FA_POSTGRES_ROOT_URL
     trap compose_down_once EXIT INT TERM
 
     docker compose up -d --wait postgres
 
-    export SCHEMA_NAME="fusion_test_$(date +%s)_$$"
+    # FA_POSTGRES_URL is the owner's, so the seed runs as it.
+    # The seed's sign-ins name a database torn down on exit.
+    FA_POSTGRES_URL="$FA_POSTGRES_OWNER_URL" deno run --frozen \
+        --allow-net \
+        --allow-env=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
+PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,\
+PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,\
+PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,\
+PGTARGETSESSIONATTRS,PGSSLMODE,PGCHANNELBINDING,\
+PGCHANNEL_BINDING,PGMIN,PGQUEUE_TIMEOUT,PGQUERY_TIMEOUT,\
+PGCANCEL_TIMEOUT,PGSCHEDULER,PGINFER,PGSLOT,FA_GIT_SHA \
+        server/postgres-seed.ts --bootstrap >/dev/null
+    compose_api_login
+
+    FA_SCHEMA_NAME="fa_test_$(date +%s)_$$"
+    export FA_SCHEMA_NAME
     DENO_PG_TEST=(
         deno test --frozen --no-check
         --sanitize-ops --sanitize-resources
@@ -49,7 +67,9 @@ postgres_suite() {
         tests/pg-standalone-read.test.ts \
         tests/schema-lifecycle.test.ts \
         tests/pg-ledger-store.test.ts \
-        tests/pg-ledger-seed.test.ts
+        tests/pg-ledger-seed.test.ts \
+        tests/pg-fence.test.ts \
+        tests/pg-render-host-step.test.ts
 }
 
 # A suite that passed on this SHA replays instead of

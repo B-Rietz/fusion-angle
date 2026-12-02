@@ -26,6 +26,7 @@ import { documentHeadAt } from '../api/message-pair.ts';
 import {
     seedAdminSchema,
 } from './test-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
 import { seedIdentityCredential } from
@@ -35,7 +36,7 @@ import { sha256Bytes } from '../shared/digest.ts';
 import { bytesToBase64Url } from '../shared/base64url.ts';
 
 // PII writes append. DELETE is a marked tombstone; derive
-// treats a DELETE head as absence. Erased values remain in
+// treats a DELETE head as absence. Deleted values remain in
 // superseded pairs.
 
 const BASE = 'http://localhost';
@@ -82,7 +83,7 @@ async function pairsAtPii(
     db: MemoryDbAdapter,
     id: string,
 ) {
-    const messagePairs = await db.messagePairs.getAll();
+    const messagePairs = await ownerPairsOf(db);
     return messagePairs.filter(
         r => r.path === piiPath(id) && r.name === 'pii',
     );
@@ -296,7 +297,7 @@ async () => {
     assertStrictEquals(domainRow.name, 'Erin');
 });
 
-// ── 5. Seam: erased PII remains in superseded pairs ──
+// ── 5. Seam: deleted PII remains in superseded pairs ──
 
 const ERASED_NAME = 'Erasable Person';
 const ERASED_EMAIL = 'erasable@example.com';
@@ -307,7 +308,7 @@ const EDITED_EMAIL = 'erasable-renamed@example.com';
 const EDITED_PHONE = '555-0199';
 const EDITED_BIO = 'the edited erasure-completeness pin text';
 
-Deno.test('erased PII remains in superseded pairs; login is 401',
+Deno.test('deleted PII remains in superseded pairs; login is 401',
 async () => {
     const db = await freshDb();
     const id = SELF;
@@ -319,15 +320,14 @@ async () => {
         },
     ));
     assertStrictEquals(intake.status, 201);
+    const phc = await testHashPassword('s3cret-password-ok');
     await seedIdentityCredential(
         db, id, generateIdentifier(), {
             identity_id: id, kind: 'password',
             status: 'set',
-            secret: await testHashPassword(
-                's3cret-password-ok',
-            ),
             at: AT,
         },
+        phc,
     );
     const edit = await handleRequest(db, req(
         'PUT', '/identities/' + id + '/pii', DEV_TOKEN,

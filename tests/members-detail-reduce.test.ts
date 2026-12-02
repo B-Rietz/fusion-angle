@@ -156,7 +156,7 @@ const ORIGINAL_PII_FIELDS = {
 };
 
 const ORIGINAL_PII = {
-    erased: false as const,
+    deleted: false as const,
     ...ORIGINAL_PII_FIELDS,
     message: responseMessage<IdentityPiiEntity>({
         id: 'hw_1', ...ORIGINAL_PII_FIELDS,
@@ -202,23 +202,23 @@ Deno.test(
 );
 
 Deno.test(
-    'an erased original baselines against blank fields — an'
-    + ' untouched erased member never fires a spurious PUT',
+    'a deleted original baselines against blank fields — an'
+    + ' untouched deleted member never fires a spurious PUT',
     () => {
         const patch = humanMemberPiiPatchIfDirty(
             { name: '', email: '', phone: '', bio: '' },
-            { erased: true },
+            { deleted: true },
         );
         assertStrictEquals(patch, undefined);
     },
 );
 
 Deno.test(
-    'an erased original with a newly entered name IS dirty',
+    'a deleted original with a newly entered name IS dirty',
     () => {
         const patch = humanMemberPiiPatchIfDirty(
             { name: 'New Name', email: '', phone: '', bio: '' },
-            { erased: true },
+            { deleted: true },
         );
         assertEquals(patch, {
             name: 'New Name', email: '', phone: '', bio: '',
@@ -285,7 +285,7 @@ Deno.test(
                 team_dimensions: {},
             },
             {
-                erased: false,
+                deleted: false,
                 name: 'Sarah Chen',
                 email: 'sarah@example.com',
                 phone: '555-0199',

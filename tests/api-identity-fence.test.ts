@@ -145,7 +145,6 @@ Deno.test('an admin cannot put a password on another'
             identity_id: fx.memberA,
             kind: 'password',
             status: 'set',
-            secret: SECRET,
             at: AT,
         },
     );
@@ -272,7 +271,6 @@ Deno.test('an admin names only co-members on identity'
                 identity_id: fx.memberB,
                 kind: 'password',
                 status: 'set',
-                secret: SECRET,
                 at: AT,
             },
             coMember: 201,

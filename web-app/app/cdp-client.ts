@@ -36,7 +36,7 @@ export async function pollUntil<T>(
 }
 
 export function chromeBinary(): string {
-    const chrome = Deno.env.get('CHROME');
+    const chrome = Deno.env.get('FA_CHROME');
     if (chrome) {
         return chrome;
     }
@@ -45,7 +45,7 @@ export function chromeBinary(): string {
             + '/Contents/MacOS/Google Chrome';
     }
     throw new Error(
-        'Chrome not found: set CHROME to the browser'
+        'Chrome not found: set FA_CHROME to the browser'
         + ' binary path (no default outside macOS)',
     );
 }
@@ -149,6 +149,10 @@ export interface CdpSocket {
         type: 'message',
         fn: (ev: { data: unknown }) => void,
     ): void;
+    addEventListener(
+        type: 'close' | 'error',
+        fn: () => void,
+    ): void;
     send(data: string): void;
     close(): void;
 }
@@ -174,6 +178,11 @@ export class CdpClient {
         ws.addEventListener('message', (ev) => {
             this.onMessage(String(ev.data));
         });
+        // A send on a socket the peer closed neither throws
+        // nor delivers, so a client deaf to the end would
+        // wait forever on every reply. Close with it.
+        ws.addEventListener('close', () => this.close());
+        ws.addEventListener('error', () => this.close());
     }
 
     static fromSocket(ws: CdpSocket): CdpClient {

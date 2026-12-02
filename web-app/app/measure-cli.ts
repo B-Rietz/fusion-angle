@@ -19,6 +19,29 @@ export function measureSeedArgs(): string[] {
     return ['--postgres', 'local', '--mock-data'];
 }
 
+// The api login the server connects as exists once the
+// seed has made fa_api, so it runs between seed and serve.
+export const MEASURE_API_LOGIN_COMMAND = 'bash';
+
+export function measureApiLoginArgs(): string[] {
+    return ['-c', '. ./bin/compose-lib && compose_api_login'];
+}
+
+// Why the api login child failed: its exit or signal, then
+// psql's reason from its stderr, never dropped.
+export function apiLoginFailure(ended: {
+    readonly code: number;
+    readonly signal: string | null;
+    readonly stderr: string;
+}): string {
+    const how = ended.signal === null
+        ? 'exit ' + ended.code
+        : 'signal ' + ended.signal;
+    const reason = ended.stderr.trim();
+    return 'api login failed: ' + how
+        + (reason === '' ? '' : ': ' + reason);
+}
+
 export function measureServerArgs(): string[] {
     return ['serve'];
 }
@@ -46,14 +69,14 @@ export function readMeasureServeEnv(
     env: MeasureEnv,
 ): { kind: 'ok'; env: MeasureServeEnv }
     | { kind: 'error'; message: string } {
-    const postgresUrl = env.POSTGRES_URL;
+    const postgresUrl = env.FA_POSTGRES_API_URL;
     if (postgresUrl === undefined || postgresUrl === '') {
         return {
             kind: 'error',
-            message: 'missing required env POSTGRES_URL',
+            message: 'missing required env FA_POSTGRES_API_URL',
         };
     }
-    const jwtHmacSigningKey = env.JWT_HMAC_SIGNING_KEY;
+    const jwtHmacSigningKey = env.FA_JWT_HMAC_SIGNING_KEY;
     if (
         jwtHmacSigningKey === undefined
         || jwtHmacSigningKey === ''
@@ -62,7 +85,7 @@ export function readMeasureServeEnv(
             kind: 'error',
             message:
                 'missing required env'
-                + ' JWT_HMAC_SIGNING_KEY',
+                + ' FA_JWT_HMAC_SIGNING_KEY',
         };
     }
     return {
@@ -323,7 +346,7 @@ export function parseMeasureArgv(
         };
     }
     if (password === null) {
-        const fromEnv = env.MEASURE_PASSWORD;
+        const fromEnv = env.FA_MEASURE_PASSWORD;
         if (
             fromEnv !== undefined
             && fromEnv.length > 0
@@ -336,7 +359,7 @@ export function parseMeasureArgv(
             kind: 'error',
             message:
                 '--base-url requires --password or'
-                + ' MEASURE_PASSWORD',
+                + ' FA_MEASURE_PASSWORD',
         };
     }
     // Profile defaults before finalize so --profile is

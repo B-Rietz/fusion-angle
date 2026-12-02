@@ -3,7 +3,7 @@ import { walkSync } from '@std/fs';
 
 // A test that spawns one of the scripts below hands it a
 // cache root and a ledger of the test's own:
-// SHA_RESULT_CACHE_ROOT and TOOL_DURATIONS_PATH, both, in
+// FA_SHA_RESULT_CACHE_ROOT and FA_TOOL_DURATIONS_PATH, both, in
 // the env of every such spawn. Those are the scripts
 // whose steps ask the SHA result cache and are timed into
 // the duration ledger, and the scripts that run them.
@@ -29,6 +29,13 @@ import { walkSync } from '@std/fs';
 // case that got past the arguments would be refused on
 // any tree, clean or not.
 //
+// bin/deploy can reach production, so no test spawns it by
+// its own path: it runs only through the fail-closed tools
+// (tests/fixtures/fail-closed-tools.ts), which run whatever
+// script a test hands them. Their spawn is held as a spawn
+// of a refusing script is: it names GIT_DIR too, beside a
+// git that is a stub.
+//
 // The ledger is a file of the test's own where the test
 // is about the timer, and /dev/null where it is not,
 // which means no ledger: the timer runs the step, runs no
@@ -39,8 +46,8 @@ import { walkSync } from '@std/fs';
 //
 // The files are read from tests/, never listed, so a
 // spawn added tomorrow is held to the rule the day it
-// lands. Every `new Deno.Command(` is read by its first
-// argument, the program:
+// lands. Every `new Deno.Command` call is read by its
+// first argument, the program:
 //
 // - one of the scripts, by its path in any quotes: held;
 // - no quoted name at all, but a variable or an
@@ -48,6 +55,9 @@ import { walkSync } from '@std/fs';
 // - a shell, in a file that names one of the scripts'
 //   paths anywhere outside a comment, in a string of any
 //   kind: held, because the shell can be handed it;
+// - a shell in a fixture under tests/fixtures/: held,
+//   because a fixture runs what the files that import it
+//   hand it, whatever it names itself;
 // - any other quoted name, such as git or deno: not held.
 //
 // A held spawn names both inside its own call. A name in
@@ -55,12 +65,12 @@ import { walkSync } from '@std/fs';
 // test are two calls.
 //
 // What this cannot see: a spawn reached without `new
-// Deno.Command(`, as through an alias; a program that is
+// Deno.Command`, as through an alias; a program that is
 // neither a script nor a shell and runs one all the same,
 // as `env` or a `deno run` of a program that spawns; a
 // shell in a file that builds a script's path from parts
 // and never spells it; and what value a name is given.
-const RESOURCES = ['SHA_RESULT_CACHE_ROOT', 'TOOL_DURATIONS_PATH'];
+const RESOURCES = ['FA_SHA_RESULT_CACHE_ROOT', 'FA_TOOL_DURATIONS_PATH'];
 
 // A script's path as source spells it. What follows the
 // name keeps bin/test from standing for bin/test-browser,
@@ -74,7 +84,9 @@ const SCRIPT_PATH = new RegExp(
 );
 
 // The five that refuse a dirty tree, as a spawn names its
-// program.
+// program. bin/render-host-step refuses one too, and runs
+// only through the fail-closed tools, whose spawn is held
+// below.
 const REFUSES_A_DIRTY_TREE = new RegExp(
     '^(\\./)?bin/'
     + '(build|deploy|test|test-browser|test-postgres)$',
@@ -85,7 +97,15 @@ const REFUSES_A_DIRTY_TREE = new RegExp(
 // answer from its arguments and from nothing else.
 const NO_REPOSITORY = 'GIT_DIR';
 
+// The fixture whose spawn runs the script a test hands it,
+// bin/deploy among them.
+const RUNS_WHAT_IT_IS_HANDED = 'tests/fixtures/fail-closed-tools.ts';
+
 const SHELLS = ['sh', 'bash', '/bin/sh', '/bin/bash'];
+
+// Where the shared fixtures live. A shell one of them
+// spawns is held whatever the fixture names.
+const FIXTURES = 'tests/fixtures/';
 
 const SPAWN = /new Deno\.Command(\()\s*([^,\s)]+)/g;
 
@@ -140,9 +160,10 @@ function callText(text: string, from: number): string {
 type Walk = {
     readonly spawners: readonly string[];
     readonly unnamed: readonly string[];
-    // The files that spawn, by its own quoted path, a
-    // script that refuses a dirty tree, and each such
-    // spawn that leaves it a repository to read.
+    // The files that spawn a script that refuses a dirty
+    // tree, by its own quoted path or as the script a test
+    // hands the fail-closed tools, and each such spawn
+    // that leaves it a repository to read.
     readonly refusable: readonly string[];
     readonly unshielded: readonly string[];
 };
@@ -155,7 +176,8 @@ function walk(): Walk {
     for (const entry of walkSync('tests', { exts: ['.ts'] })) {
         if (!entry.isFile) continue;
         const text = uncommented(Deno.readTextFileSync(entry.path));
-        const held = SCRIPT_PATH.test(text);
+        const held = SCRIPT_PATH.test(text)
+            || entry.path.startsWith(FIXTURES);
         for (const spawn of text.matchAll(SPAWN)) {
             if (!canRunAScript(spawn[2]!, held)) continue;
             spawners.add(entry.path);
@@ -163,8 +185,10 @@ function walk(): Walk {
             const call = callText(text, open);
             const line = text.slice(0, spawn.index).split('\n').length;
             const named = /^(['"`])(.*)\1$/.exec(spawn[2]!);
-            if (named !== null
-                && REFUSES_A_DIRTY_TREE.test(named[2]!)) {
+            const refuses = named === null
+                ? entry.path === RUNS_WHAT_IT_IS_HANDED
+                : REFUSES_A_DIRTY_TREE.test(named[2]!);
+            if (refuses) {
                 refusable.add(entry.path);
                 if (!call.includes(NO_REPOSITORY)) {
                     unshielded.push(
@@ -201,8 +225,8 @@ Deno.test('every spawned script is handed a root and a ledger',
         + ' own beside a repository of its own.',
     );
     const known = [
-        'tests/deploy-cli.test.ts',
         'tests/develop-cli.test.ts',
+        'tests/fixtures/fail-closed-tools.ts',
         'tests/measure-wrapper.test.ts',
         'tests/sha-result-cache.test.ts',
         'tests/test-cli.test.ts',
@@ -230,7 +254,7 @@ Deno.test('a script that refuses a dirty tree is spawned here'
         + ' own: tests/fixtures/script-replica.ts.',
     );
     const known = [
-        'tests/deploy-cli.test.ts', 'tests/test-cli.test.ts',
+        RUNS_WHAT_IT_IS_HANDED, 'tests/test-cli.test.ts',
     ];
     assertEquals(
         known.filter((path) => !refusable.includes(path)),

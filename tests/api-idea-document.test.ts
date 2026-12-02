@@ -21,6 +21,7 @@ import {
 import { HttpMessage } from
     '../shared/http-message/http-message.ts';
 import { messageStore } from '../api/message-store.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { setClockForTest, resetClock } from '../shared/types.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
@@ -261,7 +262,7 @@ Deno.test('the pair request body carries domain state;'
     assertStrictEquals(wire.state, 'in_review');
     assertStrictEquals('state_at' in wire, false);
     assertStrictEquals('state_event_id' in wire, false);
-    const requests = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
     // nil root + seedRootAdmin 3 + idea PUT 1
     assertStrictEquals(requests.length, 5);
     const idea = requests.find(

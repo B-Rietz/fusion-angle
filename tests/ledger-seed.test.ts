@@ -1,6 +1,7 @@
 import {
     assert,
     assertEquals,
+    assertMatch,
     assertRejects,
     assertStrictEquals,
     assertStringIncludes,
@@ -40,7 +41,7 @@ import { splitCredentials } from
     '../shared/http-message/credentials.ts';
 import { parseWire } from
     '../shared/http-message/wire-codec.ts';
-import type { DbAdapter } from '../api/db.ts';
+import type { DbAdapter, VisiblePair } from '../api/db.ts';
 import {
     attemptFor,
     formWriteMessagePair,
@@ -51,6 +52,7 @@ import {
     sharedMockDb,
     testHashPassword,
 } from './mock-seed.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import {
     postMockDataLoad,
     rehearseBootstrap,
@@ -75,7 +77,6 @@ import { STARK_ORGANIZATION } from
     '../api/mock-data/seed-constants.ts';
 import { membershipNameOf } from
     '../shared/membership-name.ts';
-import type { MessagePairEntity } from '../shared/types.ts';
 
 Deno.test(
     'a seed batch is half the binds the attempt leaves',
@@ -636,8 +637,7 @@ Deno.test(
         await postSeedLanding(
             backend, { seedRunId, statements },
         );
-        const rows = await adapterOver(backend)
-            .messagePairs.getAll();
+        const rows = await ownerPairsOf(adapterOver(backend));
         const carriers = rows.filter(
             (row) => row.operation_id === seedRunId,
         );
@@ -731,8 +731,8 @@ Deno.test(
 // Every mock-data row that shares the operation id of the
 // one row `anchor` picks.
 async function operationRowsOf(
-    anchor: (row: MessagePairEntity) => boolean,
-): Promise<MessagePairEntity[]> {
+    anchor: (row: VisiblePair) => boolean,
+): Promise<VisiblePair[]> {
     const rows = await (await sharedMockDb())
         .messagePairs.getAll();
     const found = rows.find(anchor);
@@ -857,8 +857,7 @@ Deno.test('bootstrap lands in one statement', async () => {
 Deno.test(
     'a mock-data seed stores every message in name order',
     async () => {
-        const rows = await (await sharedMockDb())
-            .messagePairs.getAll();
+        const rows = await ownerPairsOf(await sharedMockDb());
         let checked = 0;
         for (const row of rows) {
             for (const message of [row.request, row.response]) {
@@ -886,11 +885,16 @@ Deno.test(
     },
 );
 
+// A seeded credential keeps its verifier line (spec
+// decision 6); every other row keeps no secret.
+const CREDENTIALS_PATH = /^\/identities\/[^/]+\/credentials\/$/;
+const VERIFIER_SECRETS = /^authentication-info: secret="\$[^"]+"\r\n$/;
+
 Deno.test(
-    'a mock-data seed keeps no request-id and no secret',
+    'a mock-data seed keeps no request-id and no other secret',
     async () => {
         const db = await sharedMockDb();
-        const rows = await db.messagePairs.getAll();
+        const rows = await ownerPairsOf(db);
         const root = rows.filter(
             (row) => row.path === '/migrations/',
         );
@@ -907,7 +911,11 @@ Deno.test(
                 false,
             );
             assertStrictEquals(row.request_secrets, '');
-            assertStrictEquals(row.response_secrets, '');
+            if (CREDENTIALS_PATH.test(row.path)) {
+                assertMatch(row.response_secrets, VERIFIER_SECRETS);
+            } else {
+                assertStrictEquals(row.response_secrets, '');
+            }
         }
     },
 );
@@ -918,7 +926,7 @@ async () => {
     await postMockDataLoad(db, {
         hashPassword: testHashPassword,
     });
-    const nonEmpty = (await db.messagePairs.getAll())
+    const nonEmpty = (await ownerPairsOf(db))
         .filter((row) => row.request !== '')
         .map((row) => row.path + row.name);
     assertEquals(nonEmpty, []);

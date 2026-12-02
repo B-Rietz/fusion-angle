@@ -16,6 +16,7 @@ import {
     API_DOC_STATUSES,
     API_DOC_STEPS,
 } from '../../web-app/api-documentation/rooms.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 
@@ -32,7 +33,7 @@ async function openDocs(
         >
     >;
 }> {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     const page = await browser.get().newPage();
     const url = registryUrl(
         origin.baseUrl, 'api-documentation',
@@ -346,7 +347,7 @@ Deno.test('at a narrow width the endpoint view is one column',
 async () => {
     // A phone loads the page at its own width, so the
     // viewport is set before the page opens.
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     const page = await browser.get().newPage();
     try {
         await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, false);

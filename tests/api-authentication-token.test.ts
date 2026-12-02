@@ -1388,16 +1388,15 @@ async () => {
         phone: '+1 (555) 000-0000',
         bio: 'Invited, not yet seated.',
     });
+    const phc = await testHashPassword(UNSEATED_PASSWORD);
     await seedIdentityCredential(
         db, UNSEATED, UNSEATED_CREDENTIAL, {
             identity_id: UNSEATED,
             kind: 'password',
             status: 'set',
-            secret: await testHashPassword(
-                UNSEATED_PASSWORD,
-            ),
             at: '2026-06-03T00:00:00.000000Z',
         },
+        phc,
     );
     const password = UNSEATED_PASSWORD;
     const starkOrganization = STARK;

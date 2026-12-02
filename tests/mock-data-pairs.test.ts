@@ -22,6 +22,7 @@ import {
     seededMockDb, sharedMockDb, testHashPassword,
 } from './mock-seed.ts';
 import { requestHashOfStored } from './ledger-row.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import { buildIdeas } from '../api/mock-data/ideas.ts';
 import { buildAiMembers } from '../api/mock-data/ai-members.ts';
 import { OBJECTIVE_SEEDS } from '../api/mock-data/objectives.ts';
@@ -1002,7 +1003,7 @@ Deno.test('a seeded credential\'s response body carries the full'
     };
     assertEquals(
         Object.keys(embedded.body).sort(),
-        ['at', 'id', 'identity_id', 'kind', 'secret', 'status'],
+        ['at', 'id', 'identity_id', 'kind', 'status'],
     );
 });
 
@@ -1036,7 +1037,7 @@ Deno.test('seeded memberships carry type and no'
 
 Deno.test('seed pairs verify against their hashes', async () => {
     const db = await sharedMockDb();
-    for (const row of await db.messagePairs.getAll()) {
+    for (const row of await ownerPairsOf(db)) {
         assertStrictEquals(
             await requestHashOfStored(row),
             row.request_hash,
@@ -1085,7 +1086,7 @@ Deno.test('a bootstrap seed populates exactly eight balanced,'
             && r.name === STARK_ORGANIZATION,
     );
     assertStrictEquals(atOrganization.length, 1);
-    for (const row of requests) {
+    for (const row of await ownerPairsOf(db)) {
         assertStrictEquals(
             await requestHashOfStored(row),
             row.request_hash,

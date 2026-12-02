@@ -44,7 +44,7 @@ export async function getIdentity(
 }
 
 // The display name for a person identity whose PII is absent —
-// erased, or never recorded. An identity is NOT a member, so
+// deleted, or never recorded. An identity is NOT a member, so
 // this is distinct from the member-domain MEMBER_WITHOUT_PII_NAME:
 // each domain names the absence in its own vocabulary.
 export const IDENTITY_WITHOUT_PII_NAME = 'Identity without PII';
@@ -56,7 +56,7 @@ export const UNNAMED_SERVICE_NAME = 'Service account';
 
 // A service identity's display facet — named (its ai_members
 // row is visible) or not. The nameless branch carries no id;
-// the CALLER redacts it, mirroring the erased PII branch.
+// the CALLER redacts it, mirroring the deleted PII branch.
 export type ServiceFacet =
     | {
         readonly named: true;
@@ -66,7 +66,7 @@ export type ServiceFacet =
     | { readonly named: false };
 
 // One roster row, discriminated by kind. A person carries its
-// PII facet (present or erased); a service carries its service
+// PII facet (present or deleted); a service carries its service
 // facet (named or not). Neither branch ever falls back to the
 // raw id — the CALLER decides how to render an absent name.
 export type IdentityRosterRow =
@@ -117,8 +117,8 @@ export async function getIdentityRoster(
             }));
 }
 
-// Nested facet only. 404 (absent), 410 (erased), and 403
-// (not self, not admin) all surface as erased —
+// Nested facet only. 404 (absent), 410 (deleted), and 403
+// (not self, not admin) all surface as deleted —
 // the CALLER, not this adapter, decides the display.
 export async function getMemberPii(
     ctx: RequestContext,
@@ -130,7 +130,7 @@ export async function getMemberPii(
         );
         const row = message.body().toValue();
         return {
-            erased: false,
+            deleted: false,
             name: row.name,
             email: row.email,
             phone: row.phone,
@@ -142,7 +142,7 @@ export async function getMemberPii(
             && (error.status === HTTP_NOT_FOUND
                 || error.status === HTTP_GONE
                 || error.status === HTTP_FORBIDDEN)) {
-            return { erased: true };
+            return { deleted: true };
         }
         throw error;
     }
@@ -168,7 +168,7 @@ export async function deleteIdentityPii(
 ): Promise<void> {
     await ctx.DELETE(
         `identities/${id}/pii`,
-        current.erased ? undefined : [current.message],
+        current.deleted ? undefined : [current.message],
     );
     identityChanges.notify();
 }

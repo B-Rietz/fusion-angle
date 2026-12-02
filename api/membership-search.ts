@@ -1,9 +1,8 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import type {
     AIAgentEntity,
     Id,
     IdentityProfileFields,
-    MessagePairEntity,
     ServiceEntity,
 } from '../shared/types.ts';
 import type { Route } from './routes.ts';
@@ -100,7 +99,7 @@ export async function membershipSearchJoinsOf(
 }
 
 // A membership's own fields, the join's name and email
-// when the join served them (an erased PII is not joined),
+// when the join served them (a deleted PII is not joined),
 // and its member's AI, service, or profile document.
 export function membershipSearchFields(
     body: Record<string, unknown>,
@@ -171,7 +170,7 @@ async function seatedProfilesOf(
         const seats = await organizationMembershipHeads(
             view, organization, { kind: 'state', state: 'accepted' },
         );
-        const read: [Id, MessagePairEntity | null][] = [];
+        const read: [Id, VisiblePair | null][] = [];
         for (const seat of seats) {
             const identityId = membershipOfHead(seat).identity_id;
             read.push([

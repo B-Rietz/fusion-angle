@@ -869,8 +869,6 @@ interface PlannedWrite {
 type WriteRecipe = (scene: WriteScene) => Promise<PlannedWrite | Unfilled>;
 
 const IF_MATCH = 'if-match';
-// A revocation names no new secret.
-const NO_SECRET = '';
 const COOKIE = 'cookie';
 const SET_COOKIE = 'set-cookie';
 // The cookie the token door sets, and reads when a client
@@ -2157,12 +2155,12 @@ const WRITE_RECIPES: ReadonlyMap<string, WriteRecipe> = new Map([
     }))],
     ['PUT identities/:id', seededDocumentPut],
     // A revocation of the caller's password: the seed's
-    // credential, revoked now, carries no secret
+    // credential, revoked now
     // (client/identity-credentials.ts).
     ['PUT identities/:id/credentials/:cid', creatingPut(
         (scene) => ({
             ...identityCredentialSeedBody(
-                scene.caller.identityId, 'password', NO_SECRET,
+                scene.caller.identityId, 'password',
             ),
             status: 'revoked',
             at: nowUtc(),

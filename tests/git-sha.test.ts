@@ -1,17 +1,24 @@
 import {
     assertEquals,
+    assertInstanceOf,
     assertStrictEquals,
+    assertThrows,
 } from '@std/assert';
 import { fromFileUrl } from '@std/path';
 import {
+    BuildMismatch,
     commitLogOf,
     embeddedCommit,
     envCommit,
     HISTORY_SHOWN,
-    parseGitSha,
     parseGitSubject,
-    runningCommitFor,
+    readGitSha,
+    readWorktreeCommit,
+    resolveRunningCommit,
 } from '../server/git-sha.ts';
+import { parseGitSha } from '../shared/git-sha.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
+import { toolchainEnv } from './fixtures/toolchain-env.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const SECONDS = 1_795_240_408;
@@ -41,6 +48,9 @@ function historyOf(index: number): {
 // A subject that would change the program were it spliced
 // into source, and that is not ASCII.
 const HARD_SUBJECT = `<b>"it's" \\ \${x} é`;
+
+// Each breaks a line for a regular expression's dot.
+const LINE_BREAKING_SUBJECTS = ['a\rb', 'a\u2028b', 'a\u2029b'];
 
 function reader(
     env: Record<string, string>,
@@ -80,12 +90,117 @@ Deno.test('parseGitSha rejects other text', () => {
     );
 });
 
+function refusalOf(value: string | undefined): string {
+    const error = assertThrows(() => readGitSha(() => value));
+    assertInstanceOf(error, Error);
+    return error.message;
+}
+
+Deno.test('readGitSha requires FA_GIT_SHA', () => {
+    assertStrictEquals(
+        refusalOf(undefined),
+        'missing required env FA_GIT_SHA',
+    );
+});
+
+// Tested raw: a newline or a capital is refused, never
+// trimmed or folded into acceptance.
+Deno.test('readGitSha refuses a malformed sha', () => {
+    for (const value of [
+        '',
+        TEST_GIT_SHA.toUpperCase(),
+        TEST_GIT_SHA + '\n',
+        TEST_GIT_SHA.slice(1),
+    ]) {
+        assertStrictEquals(
+            refusalOf(value),
+            'FA_GIT_SHA must be 40 lowercase hex',
+            JSON.stringify(value),
+        );
+    }
+});
+
+Deno.test('readGitSha reads FA_GIT_SHA by name', () => {
+    const names: string[] = [];
+    const sha = readGitSha((name) => {
+        names.push(name);
+        return TEST_GIT_SHA;
+    });
+    assertStrictEquals(sha, TEST_GIT_SHA);
+    assertEquals(names, ['FA_GIT_SHA']);
+});
+
+Deno.test('resolveRunningCommit keeps a log that names the build',
+() => {
+    const log = commitLogOf(
+        TEST_GIT_SHA + ' ' + String(SECONDS) + ' Head\n'
+        + historyLine(1),
+    );
+    assertStrictEquals(resolveRunningCommit(TEST_GIT_SHA, log), log);
+});
+
+Deno.test('resolveRunningCommit refuses a log naming another build',
+() => {
+    const error = assertThrows(
+        () => resolveRunningCommit(
+            TEST_GIT_SHA, { sha: historySha(1) },
+        ),
+    );
+    assertInstanceOf(error, BuildMismatch);
+    assertStrictEquals(error.message, 'FA_GIT_SHA is not the build');
+    assertStrictEquals(error.gitSha, TEST_GIT_SHA);
+    assertStrictEquals(error.buildSha, historySha(1));
+});
+
+Deno.test('resolveRunningCommit names the build alone with no log',
+() => {
+    assertEquals(
+        resolveRunningCommit(TEST_GIT_SHA, undefined),
+        { sha: TEST_GIT_SHA },
+    );
+});
+
 Deno.test('parseGitSubject accepts one non-empty line', () => {
     assertEquals(parseGitSubject('Add a thing\n'),
         'Add a thing');
     assertEquals(parseGitSubject(''), undefined);
     assertEquals(parseGitSubject('  \n'), undefined);
     assertEquals(parseGitSubject('one\ntwo'), undefined);
+    for (const breaking of LINE_BREAKING_SUBJECTS) {
+        assertEquals(
+            parseGitSubject(breaking), undefined,
+            JSON.stringify(breaking),
+        );
+    }
+});
+
+// Git keeps a carriage return in %s. A subject that is no
+// one line drops the subject alone, never its commit.
+Deno.test('a subject that breaks the line keeps its commit',
+() => {
+    for (const breaking of LINE_BREAKING_SUBJECTS) {
+        const log = SHA + ' ' + String(SECONDS) + ' ' + breaking
+            + '\n' + historySha(1) + ' ' + String(SECONDS - 1)
+            + ' ' + breaking + '\n' + historyLine(2);
+        const commit = {
+            sha: SHA,
+            committedAt: AT,
+            history: [
+                {
+                    sha: historySha(1),
+                    committedAt: historyOf(1).committedAt,
+                },
+                historyOf(2),
+            ],
+        };
+        assertEquals(
+            commitLogOf(log), commit, JSON.stringify(breaking),
+        );
+        assertEquals(
+            embeddedCommit(base64Of(log)), commit,
+            JSON.stringify(breaking),
+        );
+    }
 });
 
 Deno.test('commitLogOf reads the commit then its history',
@@ -146,54 +261,27 @@ Deno.test('embeddedCommit decodes the log', () => {
         embeddedCommit(base64Of(log)),
         commitLogOf(log),
     );
-    assertStrictEquals(embeddedCommit(''), undefined);
 });
 
-Deno.test('runningCommitFor judges what it is given',
-async () => {
-    assertEquals(
-        await runningCommitFor({ sha: SHA, subject: 'x' }),
-        { sha: SHA, subject: 'x' },
-    );
-    assertEquals(
-        await runningCommitFor({ sha: SHA, subject: '' }),
-        { sha: SHA },
-    );
-    assertEquals(
-        await runningCommitFor({ sha: SHA }),
-        { sha: SHA },
-    );
-    assertEquals(
-        await runningCommitFor({ sha: 'nope', subject: 'x' }),
-        undefined,
-    );
-    assertEquals(
-        await runningCommitFor({
-            sha: SHA,
-            committedAt: '2026-11-21T13:53:28+08:00',
-            history: [historyOf(1)],
-        }),
-        {
-            sha: SHA,
-            committedAt: AT,
-            history: [historyOf(1)],
-        },
-    );
-    assertEquals(
-        await runningCommitFor({
-            sha: SHA,
-            committedAt: 'soon',
-            history: [historyOf(1), { sha: 'nope' }],
-        }),
-        { sha: SHA },
-    );
+// bin/build embeds a log whose first word is a sha. One
+// that names no commit is a broken build: no verb runs.
+Deno.test('embeddedCommit refuses a log naming no commit',
+() => {
+    for (const log of ['', SHA, SHA + '\n', SHA + ' soon x']) {
+        assertThrows(
+            () => embeddedCommit(base64Of(log)),
+            Error,
+            'the build embeds no commit',
+            JSON.stringify(log),
+        );
+    }
 });
 
-Deno.test('runningCommitFor reads HEAD when given nothing',
+Deno.test('readWorktreeCommit reads HEAD with no env log',
 async () => {
     const format = '--format=%H %ct %s';
     assertEquals(
-        await runningCommitFor(undefined),
+        await readWorktreeCommit(reader({})),
         commitLogOf(
             await gitOutput(['log', '-1', format, 'HEAD'])
             + '\n'
@@ -208,10 +296,10 @@ async () => {
 Deno.test('envCommit reads the log', () => {
     const log = SHA + ' ' + String(SECONDS) + ' x';
     assertEquals(
-        envCommit(reader({ GIT_COMMIT_LOG: log })),
+        envCommit(reader({ FA_GIT_COMMIT_LOG: log })),
         commitLogOf(log),
     );
-    assertEquals(envCommit(reader({ GIT_COMMIT_LOG: '' })),
+    assertEquals(envCommit(reader({ FA_GIT_COMMIT_LOG: '' })),
         undefined);
     assertEquals(envCommit(reader({})), undefined);
 });
@@ -221,16 +309,11 @@ Deno.test('envCommit reads the log', () => {
 // one proves git was not asked.
 Deno.test('an env log does not ask git',
 async () => {
-    const program = 'import { runningCommitFor } from '
+    const program = 'import { readWorktreeCommit } from '
         + `'${import.meta.resolve('../server/git-sha.ts')}';\n`
         + 'console.log(JSON.stringify('
-        + 'await runningCommitFor(undefined)));\n';
-    const inherited = Object.fromEntries(
-        ['PATH', 'HOME', 'DENO_DIR'].flatMap((name) => {
-            const value = Deno.env.get(name);
-            return value === undefined ? [] : [[name, value]];
-        }),
-    );
+        + 'await readWorktreeCommit('
+        + '(name) => Deno.env.get(name))));\n';
     const result = await new Deno.Command('deno', {
         args: [
             'eval', '--frozen', '--config', 'deno.json',
@@ -239,8 +322,8 @@ async () => {
         signal: AbortSignal.timeout(60_000),
         clearEnv: true,
         env: {
-            ...inherited,
-            GIT_COMMIT_LOG: SHA + ' ' + String(SECONDS),
+            ...toolchainEnv(),
+            FA_GIT_COMMIT_LOG: SHA + ' ' + String(SECONDS),
         },
         stderr: 'inherit',
     }).output();
@@ -291,18 +374,11 @@ async () => {
             '-m', 'Merge side',
         );
         await empty('Direct');
-        const program = 'import { runningCommitFor } from '
+        const program = 'import { readWorktreeCommit } from '
             + `'${import.meta.resolve('../server/git-sha.ts')}';\n`
             + 'console.log(JSON.stringify('
-            + 'await runningCommitFor(undefined)));\n';
-        const inherited = Object.fromEntries(
-            ['PATH', 'HOME', 'DENO_DIR'].flatMap((name) => {
-                const value = Deno.env.get(name);
-                return value === undefined
-                    ? []
-                    : [[name, value]];
-            }),
-        );
+            + 'await readWorktreeCommit('
+            + '(name) => Deno.env.get(name))));\n';
         const result = await new Deno.Command('deno', {
             args: [
                 'eval', '--frozen', '--config',
@@ -312,7 +388,7 @@ async () => {
             cwd: repo,
             signal: AbortSignal.timeout(60_000),
             clearEnv: true,
-            env: { ...inherited, ...hermetic },
+            env: { ...toolchainEnv(), ...hermetic },
             stderr: 'inherit',
         }).output();
         assertStrictEquals(result.code, 0);

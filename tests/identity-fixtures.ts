@@ -16,6 +16,13 @@ import {
 } from '../api/message-pair.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
+import {
+    verifierLine,
+    verifierOf,
+} from '../shared/http-message/credentials.ts';
+import { credentialsPrefixFor } from
+    '../api/derive-identity-spine.ts';
+import type { FieldLine } from '../shared/http-message/types.ts';
 
 // Below-facade pair formation for the seeded writes below
 // (Phase 10 Task 8's fixture budget, finding 18) — the SAME
@@ -96,6 +103,7 @@ async function identityCredentialDocumentMessagePair(
     id: Id,
     cid: Id,
     fields: Record<string, unknown>,
+    responseFields: readonly FieldLine[],
     requestAt: string,
 ): Promise<MessagePair> {
     const spec =
@@ -122,6 +130,7 @@ async function identityCredentialDocumentMessagePair(
         responseBody: spec.successBody?.(
             [id, cid], fields, SYSTEM_MEMBER_ID, undefined,
         ),
+        responseFields,
         operationId: generateIdentifier(),
         requestId: generateIdentifier(),
     });
@@ -206,21 +215,38 @@ export async function seedIdentityPii(
 
 // One identities/:id/credentials/:cid document. `id` is the
 // owning identity; `cid` is the credential's own row id (the
-// storage key raw puts keyed as e.g. 'cred-' + id).
+// storage key raw puts keyed as e.g. 'cred-' + id). A given
+// `secret` (a PHC) rides the pair as its verifier line, as
+// the server forms one; without it the pair holds none.
 export async function seedIdentityCredential(
     db: DbAdapter,
     id: string,
     cid: string,
     fields: Record<string, unknown>,
+    secret?: string,
 ): Promise<void> {
     const requestAt = nowUtc();
     await postIdentityCredentialDocumentOp(
         db, cid, fields, SYSTEM_MEMBER_ID,
         await identityCredentialDocumentMessagePair(
-            id, cid, fields, requestAt,
+            id, cid, fields,
+            secret === undefined ? [] : [verifierLine(secret)],
+            requestAt,
         ),
-        { sees: 'whole' },
     );
+}
+
+// A credential's verifier, read through its secrets line as
+// sign-in reads it (spec decision 6); null when it has none.
+export async function credentialVerifierOf(
+    db: DbAdapter,
+    identityId: Id,
+    cid: Id,
+): Promise<string | null> {
+    const secrets = await db.messagePairs.getCredentialSecrets(
+        credentialsPrefixFor(identityId), cid,
+    );
+    return secrets === null ? null : verifierOf(secrets);
 }
 
 // The identities/:id document of one kind: the write every

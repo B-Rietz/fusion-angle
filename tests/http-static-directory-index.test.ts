@@ -14,6 +14,7 @@ import { fetchDiscardingBody } from
     './fixtures/fetch-discarding-body.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
+import { TEST_COMMIT } from './fixtures/running-commit.ts';
 
 async function withServer(
     files: Record<string, string>,
@@ -45,6 +46,7 @@ async function withServer(
                 logs.push(line);
             },
             ...(handle !== undefined ? { handle } : {}),
+            commit: TEST_COMMIT,
         };
         listener = await listenHttp(options);
         await run(

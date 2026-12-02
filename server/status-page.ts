@@ -192,32 +192,6 @@ export function statusPageHtml(
     ].join('\n');
 }
 
-export function statusUnavailableHtml(): string {
-    return [
-        '<!DOCTYPE html>',
-        '<html lang="en">',
-        '<head>',
-        '<meta charset="UTF-8">',
-        '<meta name="viewport"',
-        ' content="width=device-width, initial-scale=1.0">',
-        '<title>Status | Fusion Angle</title>',
-        '</head>',
-        '<body>',
-        '<main class="flex min-h-screen items-center',
-        ' justify-center bg-background py-8">',
-        '<section class="card max-w-md p-8 text-center">',
-        '<h1 class="font-display text-3xl font-bold mb-6">',
-        '<a href="/">Fusion Angle</a>',
-        '</h1>',
-        '<p class="text-muted">Unavailable</p>',
-        '<p class="text-muted">git sha unavailable</p>',
-        '</section>',
-        '</main>',
-        '</body>',
-        '</html>',
-    ].join('\n');
-}
-
 // One renderer for every verdict card: the page script
 // replaces the card by its id.
 function statusCard(

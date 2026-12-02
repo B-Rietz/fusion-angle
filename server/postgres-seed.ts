@@ -1,6 +1,9 @@
 // Operator seed verb. Serve has no DDL; genesis
 // lives outside HTTP so credentials print once
-// on an empty database only.
+// on an empty database only. Once the seed has
+// committed, it names, as information, the
+// rights only a superuser can take back that
+// PUBLIC still holds.
 
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { PostgresBackend } from
@@ -18,10 +21,18 @@ import {
 } from './postgres-gate.ts';
 import {
     parseSeedArgv,
+    type SeedMode,
     seedErrorMessage,
     seedPostgres,
     serialPasswordHasher,
 } from './seed.ts';
+import {
+    type BuildFields,
+    buildMismatchFields,
+    readGitSha,
+    resolveRunningCommit,
+} from './git-sha.ts';
+import type { RunningCommit } from '../shared/system-status.ts';
 import {
     setPasswordHasher,
     setScryptDerive,
@@ -31,25 +42,26 @@ import {
     scryptDerive,
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
+import { ROOT_NAME, ROOT_PATH } from '../api/ledger-root.ts';
+import {
+    type PublicHolding,
+    publicHoldings,
+} from './postgres-holdings.ts';
 
 const enc = new TextEncoder();
 
 const USAGE =
     'Usage: postgres-seed --bootstrap|--mock-data\n';
 
-function faultCode(
-    error: unknown,
-): string | undefined {
-    if (error === null
-        || typeof error !== 'object') {
-        return undefined;
-    }
-    const code = (error as { code?: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-}
+// The seed has committed; only the information after it
+// failed.
+export const SEED_HOLDINGS_FAILED =
+    'seeded; the public holdings report failed';
 
 export async function seedMain(
     args: readonly string[],
+    commit?: RunningCommit,
 ): Promise<number> {
     try {
         const parsed = parseSeedArgv(args);
@@ -63,10 +75,27 @@ export async function seedMain(
             ));
             return 1;
         }
+        const build = resolveRunningCommit(
+            readGitSha((name) => Deno.env.get(name)),
+            commit,
+        );
+        return await runSeed(parsed.mode, build);
+    } catch (error: unknown) {
+        writeSeedFailure(error, buildMismatchFields(error));
+        return 1;
+    }
+}
+
+// Every line from here on names the build.
+async function runSeed(
+    mode: SeedMode,
+    build: RunningCommit,
+): Promise<number> {
+    try {
         setPasswordHasher(scryptHash);
         setScryptDerive(scryptDerive);
         const postgresUrl = requiredEnvBy(
-            'POSTGRES_URL',
+            'FA_POSTGRES_URL',
             (name) => Deno.env.get(name),
         );
         const sql: SqlClient = connectPostgres(
@@ -84,8 +113,8 @@ export async function seedMain(
                 async () => {},
                 () => {},
             );
-            await seedPostgres(
-                sql, adapter, parsed.mode, {
+            const rootPairHashHex = await seedPostgres(
+                sql, adapter, mode, {
                     hashPassword: serialPasswordHasher(),
                     write: (chunk) => {
                         Deno.stdout.writeSync(
@@ -99,35 +128,68 @@ export async function seedMain(
                     at: logStampUtc(),
                     level: 'info',
                     message: 'seeded',
-                    mode: parsed.mode,
+                    gitSha: build.sha,
+                    mode,
+                    root: ROOT_PATH + ROOT_NAME,
+                    pairHash: rootPairHashHex,
                 }) + '\n',
             ));
+            let holdings: readonly PublicHolding[];
+            try {
+                holdings = await publicHoldings(sql);
+            } catch (error: unknown) {
+                const code = errorCodeOf(error);
+                Deno.stderr.writeSync(enc.encode(
+                    JSON.stringify({
+                        at: logStampUtc(),
+                        level: 'warn',
+                        message: SEED_HOLDINGS_FAILED,
+                        gitSha: build.sha,
+                        ...(code !== undefined ? { code } : {}),
+                    }) + '\n',
+                ));
+                return 0;
+            }
+            for (const holding of holdings) {
+                Deno.stderr.writeSync(enc.encode(
+                    JSON.stringify({
+                        at: logStampUtc(),
+                        level: 'info',
+                        message: 'public holds',
+                        gitSha: build.sha,
+                        holding,
+                    }) + '\n',
+                ));
+            }
         } finally {
             await sql.end();
         }
         return 0;
     } catch (error: unknown) {
-        const message = seedErrorMessage(error);
-        const rec: {
-            at: string;
-            level: string;
-            message: string;
-            code?: string;
-        } = {
+        writeSeedFailure(error, { gitSha: build.sha });
+        return 1;
+    }
+}
+
+// The fault's code rides only a masked failure: a safe
+// message already says what went wrong.
+function writeSeedFailure(
+    error: unknown,
+    build: BuildFields,
+): void {
+    const message = seedErrorMessage(error);
+    const code = errorCodeOf(error);
+    Deno.stderr.writeSync(enc.encode(
+        JSON.stringify({
             at: logStampUtc(),
             level: 'error',
             message,
-        };
-        const code = faultCode(error);
-        if (message === 'seed failed'
-            && code !== undefined) {
-            rec.code = code;
-        }
-        Deno.stderr.writeSync(enc.encode(
-            JSON.stringify(rec) + '\n',
-        ));
-        return 1;
-    }
+            ...build,
+            ...(message === 'seed failed' && code !== undefined
+                ? { code }
+                : {}),
+        }) + '\n',
+    ));
 }
 
 if (import.meta.main) {

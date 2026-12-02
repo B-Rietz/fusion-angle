@@ -3,7 +3,7 @@ import {
     assertEquals,
     assertStrictEquals,
 } from '@std/assert';
-import type { DbAdapter } from '../api/db.ts';
+import type { DbAdapter, VisiblePair } from '../api/db.ts';
 import { memoryDbAdapter } from '../api/db-memory.ts';
 import {
     getInvitationOnOrganizationNest,
@@ -12,7 +12,6 @@ import {
 import { MEMBERSHIPS_PATH } from '../api/memberships.ts';
 import { PII_DOCUMENT_NAME } from '../api/message-pair.ts';
 import type { Reader } from '../api/served-response.ts';
-import type { MessagePairEntity } from '../shared/types.ts';
 import { membershipNameOf } from
     '../shared/membership-name.ts';
 import { seedPersonIdentity } from './identity-fixtures.ts';
@@ -53,7 +52,7 @@ function watchPairs(
                 return async (
                     path: string,
                     name: string,
-                ): Promise<MessagePairEntity[]> => {
+                ): Promise<VisiblePair[]> => {
                     if (name === PII_DOCUMENT_NAME) {
                         note.piiReads.push(note.open);
                     }

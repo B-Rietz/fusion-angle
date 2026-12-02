@@ -43,6 +43,7 @@ import { generateIdentifier } from
     '../shared/identifier.ts';
 import { seedCreatedWorkOrder } from
     './work-order-fixtures.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // -- Fixture helpers --------------------------
 
@@ -429,7 +430,7 @@ Deno.test(
             }
         };
         const ctx = createAppClient(
-            createHttpFacade(IN_PROCESS_ORIGIN, fetch),
+            createHttpFacade(IN_PROCESS_ORIGIN, fetch, TEST_GIT_SHA),
         ).requestContext(await organizationToken());
         const inFlightAtRejection = await getFlowStats(
             ctx, flowId, Date.now(),
@@ -499,7 +500,7 @@ async () => {
         }
     };
     const ctx = createAppClient(
-        createHttpFacade(IN_PROCESS_ORIGIN, fetch),
+        createHttpFacade(IN_PROCESS_ORIGIN, fetch, TEST_GIT_SHA),
     ).requestContext(await organizationToken());
     const inFlightAtRejection = await getFlowStats(
         ctx, flowId, Date.now(),

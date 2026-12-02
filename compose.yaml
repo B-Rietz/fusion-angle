@@ -1,15 +1,32 @@
-x-postgres-url: &postgres-url
-    postgres://fusion:${POSTGRES_PASSWORD:?required}@postgres/fusion
+name: fa
+
+x-owner-url: &owner-url
+    "postgres://fa_owner_compose:\
+    ${FA_POSTGRES_OWNER_PASSWORD:?required}@postgres/fa_ledger"
+
+x-api-url: &api-url
+    "postgres://fa_api_compose:\
+    ${FA_POSTGRES_API_PASSWORD:?required}@postgres/fa_ledger"
 
 services:
     postgres:
         image: postgres:18.7
         environment:
-            POSTGRES_USER: fusion
-            POSTGRES_DB: fusion
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+            POSTGRES_USER: fa_root
+            POSTGRES_DB: fa_ledger
+            POSTGRES_PASSWORD: ${FA_POSTGRES_ROOT_PASSWORD:?required}
+            FA_POSTGRES_OWNER_PASSWORD:
         tmpfs:
             - /var/lib/postgresql
+        volumes:
+            - type: bind
+              source: ./compose-host-init.sql
+              target: /docker-entrypoint-initdb.d/10-fa-host-init.sql
+              read_only: true
+            - type: bind
+              source: ./compose-superuser-init.sql
+              target: /docker-entrypoint-initdb.d/20-fa-superuser-init.sql
+              read_only: true
         ports:
             - 127.0.0.1:5432:5432
         healthcheck:
@@ -19,9 +36,9 @@ services:
                 - -h
                 - 127.0.0.1
                 - -U
-                - fusion
+                - fa_root
                 - -d
-                - fusion
+                - fa_ledger
             interval: 2s
             timeout: 2s
             retries: 15
@@ -36,16 +53,20 @@ services:
             context: .
             target: runtime
             args:
-                FUSION_COMMIT_LOG_BASE64: ${FUSION_COMMIT_LOG_BASE64:-}
+                FA_COMMIT_LOG_BASE64: ${FA_COMMIT_LOG_BASE64:-}
         depends_on:
             postgres:
                 condition: service_healthy
         environment:
-            PORT: ${PORT:?required}
-            POSTGRES_URL: *postgres-url
-            JWT_HMAC_SIGNING_KEY: ${JWT_HMAC_SIGNING_KEY:?required}
+            FA_PORT: ${FA_PORT:?required}
+            FA_POSTGRES_URL: *api-url
+            FA_JWT_HMAC_SIGNING_KEY: ${FA_JWT_HMAC_SIGNING_KEY:?required}
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
+        entrypoint:
+            - ./render-out/fusion-angle
+            - serve
         ports:
-            - 127.0.0.1:${PORT:?required}:${PORT:?required}
+            - 127.0.0.1:${FA_PORT:?required}:${FA_PORT:?required}
         stop_grace_period: 15s
         healthcheck:
             test:
@@ -53,10 +74,10 @@ services:
                 - deno
                 - eval
                 - --allow-net
-                - --allow-env=PORT
+                - --allow-env=FA_PORT
                 - >-
                   const r = await fetch('http://127.0.0.1:'
-                  + Deno.env.get('PORT') + '/status');
+                  + Deno.env.get('FA_PORT') + '/status');
                   Deno.exit(r.ok ? 0 : 1);
             interval: 2s
             timeout: 2s
@@ -68,14 +89,15 @@ services:
             context: .
             target: runtime
             args:
-                FUSION_COMMIT_LOG_BASE64: ${FUSION_COMMIT_LOG_BASE64:-}
+                FA_COMMIT_LOG_BASE64: ${FA_COMMIT_LOG_BASE64:-}
         profiles:
             - seed
         depends_on:
             postgres:
                 condition: service_healthy
         environment:
-            POSTGRES_URL: *postgres-url
+            FA_POSTGRES_URL: *owner-url
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle
             - seed
@@ -85,14 +107,15 @@ services:
             context: .
             target: runtime
             args:
-                FUSION_COMMIT_LOG_BASE64: ${FUSION_COMMIT_LOG_BASE64:-}
+                FA_COMMIT_LOG_BASE64: ${FA_COMMIT_LOG_BASE64:-}
         profiles:
             - wipe
         depends_on:
             postgres:
                 condition: service_healthy
         environment:
-            POSTGRES_URL: *postgres-url
+            FA_POSTGRES_URL: *owner-url
+            FA_GIT_SHA: ${FA_GIT_SHA:?required}
         entrypoint:
             - ./render-out/fusion-angle
             - wipe

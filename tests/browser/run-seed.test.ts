@@ -1,5 +1,10 @@
 import { assertEquals } from '@std/assert';
-import { RUN_SEED_ENV, startOrigin } from './fixtures.ts';
+import {
+    RUN_SEED_ENV,
+    startOrigin,
+    storedRowsOf,
+} from './fixtures.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 // ./test-browser names the run's one seed; a file run
 // alone with deno test has none and seeds its own.
@@ -18,10 +23,10 @@ Deno.test({
             readonly rows: unknown;
             readonly credentials: unknown;
         };
-        const origin = await startOrigin();
+        const origin = await startOrigin({ commit: TEST_COMMIT });
         try {
             assertEquals(
-                await origin.db.messagePairs.getAll(),
+                await storedRowsOf(origin.db.backend),
                 landed.rows,
             );
             assertEquals(origin.credentials, landed.credentials);

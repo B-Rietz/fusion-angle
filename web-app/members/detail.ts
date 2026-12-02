@@ -536,10 +536,10 @@ async function performRemove(): Promise<void> {
 // The detail save's dirty check for the PII second hop (Phase
 // 10 Task 2, delta 4): compares the draft's four contact fields
 // — already normalized by the SAME trimStrings the save applies
-// — against the member's FETCHED pii. An erased original has no
+// — against the member's FETCHED pii. A deleted original has no
 // stored fields to compare, so it baselines against blank
 // strings — the SAME fallback humanMemberDraftFromMember uses to
-// seed the draft in the first place, so an untouched erased
+// seed the draft in the first place, so an untouched deleted
 // member never fires a spurious PUT. Returns the pii patch to
 // send, or undefined when nothing differs — the detail-only
 // save stays ONE hop.
@@ -550,7 +550,7 @@ export function humanMemberPiiPatchIfDirty(
     },
     original: MemberPii,
 ): Omit<IdentityPiiEntity, 'id'> | undefined {
-    const baseline = original.erased
+    const baseline = original.deleted
         ? { name: '', email: '', phone: '', bio: '' }
         : original;
     const dirty =

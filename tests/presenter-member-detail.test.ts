@@ -103,7 +103,7 @@ function makeHumanMember() {
             },
         },
         {
-            erased: false,
+            deleted: false,
             name: 'Sarah Chen',
             email: 'sarah@example.com',
             phone: '555-0100',

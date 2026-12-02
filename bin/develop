@@ -20,7 +20,7 @@ serves. The seeded sign-ins print once the
 site is up. Press Return to redeploy, then
 reload the browser. Ctrl-C stops
 the server and runs:
-  docker compose -p fusion-develop down
+  docker compose -p fa-develop down
 
 An agent that starts this server owns that
 reload. After each commit, send Return, then
@@ -31,7 +31,7 @@ The contract is in AGENTS.md.
 Request log: a file beside the site. Its
 path prints at startup. The site directory
 is $TMPDIR/fusion-develop
-(FUSION_DEVELOP_DIR overrides it).
+(FA_DEVELOP_DIR overrides it).
 USAGE
 }
 
@@ -55,7 +55,7 @@ source "$BIN/build-lib"
 # shellcheck source=compose-lib
 source "$BIN/compose-lib"
 
-ALLOW_ENV=POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION
+ALLOW_ENV=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION
 ALLOW_ENV="$ALLOW_ENV,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT"
 ALLOW_ENV="$ALLOW_ENV,PGMAX_LIFETIME,PGMAX_PIPELINE"
 ALLOW_ENV="$ALLOW_ENV,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE"
@@ -68,9 +68,10 @@ ALLOW_ENV="$ALLOW_ENV,PGCHANNEL_BINDING,PGMIN"
 ALLOW_ENV="$ALLOW_ENV,PGQUEUE_TIMEOUT,PGQUERY_TIMEOUT"
 ALLOW_ENV="$ALLOW_ENV,PGCANCEL_TIMEOUT,PGSCHEDULER"
 ALLOW_ENV="$ALLOW_ENV,PGINFER,PGSLOT"
-ALLOW_ENV="$ALLOW_ENV,JWT_HMAC_SIGNING_KEY,PORT"
-ALLOW_ENV="$ALLOW_ENV,TRUSTED_PROXY_HOPS"
-ALLOW_ENV="$ALLOW_ENV,GIT_COMMIT_LOG"
+ALLOW_ENV="$ALLOW_ENV,FA_JWT_HMAC_SIGNING_KEY,FA_PORT"
+ALLOW_ENV="$ALLOW_ENV,FA_TRUSTED_PROXY_HOPS"
+ALLOW_ENV="$ALLOW_ENV,FA_GIT_COMMIT_LOG"
+ALLOW_ENV="$ALLOW_ENV,FA_GIT_SHA"
 
 CLEANED=''
 LOOP_PID=''
@@ -78,7 +79,7 @@ SERVER_PID=''
 RESTARTING=0
 
 session_paths() {
-    SESSION_ROOT="${FUSION_DEVELOP_DIR:-}"
+    SESSION_ROOT="${FA_DEVELOP_DIR:-}"
     if [ -z "$SESSION_ROOT" ]; then
         SESSION_ROOT="${TMPDIR:-/tmp}/fusion-develop"
     fi
@@ -131,7 +132,17 @@ read_return() {
 }
 
 start_server() {
-    export GIT_COMMIT_LOG="$(commit_log . HEAD)"
+    # Assigned, then exported: export would return 0 over a
+    # failed commit_log and leave FA_GIT_SHA empty.
+    if ! FA_GIT_COMMIT_LOG="$(commit_log . HEAD)"; then
+        echo "Error: commit log of HEAD failed" >&2
+        exit 1
+    fi
+    export FA_GIT_COMMIT_LOG
+    # The sha is the log's own head, so a commit between
+    # two reads of git cannot split them.
+    export FA_GIT_SHA="${FA_GIT_COMMIT_LOG%% *}"
+    FA_POSTGRES_URL="$FA_POSTGRES_API_URL" \
     deno run --frozen --allow-net \
         --allow-read="$SITE" \
         --allow-env="$ALLOW_ENV" \
@@ -257,8 +268,8 @@ if [ -z "$MODE" ]; then
     exit 1
 fi
 
-export COMPOSE_PROJECT_NAME=fusion-develop
-export PORT="$PORT_ARG"
+export COMPOSE_PROJECT_NAME=fa-develop
+export FA_PORT="$PORT_ARG"
 mint_compose_env "$PORT_ARG"
 session_paths
 trap cleanup EXIT
@@ -268,6 +279,7 @@ docker compose down --remove-orphans
 docker compose up -d --wait postgres
 SEED_TEXT=''
 if ! SEED_TEXT="$(
+    FA_POSTGRES_URL="$FA_POSTGRES_OWNER_URL" \
     deno run --frozen --allow-net \
         --allow-env="$ALLOW_ENV" \
         server/postgres-seed.ts "--$MODE"
@@ -278,13 +290,14 @@ then
     fi
     exit 1
 fi
+compose_api_login
 bundle_client "$SITE"
 trap 'RESTARTING=1' USR1
 read_return
 REQUEST_LOG="$SESSION_ROOT/requests.log"
 : > "$REQUEST_LOG"
 echo
-echo "Serving on http://localhost:$PORT/"
+echo "Serving on http://localhost:$FA_PORT/"
 if [ -n "$SEED_TEXT" ]; then
     echo
     printf '%s\n' "$SEED_TEXT"

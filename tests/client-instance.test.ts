@@ -36,6 +36,7 @@ import {
     organizationToken,
     reachableToken,
 } from './token-fixtures.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 const quiet = {
     log: { warn: () => {} },
@@ -180,6 +181,7 @@ Deno.test(
         const client = createAppClient(createHttpFacade(
             '',
             (input, init) => globalThis.fetch(input, init),
+            TEST_GIT_SHA,
         ));
         client.setCookieSession(true);
         const flat = await reachableToken(
@@ -267,7 +269,9 @@ Deno.test(
             return Promise.resolve(new Response('[]'));
         }
         const client = createAppClient(
-            createHttpFacade('https://origin.test', scripted),
+            createHttpFacade(
+                'https://origin.test', scripted, TEST_GIT_SHA,
+            ),
         );
         try {
             await client.requestContext(dead)
@@ -312,15 +316,18 @@ Deno.test('a failed cookie refresh calls the injected navigation',
 () => withoutCrossTabRefresh(async () => {
     const calls: string[] = [];
     const client = createClient({
-        facade: createHttpFacade('', (_input, init) =>
-            Promise.resolve(
+        facade: createHttpFacade(
+            '',
+            (_input, init) => Promise.resolve(
                 String(init?.body ?? '').includes('"refresh"')
                     ? new Response('', { status: 401 })
                     : Response.json(
                         { error: 'expired' },
                         { status: 401 },
                     ),
-            )),
+            ),
+            TEST_GIT_SHA,
+        ),
         navigation: {
             redirectToLogin: () => {
                 calls.push('redirectToLogin');
@@ -372,6 +379,7 @@ Deno.test('a cookie refresh on one client leaves another',
             }
             return Promise.resolve(new Response('[]'));
         },
+        TEST_GIT_SHA,
     ));
     try {
         await client.requestContext(

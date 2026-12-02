@@ -6,39 +6,37 @@ import { MemoryStorageBackend }
 import { HistoryEntityStore } from
     '../api/store-history-entity.ts';
 import { backendRunner } from '../api/db.ts';
+import type { MessagePairEntity } from '../shared/types.ts';
+import { placedPair } from './ledger-row.ts';
 
-interface Row {
-    id: string;
-    path: string;
-    name: string;
-    response_at: string;
-}
+const IDEAS = '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/';
+const FLOWS = '/organizations/AjdvjuECVZEgZoFajaIEkg/flows/';
 
-const ROWS: Row[] = [
-    {
+const ROWS: MessagePairEntity[] = [
+    await placedPair({
         id: 'b',
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+        path: IDEAS,
         name: 'AjdvjuECVZEgZoFajaIEkg',
         response_at: '2026-01-01T00:00:00.000002Z',
-    },
-    {
+    }),
+    await placedPair({
         id: 'a',
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+        path: IDEAS,
         name: 'AjdvjuECVZEgZoFajaIEkg',
         response_at: '2026-01-01T00:00:00.000001Z',
-    },
-    {
+    }),
+    await placedPair({
         id: 'c',
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+        path: IDEAS,
         name: 'BBjWJsjYIDkTRKIIPrzWRw',
         response_at: '2026-01-01T00:00:00.000001Z',
-    },
-    {
+    }),
+    await placedPair({
         id: 'd',
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/flows/',
+        path: FLOWS,
         name: 'AjdvjuECVZEgZoFajaIEkg',
         response_at: '2026-01-01T00:00:00.000001Z',
-    },
+    }),
 ];
 
 Deno.test(
@@ -54,8 +52,8 @@ async () => {
         },
     );
     const got = await backend.transaction('readonly',
-        (tx) => tx.getDocumentHistory<Row>(
-            '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+        (tx) => tx.getDocumentHistory(
+            IDEAS,
             'AjdvjuECVZEgZoFajaIEkg',
         ),
     );
@@ -70,24 +68,29 @@ Deno.test(
 async () => {
     const backend = new MemoryStorageBackend();
     await backend.ensureTable();
-    const store = new HistoryEntityStore<Row>(
+    const store = new HistoryEntityStore(
         'message_pairs',
         backendRunner(backend),
-        (body) => body as Omit<Row, 'id'>,
+        (body) => body as unknown as Omit<
+            MessagePairEntity, 'id'
+        >,
     );
-    await store.append('a', {
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+    const a = await placedPair({
+        id: 'a',
+        path: IDEAS,
         name: 'AjdvjuECVZEgZoFajaIEkg',
         response_at: '2026-01-01T00:00:00.000001Z',
     });
-    await store.append('c', {
-        path: '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/',
+    const c = await placedPair({
+        id: 'c',
+        path: IDEAS,
         name: 'BBjWJsjYIDkTRKIIPrzWRw',
         response_at: '2026-01-01T00:00:00.000001Z',
     });
+    await store.append(a.id, a);
+    await store.append(c.id, c);
     const got = await store.getDocumentHistory(
-        '/organizations/AjdvjuECVZEgZoFajaIEkg/ideas/'
-            , 'AjdvjuECVZEgZoFajaIEkg',
+        IDEAS, 'AjdvjuECVZEgZoFajaIEkg',
     );
     assertEquals(got.map((row) => row.id), ['a']);
 });

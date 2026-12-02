@@ -1,7 +1,8 @@
 import { assert, assertStrictEquals } from '@std/assert';
 import { MemoryStorageBackend }
     from '../api/backend-memory.ts';
-import type { StorageBackend } from '../api/db.ts';
+import type { StorageBackend, VisiblePair } from '../api/db.ts';
+import { placedPair } from './ledger-row.ts';
 
 // Reads hand out copies, never the buffered or committed
 // row objects — the seam's value semantics: Postgres
@@ -9,24 +10,27 @@ import type { StorageBackend } from '../api/db.ts';
 // must not be weaker. A caller mutating a fetched row can
 // never rewrite committed state.
 
-interface Row { id: string; n: number; path: string }
-
 async function seeded(
     backend: StorageBackend,
 ): Promise<StorageBackend> {
     await backend.ensureTable();
+    const row = await placedPair({
+        id: 'a',
+        path: '/x/',
+        name: 'one',
+        response_at: '2026-01-01T00:00:00.000001Z',
+    });
     await backend.transaction('readwrite',
-        tx => tx.append<Row>({ id: 'a', n: 1, path: '/x/' },
-        ),
+        tx => tx.append(row),
     );
     return backend;
 }
 
 function readBack(
     backend: StorageBackend,
-): Promise<Row | null> {
+): Promise<VisiblePair | null> {
     return backend.transaction('readonly',
-        tx => tx.getById<Row>('a'),
+        tx => tx.getById('a'),
     );
 }
 
@@ -48,9 +52,9 @@ for (const tier of TIERS) {
             const backend = await seeded(tier.make());
             const fetched = await readBack(backend);
             assert(fetched !== null);
-            fetched.n = 999;
+            fetched.name = 'mutated';
             const again = await readBack(backend);
-            assertStrictEquals(again?.n, 1);
+            assertStrictEquals(again?.name, 'one');
         },
     );
 
@@ -60,11 +64,13 @@ for (const tier of TIERS) {
         async () => {
             const backend = await seeded(tier.make());
             const rows = await backend.transaction('readonly',
-                tx => tx.getAll<Row>(),
+                tx => tx.getAll(),
             );
-            rows[0]!.n = 999;
+            const fetched = rows.find((row) => row.id === 'a');
+            assert(fetched !== undefined);
+            fetched.name = 'mutated';
             const again = await readBack(backend);
-            assertStrictEquals(again?.n, 1);
+            assertStrictEquals(again?.name, 'one');
         },
     );
 
@@ -74,12 +80,11 @@ for (const tier of TIERS) {
         async () => {
             const backend = await seeded(tier.make());
             const rows = await backend.transaction('readonly',
-                tx => tx.getCollectionPairs<Row>('/x/',
-                ),
+                tx => tx.getCollectionPairs('/x/'),
             );
-            rows[0]!.n = 999;
+            rows[0]!.name = 'mutated';
             const again = await readBack(backend);
-            assertStrictEquals(again?.n, 1);
+            assertStrictEquals(again?.name, 'one');
         },
     );
 
@@ -90,13 +95,12 @@ for (const tier of TIERS) {
             const backend = await seeded(tier.make());
             await backend.transaction('readonly',
                 async (tx) => {
-                    const row =
-                        await tx.getById<Row>('a');
-                    row!.n = 999;
+                    const row = await tx.getById('a');
+                    row!.name = 'mutated';
                 },
             );
             const again = await readBack(backend);
-            assertStrictEquals(again?.n, 1);
+            assertStrictEquals(again?.name, 'one');
         },
     );
 }

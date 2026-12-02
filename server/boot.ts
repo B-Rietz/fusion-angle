@@ -1,6 +1,6 @@
-// Fail-fast boot. Argv → env → pool → UTF8 →
-// marker → listen. No DDL; seed with
-// ./bin/postgres-seed.
+// Fail-fast boot. Argv → build → env → pool → UTF8 →
+// legacy → ledger root → privileges → listen. No DDL;
+// seed with ./bin/postgres-seed.
 // One mint process: do not run two of these.
 
 import { fromFileUrl } from '@std/path';
@@ -15,9 +15,7 @@ import {
     POOL_ACQUIRE_TIMEOUT_MS,
     NO_ARGUMENTS,
     requiredEnvBy,
-    assertUtf8,
-    assertNoLegacyMessageTables,
-    assertSchemaMarker,
+    assertBootable,
     bootErrorMessage,
 } from './postgres-gate.ts';
 import {
@@ -29,6 +27,14 @@ import {
     scryptDerive,
 } from './scrypt-hash.ts';
 import { logStampUtc } from './log-stamp.ts';
+import { errorCodeOf } from '../api/errors-postgres.ts';
+import {
+    type BuildFields,
+    buildMismatchFields,
+    readGitSha,
+    readWorktreeCommit,
+    resolveRunningCommit,
+} from './git-sha.ts';
 import type { RunningCommit } from '../shared/system-status.ts';
 
 const enc = new TextEncoder();
@@ -37,11 +43,11 @@ export {
     STATEMENT_TIMEOUT_MS,
     POOL_ACQUIRE_TIMEOUT_MS,
     UTF8_REQUIRED,
-    MISSING_MARKER,
+    LEDGER_ROOT_ABSENT,
     NO_ARGUMENTS,
     assertUtf8,
-    hasSchemaMarker,
-    assertSchemaMarker,
+    assertLedgerRoot,
+    assertBootable,
     bootErrorMessage,
 } from './postgres-gate.ts';
 
@@ -58,20 +64,20 @@ export type EnvReader =
 export function readListenEnv(
     read: EnvReader,
 ): ListenEnv {
-    const postgresUrl = requiredEnvBy('POSTGRES_URL', read);
+    const postgresUrl = requiredEnvBy('FA_POSTGRES_URL', read);
     const jwtHmacSigningKey = requiredEnvBy(
-        'JWT_HMAC_SIGNING_KEY', read,
+        'FA_JWT_HMAC_SIGNING_KEY', read,
     );
-    const portRaw = requiredEnvBy('PORT', read);
+    const portRaw = requiredEnvBy('FA_PORT', read);
     const port = Number(portRaw);
     if (!Number.isInteger(port)
         || port < 1
         || port > 65535) {
         throw new Error(
-            'PORT must be an integer 1-65535',
+            'FA_PORT must be an integer 1-65535',
         );
     }
-    const hops = read('TRUSTED_PROXY_HOPS');
+    const hops = read('FA_TRUSTED_PROXY_HOPS');
     return {
         postgresUrl,
         jwtHmacSigningKey,
@@ -88,15 +94,29 @@ export interface RunningHttp {
     close(): Promise<void>;
 }
 
-export async function boot(
+// The one read of FA_GIT_SHA, proven against the build
+// before any other env is read.
+export async function resolveBuild(
     read: EnvReader,
     argv: readonly string[],
-    staticRoot: string,
     commit?: RunningCommit,
-): Promise<RunningHttp> {
+): Promise<RunningCommit> {
     if (argv.length > 0) {
         throw new Error(NO_ARGUMENTS);
     }
+    return resolveRunningCommit(
+        readGitSha(read),
+        // Spec decision 3: serve alone falls back to the
+        // worktree's log, never to a value for FA_GIT_SHA.
+        commit ?? await readWorktreeCommit(read),
+    );
+}
+
+export async function boot(
+    read: EnvReader,
+    staticRoot: string,
+    build: RunningCommit,
+): Promise<RunningHttp> {
     setPasswordHasher(scryptHash);
     setScryptDerive(scryptDerive);
     const listenEnv = readListenEnv(read);
@@ -104,33 +124,38 @@ export async function boot(
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
         acquireTimeoutMs: POOL_ACQUIRE_TIMEOUT_MS,
     });
-    await assertUtf8(sql);
-    await assertNoLegacyMessageTables(sql);
-    await assertSchemaMarker(sql);
-    const adapter = new BackedDbAdapter(
-        new PostgresBackend(sql),
-        async () => {},
-        () => {},
-    );
-    const listener = await listenHttp({
-        adapter,
-        staticRoot,
-        port: listenEnv.port,
-        ...(listenEnv.trustedProxyHops !== undefined
-            ? {
-                trustedProxyHops:
-                    listenEnv.trustedProxyHops,
-            }
-            : {}),
-        ...(commit !== undefined ? { commit } : {}),
-    });
-    return {
-        port: listener.port,
-        close: async () => {
-            await listener.close();
-            await sql.end();
-        },
-    };
+    // A refused gate or a failed listen releases the pool
+    // and rethrows; a listening server holds it until close.
+    try {
+        await assertBootable(sql);
+        const adapter = new BackedDbAdapter(
+            new PostgresBackend(sql),
+            async () => {},
+            () => {},
+        );
+        const listener = await listenHttp({
+            adapter,
+            staticRoot,
+            port: listenEnv.port,
+            ...(listenEnv.trustedProxyHops !== undefined
+                ? {
+                    trustedProxyHops:
+                        listenEnv.trustedProxyHops,
+                }
+                : {}),
+            commit: build,
+        });
+        return {
+            port: listener.port,
+            close: async () => {
+                await listener.close();
+                await sql.end();
+            },
+        };
+    } catch (error: unknown) {
+        await sql.end();
+        throw error;
+    }
 }
 
 function installSigterm(
@@ -149,12 +174,25 @@ export async function main(
     args: readonly string[],
     commit?: RunningCommit,
 ): Promise<number> {
+    const read: EnvReader = (name) => Deno.env.get(name);
+    try {
+        const build = await resolveBuild(read, args, commit);
+        return await runServe(siteRoot, read, build);
+    } catch (error: unknown) {
+        writeBootFailure(error, buildMismatchFields(error));
+        return 1;
+    }
+}
+
+// Every line from here on names the build.
+async function runServe(
+    siteRoot: URL,
+    read: EnvReader,
+    build: RunningCommit,
+): Promise<number> {
     try {
         const running = await boot(
-            (name) => Deno.env.get(name),
-            args,
-            fromFileUrl(siteRoot),
-            commit,
+            read, fromFileUrl(siteRoot), build,
         );
         Deno.stdout.writeSync(enc.encode(
             JSON.stringify({
@@ -162,23 +200,39 @@ export async function main(
                 level: 'info',
                 message: 'listening',
                 port: running.port,
+                gitSha: build.sha,
             }) + '\n',
         ));
         installSigterm(() => running.close());
     } catch (error: unknown) {
-        // bootErrorMessage collapses anything off the
-        // allowlist to 'boot failed', so POSTGRES_URL
-        // cannot ride a raw message into the logs.
-        Deno.stderr.writeSync(enc.encode(
-            JSON.stringify({
-                at: logStampUtc(),
-                level: 'error',
-                message: bootErrorMessage(error),
-            }) + '\n',
-        ));
+        writeBootFailure(error, { gitSha: build.sha });
         return 1;
     }
     // Returning would Deno.exit the compiled binary, so
     // the listening path never settles this promise.
     return await new Promise<never>(() => {});
+}
+
+// bootErrorMessage collapses anything off the allowlist to
+// 'boot failed', so FA_POSTGRES_URL cannot ride a raw
+// message into the logs. The fault's code rides only a
+// masked failure: a safe message already says what went
+// wrong.
+function writeBootFailure(
+    error: unknown,
+    build: BuildFields,
+): void {
+    const message = bootErrorMessage(error);
+    const code = errorCodeOf(error);
+    Deno.stderr.writeSync(enc.encode(
+        JSON.stringify({
+            at: logStampUtc(),
+            level: 'error',
+            message,
+            ...build,
+            ...(message === 'boot failed' && code !== undefined
+                ? { code }
+                : {}),
+        }) + '\n',
+    ));
 }

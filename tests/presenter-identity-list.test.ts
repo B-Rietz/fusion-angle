@@ -41,7 +41,7 @@ Deno.test('person row shows name, email, and Person badge',
         {
             id: 'pnXmXrxOWayANgDLdCjuBw', kind: 'person',
             pii: {
-                erased: false, name: 'Ada',
+                deleted: false, name: 'Ada',
                 email: 'ada@x.io', phone: 'AjdvjuECVZEgZoFajaIEkg', bio: 'b',
                 message: responseMessage<IdentityPiiEntity>({
                     id: 'pnXmXrxOWayANgDLdCjuBw', name: 'Ada',
@@ -98,7 +98,7 @@ async () => {
     );
 });
 
-Deno.test('erased person falls back to the named constant',
+Deno.test('deleted person falls back to the named constant',
 async () => {
     const { IDENTITY_WITHOUT_PII_NAME } = await import(
         '../client/identities.ts'
@@ -107,7 +107,7 @@ async () => {
     new IdentityRosterPresenter([
         {
             id: 'prBESZPjJDiuXCeZLmbiVw', kind: 'person',
-            pii: { erased: true },
+            pii: { deleted: true },
         },
     ]).render(rec.container);
     assertMatch(

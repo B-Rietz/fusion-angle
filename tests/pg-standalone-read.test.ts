@@ -7,32 +7,32 @@ import { BackedDbAdapter } from '../api/db-backed.ts';
 import { BODY_INDEXED_PATH } from
     '../api/schema-postgres.ts';
 import { ledgerFields } from './ledger-row.ts';
+import {
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live pin: a standalone store read issues one SELECT
-// with no BEGIN. Skip when POSTGRES_URL is unset so
+// with no BEGIN. Skip when FA_POSTGRES_OWNER_URL is unset so
 // ./validate stays Postgres-free. Private schema per
 // file; do not share schemas across files.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_standalone_read';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -44,18 +44,18 @@ function urlWithSearchPath(
     return parsed.href;
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
         'postgres standalone read skipped without'
-            + ' POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+            + ' FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
     const schema = schemaName();
     const queries: string[] = [];
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(OWNER_URL, schema),
         {
             debug: (_connection, query) => {
                 queries.push(query);
@@ -65,9 +65,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     const backend = new PostgresBackend(sql);
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await createFencedSchema(sql, schema);
         await backend.ensureTable();
         await backend.transaction(
             'readwrite',
@@ -99,11 +97,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }

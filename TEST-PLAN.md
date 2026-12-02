@@ -22,8 +22,8 @@ ruling is not evidence; the red test is.
 ### Invocation
 
 Use a fresh local Postgres via Docker. Do not set
-`POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, or
-`PORT` by hand — `./bin/deploy --local` mints them.
+`FA_POSTGRES_URL`, `FA_JWT_HMAC_SIGNING_KEY`, or
+`FA_PORT` by hand — `./bin/deploy --local` mints them.
 
 The walk runs in the checkout under test. If another
 checkout holds 8080, deploy on a free port; every
@@ -551,11 +551,14 @@ TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
 the main `tests/*.test.ts` suite and the
-`tests/tz/*.test.ts` timezone suite. Without
-`POSTGRES_URL` the main suite ignores one live-Postgres
-placeholder in each file `bin/test-postgres` names, and
-AT4 runs those files against its own Postgres; read
-their list there. The browser count is the summary line
+`tests/tz/*.test.ts` timezone suite. The main suite
+ignores one live-Postgres placeholder in each of the
+fourteen files `bin/test-postgres` names: each pg file
+skips while its login URL is unset,
+`FA_POSTGRES_OWNER_URL`, `FA_POSTGRES_API_URL`, or
+`FA_POSTGRES_ROOT_URL`, and the memory run unsets all
+three. AT4 runs those files against its own Postgres;
+read their list there. The browser count is the summary line
 `./bin/test browser` (AT5) printed. No count is pinned
 here: each grows as tests land, so read it from the
 run. Update the case count when a case is added or
@@ -595,7 +598,7 @@ same clean SHA is that SHA's result, and the entry
 passes. To run an entry for real, remove that SHA's
 directory under the cache root,
 `/tmp/fusion-angle-sha-result-cache/<sha>` or the same
-under `SHA_RESULT_CACHE_ROOT`.
+under `FA_SHA_RESULT_CACHE_ROOT`.
 
 - [ ] **AT1** Run `deno check --frozen api client shared
   server tests web-app`. PASS: exits 0; no diagnostics emitted.
@@ -617,8 +620,11 @@ under `SHA_RESULT_CACHE_ROOT`.
   ends. PASS: exits 0, and each pass's summary line
   reads `ok | N passed | 0 failed`, the main suite's
   with `| M ignored`: the live-Postgres placeholders,
-  one in each file `bin/test-postgres` names, which skip
-  without `POSTGRES_URL`. Read N and M from that line.
+  one in each of the fourteen files `bin/test-postgres`
+  names. Each pg file skips while its login URL is unset,
+  `FA_POSTGRES_OWNER_URL`, `FA_POSTGRES_API_URL`, or
+  `FA_POSTGRES_ROOT_URL`, and the memory run unsets all
+  three. Read N and M from that line.
   Pin: exploratory — the command is its own witness
 - [ ] **AT3** Run `./bin/test validate`. PASS: exits 0.
   It composes five steps, each also a form of its own:
@@ -653,14 +659,16 @@ under `SHA_RESULT_CACHE_ROOT`.
   owns its own Docker Postgres, not the
   walk DB, under a compose project of its
   own. The suite creates and drops
-  its own `fusion_test_*` schema. It runs
+  its own `fa_test_*` schema. It runs
   `TZ=UTC deno test --frozen --no-check
   --sanitize-ops --sanitize-resources`, one file at a
-  time, over the files `bin/test-postgres` names, every
-  `tests/pg-*.test.ts` and
-  `tests/schema-lifecycle.test.ts`. PASS: exits 0, and
-  its summary line reads `ok | N passed | 0 failed`;
-  read N there. `./bin/test validate` stays
+  time, over the fourteen files `bin/test-postgres`
+  names, every `tests/pg-*.test.ts` and
+  `tests/schema-lifecycle.test.ts`, the fence oracle
+  `tests/pg-fence.test.ts` and the host-step pin
+  `tests/pg-render-host-step.test.ts` among them. PASS:
+  exits 0, and its summary line reads `ok | N passed |
+  0 failed`; read N there. `./bin/test validate` stays
   Postgres-free.
   Pin: exploratory — the command is its own witness
 - [ ] **AT5** Run `./bin/test browser`. It makes one
@@ -680,13 +688,13 @@ under `SHA_RESULT_CACHE_ROOT`.
   origin on the memory backend, one Chrome per file,
   four files at a time unless `DENO_JOBS` names another
   count, one Chrome browser context per test. Under
-  `CHROME_DEBUG_URL` every file attaches to that one
+  `FA_CHROME_DEBUG_URL` every file attaches to that one
   Chrome, so the files run one at a time, without
   `--parallel`. The ops sanitizer stays off:
   `useBrowser()` opens one CDP WebSocket per file in
   `Deno.test.beforeAll`, so its pending receive always
-  crosses a test boundary. Needs Chrome (`CHROME` or
-  `CHROME_DEBUG_URL`). PASS: exits 0, and its summary
+  crosses a test boundary. Needs Chrome (`FA_CHROME` or
+  `FA_CHROME_DEBUG_URL`). PASS: exits 0, and its summary
   line reads `ok | N passed | 0 failed`. `./bin/test
   validate browser` runs AT1–AT3 then AT5.
   Pin: exploratory — the command is its own witness
@@ -716,8 +724,9 @@ under `SHA_RESULT_CACHE_ROOT`.
        `site/api-documentation/samples/`
 - [ ] **A3** `./bin/deploy --local 8080 --postgres
   mock-data`. Deploy validates, mints secrets,
-  starts compose postgres and server, wipes,
-  seeds, and listens. Empty is the wipe step,
+  starts compose postgres, builds every compose
+  image from this tree (`--profile '*'`), wipes,
+  seeds, starts the server, and listens. Empty is the wipe step,
   not a human prerequisite. There is no host
   `--no-zip` dir. Secrets never print (seed's
   one-shot stdout is the only reveal). PASS:
@@ -6162,10 +6171,10 @@ FSM, unlike `flows/detail`).
   card (Name/Email/Phone/Bio — each empty field rendered
   as "—" via `DISPLAY_ABSENT`), a "Connections" card
   (Identity Providers / Tokens buttons), and — for a
-  person — an "Erase PII" button
-  (`#identity-erase-btn`). A service identity instead
-  shows no Credentials card and NO erase button (only
-  persons carry erasable PII). Source:
+  person — a "Remove PII" button
+  (`#identity-remove-btn`). A service identity instead
+  shows no Credentials card and NO remove button (only
+  persons carry removable PII). Source:
   `web-app/identities/index.ts` (`onListClick`),
   `web-app/identities/detail.ts`,
   `web-app/app/presenters/identity-detail.ts`.
@@ -6177,11 +6186,14 @@ FSM, unlike `flows/detail`).
        'named service detail shows its name and Service
        badge, never the secret' (decides a service instead
        shows no Credentials card and no Personal
-       Information card, and never the secret); exploratory — the live
-       click-through navigation and the erase button's
-       presence for a person versus its absence for a
-       service (neither test asserts `#identity-erase-btn`
-       directly)
+       Information card, and never the secret);
+       tests/presenter-identity-detail.test.ts 'a person
+       with PII offers Remove PII, never erase' (decides
+       the remove button's presence for a person, by
+       `data-identity-action="remove"`); exploratory — the
+       live click-through navigation and the remove
+       button's absence for a service (no test asserts
+       `#identity-remove-btn` absent)
 - [ ] **G46** On Jessica Park's identity detail (any
   Stark-visible person row other than the signed-in admin
   works, but never Sarah Chen — R21 and SV6/SV7/SV10
@@ -6190,27 +6202,27 @@ FSM, unlike `flows/detail`).
   scanning the live `identity_pii` rows
   (`identityByEmail`, `api/authentication.ts`); erasing
   her PII would remove that row and strand all three
-  later cases unable to sign her in), click "Erase PII"
-  (`#identity-erase-btn`) to open the native `<dialog
-  id="confirm-erase-dialog">` (`role="alertdialog"`,
-  title "Erase personal information?", body "The identity
+  later cases unable to sign her in), click "Remove PII"
+  (`#identity-remove-btn`) to open the native `<dialog
+  id="confirm-remove-dialog">` (`role="alertdialog"`,
+  title "Remove personal information?", body "The identity
   itself survives; only its personal information is
-  erased."); confirm via the
-  `data-action="confirm-erase"` button. PASS:
+  removed from the application."); confirm via the
+  `data-action="confirm-remove"` button. PASS:
   `deleteIdentityPii` runs, a "Personal information
-  erased" toast appears, and the view re-renders in
+  removed" toast appears, and the view re-renders in
   place — the name becomes "Identity without PII"
   (`IDENTITY_WITHOUT_PII_NAME`) and Email/Phone/Bio all
   read "—" (`DISPLAY_ABSENT`); the identity row still
   exists in the roster (erasure splices `identity_pii`
   only, leaving the identity and every `member_id`
   reference intact). The surviving pair at the document is
-  the bodyless DELETE tombstone (head). Erased name
-  remains in superseded pairs; derived reads and login
-  show none. Cancel/Escape
-  (`data-dialog-cancel="confirm-erase"`) leaves the PII
+  the bodyless DELETE tombstone (head). The removed name
+  remains in superseded pairs in the owner-only ledger;
+  derived reads and login show none. Cancel/Escape
+  (`data-dialog-cancel="confirm-remove"`) leaves the PII
   unchanged. Source: `web-app/identities/detail.ts`
-  (`performErase` → `deleteIdentityPii`). Drive the
+  (`performRemove` → `deleteIdentityPii`). Drive the
   native `<dialog>` directly — no `window.confirm` stub
   needed.
   Pin: tests/adapters-identities.test.ts 'getMemberPii is
@@ -6219,12 +6231,19 @@ FSM, unlike `flows/detail`).
        identity and person kind' (together decide the erase
        call blanks PII while the identity and its kind
        survive); tests/presenter-identity-detail.test.ts
-       'erased person shows IDENTITY_WITHOUT_PII_NAME and
+       'deleted person shows IDENTITY_WITHOUT_PII_NAME and
        the absent marker for the blanked fields' (decides
        the name fallback and that AT LEAST ONE "—" absent
        marker renders; `assert.match(out, /—/)` proves one
        such marker exists, not that Email, Phone, AND Bio
-       each individually show one); exploratory — the live
+       each individually show one);
+       tests/identity-detail-remove-wording.test.ts 'the
+       remove dialog asks to remove personal
+       information', 'the remove dialog confirms with
+       Remove', and 'removing PII toasts in the remove
+       wording' (together decide the dialog's title,
+       body, and confirm label and both toasts' wording);
+       exploratory — the live
        native `<dialog>` confirm/cancel interaction, the
        toast, the in-place re-render, and whether
        Email/Phone/Bio each independently read "—"
@@ -7798,7 +7817,7 @@ Operator prerequisites:
 - Credentials print once on **stdout**, never HTTP.
 
 Named residual: the backend emits
-`pg_notify('fusion_events', …)` inside the write
+`pg_notify('fa_events', …)` inside the write
 transaction. There is no LISTEN and no SSE client. A
 second browser context looking stale until it
 navigates is **PASS**, not FAIL. BroadcastChannel is

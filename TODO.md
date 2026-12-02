@@ -14,548 +14,46 @@ performance wait on a measurement that earns them.
 
 ## Critical product path
 
-Fifteen items, in this order — each its own brainstorm
+Eleven items, in this order — each its own brainstorm
 → spec → plan → ship cycle, implemented sequentially, a
 dependency (`## Sequencing`) ahead of benefit over cost.
 The 0-items finish the release: the ledger's one
-deploy — `fa_` names (0e), the fence (0f),
-`FA_GIT_SHA` (0g), migrations (0h), and the wipe and
-reseed that ships them (0i). Then what a pilot
-tenant needs (5–7), the process engine and its AI
-worker on that (9–12; 11a is the assigned workbox
-pool), two processes (13), and the member kinds
-unified (14). An
+deploy — `fa_` names (shipped;
+docs/superpowers/specs/fa-prefix-design.md), the
+fence (shipped;
+docs/superpowers/specs/ledger-fence-design.md),
+`FA_GIT_SHA` (shipped;
+docs/superpowers/specs/fa-git-sha-design.md), the
+marker retired and boot's gates (shipped;
+docs/superpowers/specs/ledger-migrations-design.md),
+and the wipe and reseed that ships them (0i). Then what
+a pilot tenant needs (5–7), the process engine and
+its AI worker on that (9–12; 11a is the assigned
+workbox pool), two processes (13), and the member
+kinds unified (14). An
 item's number is its name, which specs, plans, and
 code comments cite; specs and plans written before the
 0-items were named call 0f and 0h items 2 and 3.
 
-- **0e.** Everything we own, named `fa_` — so that operating the
-  system makes what is ours trivial to find:
-  `env | grep FA_` lists every variable the system needs.
-  Every environment variable the system reads becomes
-  `FA_*`, and every Postgres role, login, table, index,
-  and view `fa_*` (the table, its indexes, and its
-  functions carry it; item 0f creates its roles and
-  views under the
-  prefix). Product code reads
-  six names of its own — `POSTGRES_URL`,
-  `JWT_HMAC_SIGNING_KEY`, `PORT`, and `TRUSTED_PROXY_HOPS`
-  (`server/boot.ts:60-73`; the URL again at
-  `server/postgres-seed.ts:69` and
-  `server/postgres-wipe.ts:61`; the key again at
-  `api/access-token.ts:36`, through the `process` global a
-  search for `Deno.env` misses), and the tooling's
-  `MEASURE_PASSWORD` (`web-app/app/measure.ts:368-370`,
-  with the URL and the key again at `:430-432`) and
-  `CHROME` (`web-app/app/cdp-client.ts:39`) — so the app
-  reads
-  `FA_POSTGRES_URL` directly and nothing translates. Names
-  others dictate stay at two edges: the Postgres image's
-  `POSTGRES_USER`, `POSTGRES_DB`, and `POSTGRES_PASSWORD`,
-  which `compose.yaml` fills from `FA_` values, and the
-  Render CLI's `RENDER_API_KEY`, which `bin/deploy:190`,
-  `bin/postgres-seed:154`, and `bin/postgres-wipe:113`
-  fill from their own argument; a
-  dependency that ever dictates a name gets its adapter.
-  One dictates today: postgres.js reads sixteen `PG*`
-  names as option defaults — `PGPORT`, `PGSSL`,
-  `PGIDLE_TIMEOUT`, and their kin — and `bin/build:163-170`
-  grants the binary exactly those, so not every reader is
-  ours until `api/postgres-client.ts` passes every option
-  and the grants go, or `PG*` is named a third edge — the
-  brainstorm settles which.
-  Today's role and database are both `fusion`
-  (`compose.yaml:2,8-9,22,24`; `mint_compose_env`,
-  `bin/compose-lib:14-15`). Owned names the prefix has
-  not reached: the notify channel `fusion_events`
-  (`api/advisory-lock.ts:11`,
-  `api/ledger-statement-sql.ts:229`), the test schema
-  `fusion_test_…` and compose project
-  `fusion-test-postgres-$$` (`bin/test-postgres:34`,
-  `:29`), and `schema_marker`, which item 0h retires.
-  Ships no later than the deploy
-  of the ledger (item 0i), which already changes what operators
-  configure, so they rename once. The brainstorm settles
-  how far "infrastructure" reaches: the database name,
-  compose's service and container names, the hosted
-  service names, the test-only `CHROME` and
-  `CHROME_DEBUG_URL`, and the scripts' and tests'
-  `FUSION_ANGLE_STATIC_ROOT` (`bin/test-browser:56`,
-  `tests/browser/fixtures.ts:236`),
-  `FUSION_ANGLE_BROWSER_SEED` (`bin/test-browser:69`;
-  named at `tests/browser/fixtures.ts:75`, read at `:226`
-  and `tests/browser/run-seed.test.ts:6`),
-  `SHA_RESULT_CACHE_ROOT`
-  (`bin/sha-result-cache-lib:55`), and
-  `TOOL_DURATIONS_PATH` (`bin/duration-lib:62`, `:78`),
-  which
-  the oracle reaches. Oracle: `env | grep FA_` lists
-  everything the system needs, and a test finds every
-  environment read in product code and scripts and fails
-  on a name without the prefix outside the two edges
-- **0f.** The ledger fenced — roles, grants, and row policies, on
-  the ledger store's table
-  (`docs/superpowers/specs/2026-09-23-ledger-store-design.md`).
-  Designed to stock
-  Postgres and measured on 18.6, which compose runs; a
-  host is measured against the design afterwards, and a
-  shortfall is that host's recorded seam or a reason to
-  leave it, never a change to the application. Every
-  worker gets its own role, holding only its verbs on
-  the columns it needs — grants and policies bind the
-  role that queries, so the table itself is the place
-  for them, and a view is only ever a device (measured:
-  the whole fence below holds on the table with two
-  roles). Product roles cannot log in and hold every
-  grant; a deployment supplies logins under its own names
-  and joins each to one role — a grant only the role's
-  creator or a superuser may make (measured), so it runs
-  as `fa_owner` — so the DDL is identical on every host
-  and only memberships and secrets are the deployment's.
-  Every role and login of ours carries the `fa_` prefix
-  (item 0e).
-  Roles belong to the cluster: they outlive the wipe's
-  schema drop, every database in the cluster sees them,
-  and creating one twice fails (measured), so what
-  creates them checks first. `fa_owner` owns the
-  database, the schema, the DDL, the root row,
-  `schema_marker`, seed, and wipe, and holds the right to
-  create roles, so it creates the other `fa_` roles too
-  and no separate admin role exists; a member does not
-  inherit that right, so every owner session first
-  becomes `fa_owner`, which also makes `fa_owner`, not
-  the login, the owner of what it creates (measured).
-  `fa_api` — today's `fusion` split in two with
-  `fa_owner` — holds INSERT on the table and SELECT on
-  its unfenced columns, and no other right on it:
-  Postgres wants SELECT on every column a statement
-  reads back, `RETURNING` included (measured), and a
-  column grant is exactly that, so the ledger
-  statement's head read and final select, which read
-  only unfenced columns
-  (`api/ledger-statement-sql.ts:78-79`, `:234-268`),
-  hand its minted `date` back with no view between.
-  The column fence is that
-  grant: `fa_api` never reads back
-  `request`, the two secrets columns, or the request
-  salt (only `request_salt` and `response_salt` exist);
-  it reads the response and the response salt, so it
-  verifies the response leaf. Which digests it reads is
-  this item's first question. The two secrets leaves
-  are bare `sha256` of guessable credential lines, so
-  a role that reads them holds a guessing oracle for
-  the lines, as the ledger-store spec's decision 1 says
-  (`docs/superpowers/specs/2026-09-23-ledger-store-design.md:52-65`,
-  `:660-661`). Salt them — a change of hash form — and
-  `fa_api` reads all five digests, verifies `pair_hash`,
-  and a reader of envelopes alone verifies the root
-  alone; fence them, and the root is the owner's to
-  verify (item 0h's full check). A column grant cannot
-  reach a secret a document's state holds, so the
-  credential and code bodies are this item's too
-  (`docs/superpowers/specs/`
-  `2026-09-25-state-by-put-design.md:709-716`, `:1267`).
-  A credential's state keeps its PHC hash in the
-  response body, and its PUT stores the `secret` it is
-  given, checked as a string and never as a PHC hash
-  (`validateIdentityCredentialEntity`,
-  `api/validators.ts:587`;
-  `postIdentityCredentialDocumentOp`,
-  `api/routes.ts:2610`). The key's empty read roles,
-  the one declaration of its kind
-  (`api/family-registry.ts:137-138`), leave when the
-  hash leaves the body.
-  `requester_identity_id` — the verified token's `sub` —
-  stays readable. No read may
-  use `SELECT *` (two do, `api/backend-postgres.ts:611`
-  and `:651`'s `head.*`), and every read stops
-  selecting `request`, `request_salt`, and the two
-  secrets columns, which every read selects today
-  (`api/backend-postgres.ts:446-665`, mapped by
-  `entityOf` at `:340-368`), though nothing derives
-  from `request`. Removing PII
-  stays a tombstone, and the fence
-  hides every `identities/:id/pii` pair that precedes a
-  DELETE at its document; the DELETE head stays visible,
-  and every other family keeps its deleted history. A
-  hidden pair is never a head, so a blind PUT always
-  finds the head, and an in-order PUT that names a hidden
-  pair selects no head in the ledger statement and
-  answers 412:
-  nothing needs a hidden pair back. The hiding rule is a
-  row policy on the table bound to `fa_api`, and a
-  helper view of the PII DELETE pairs, `fa_pii_deletes`,
-  owned by `fa_owner`, keeps the policy
-  from reading its own table, which Postgres refuses as
-  recursion (measured): the view runs with its owner's
-  rights, the owner is exempt, and the planner still
-  inlines it. Row security refuses `fa_api`'s
-  inserts until a second policy admits them (measured),
-  and item 0h narrows that policy to keep `/migrations/`
-  the owner's. A table's owner is exempt from
-  its policies, so views `fa_owner` owns still see
-  the hidden pairs the eraser needs. Measured on 262,000
-  rows against the owner reading the bare table: at
-  50,000 versions a head read through the policy costs
-  0.062 ms against 0.049 ms (+0.013 ms, +27%), flat from
-  10 versions up; the same rule in a security-barrier
-  view costs 15.375 ms (+15.326 ms) and grows 0.3 µs a
-  version, because a barrier view cannot merge into the
-  outer query and its ORDER BY and LIMIT never reach the
-  index; a plain view is as fast as the policy and does
-  not hold the rule against a session that writes its own
-  SQL (measured). The mock data cannot judge this: 437 of
-  its 579 documents have one version, and the deepest
-  has 13. `EXPLAIN` and
-  `./bin/measure` prove the head read stays on
-  `fa_message_pairs_document`. The memory backend hides
-  the
-  same pairs in TypeScript. Item 7's profile can be
-  removed on its own only as its own document: keys on
-  the membership body would hide that membership's
-  whole history. The membership read omits
-  `organization_name`, `invited_by_name`, and
-  `invitee_email`. Restoring the three names is a
-  read scoped to the relationship. That read does
-  not exist. A membership's organization rides its
-  name, `<organization-id>:<identity-id>`, as well as
-  its path, and any rule this item writes by
-  organization reads both (`docs/superpowers/specs/`
-  `2026-10-01-membership-and-versions-design.md:785-788`).
-  The
-  reduction takes back what Postgres grants every role.
-  `fa_owner` revokes CONNECT and TEMPORARY on the
-  database and every right on the schema from PUBLIC and
-  grants CONNECT and USAGE to `fa_` roles alone, so a
-  foreign login — one that belongs to none of our roles —
-  cannot connect, and `POSTGRES_DROP_SCHEMA`'s
-  `GRANT ALL … TO public` retires
-  (`api/backend-postgres.ts:42-46`;
-  `tests/backend-postgres.test.ts:202-211`, the
-  re-grant). Four
-  revokes from PUBLIC need a superuser and only warn for
-  the owner (measured): `plpgsql`; large-object creation;
-  the 21 advisory-lock functions, which the product
-  does not call (only `tests/pg-races.test.ts` takes
-  one); and catalog reads,
-  returned to `fa_owner`. With catalog reads gone the
-  driver's type lookup at connect is refused and its
-  unhandled rejection ends the process, and with
-  `fetch_types: false` the api's statements work
-  (measured, postgres.js 3.4.9), so
-  `api/postgres-client.ts` sets it; product SQL passes no
-  arrays today. After the reduction a member of `fa_api`
-  connects, uses the schema, inserts into the table,
-  reads its unfenced columns, and may LISTEN and NOTIFY,
-  which are commands and not grants — nothing else. Two
-  row locks outgrow those grants: a flow write holds its
-  organization's genesis row `FOR SHARE` and a roster
-  write takes it `FOR UPDATE`
-  (`ORGANIZATION_ROW_FOR_SHARE_SQL` and
-  `ORGANIZATION_ROW_FOR_UPDATE_SQL`,
-  `api/backend-postgres.ts:66-69`; `holdOrganization`,
-  `:382`, and `takeOrganizations`, `:405`), and Postgres
-  locks a row only for a role holding UPDATE on a column
-  of its table (the `SELECT` reference's Description,
-  https://www.postgresql.org/docs/18/sql-select.html;
-  not yet measured here). Both move behind a function
-  `fa_owner` owns and runs with its own rights, `fa_api`
-  holding only EXECUTE on it, or an equivalent that
-  leaves `fa_api` no UPDATE: a row lock lasts to its
-  transaction's end, so the lock outlives the call. The
-  move keeps both modes, and with them an accepted
-  residual: a `FOR SHARE` locker does not queue behind a
-  waiting `FOR UPDATE`, so flow saves that overlap in
-  one organization can keep its row shared without a gap
-  and starve a roster write until `statement_timeout`
-  (`STATEMENT_TIMEOUT_MS`, 30 s,
-  `server/postgres-gate.ts:10`) ends it as 504 (`57014`,
-  `api/errors-postgres.ts:25`); and every flow save marks
-  the genesis row, a MultiXact when two overlap. One
-  owner verb, `migrate`, makes a cluster and its database
-  match this
-  build's fence, as `fa_owner`: fixed SQL beside the DDL,
-  no input, safe to run again. It creates the `fa_` roles
-  that are absent — roles belong to the cluster — and
-  revokes CONNECT and TEMPORARY from PUBLIC on the
-  database, which outlives a wipe; where our table
-  exists it applies, in name order, each migration its
-  binary carries and the database lacks — every one an
-  owner transaction of its change, item 0h's full check,
-  and its document's genesis — and lands nothing where
-  the two sets already match; where it does not,
-  it says seed is next; and, as `check` does, it
-  verifies the four superuser revokes below and names
-  which PUBLIC still holds — information, never drift,
-  since the owner cannot make them. The schema's
-  objects die with the
-  schema, so seed builds the fence inside its one
-  transaction — one fence function, two callers — and
-  wipe drops it and leaves the roles. Two steps stay with
-  the host's first login:
-  creating `fa_owner`, its login, and the database it
-  owns, and the four superuser revokes; the container
-  image's `POSTGRES_USER` is always a superuser
-  (measured), so compose has such a login, `fa_root`,
-  and `fa_api`
-  must never be it; a host that offers no superuser
-  keeps the four as its recorded seam, since none of
-  them touches what the fence guarantees, and serves.
-  Each verb reads `FA_POSTGRES_URL`
-  from its own environment and only the value differs:
-  `serve` gets a member of `fa_api`; `seed`, `wipe`,
-  `migrate`, and `check` get a member of `fa_owner`. The
-  product never
-  creates a login and never handles a database password.
-  This item creates the roles whose workers exist —
-  `fa_owner` and `fa_api` — and names
-  the next users of the principle, each created by the
-  item that builds its worker: `fa_archiver` (item 6),
-  `fa_eraser` (the physical-erasure bullet), and
-  `fa_reporter` (its bullet in `## Later work`). Until
-  the eraser ships, the page says the personal
-  information is removed from the application, never
-  erased or deleted: today the button
-  (`web-app/app/presenters/identity-detail.ts:286-293`)
-  and the dialog and its sentence
-  (`web-app/identities/detail.html:3-28`) say "Erase",
-  and the code's
-  own word `erased` becomes `deleted`, HTTP's verb for
-  the DELETE head that made the state, in a change of
-  its own. Every
-  byte stays recorded; roles fence live readers only, so
-  a dump or backup carries the table whole, and item 6
-  does not order this item. This item changes no row and
-  no column, and a test says so. Oracle: a Postgres test
-  logs in as a member of `fa_api` and is refused every
-  verb but its two, and `tests/pg-races.test.ts`'s
-  paused-flow pins pass as that member. KNOWN seams
-  "A raw dump still has verbatim auth messages" and
-  "Erased PII persists as superseded pairs" are
-  reworded, not closed: the bytes
-  persist in the owner-only ledger, and `fa_api` reads
-  none of them. Today: one role,
-  `fusion`, owns and reads everything, and compose,
-  `./bin/deploy --local`, `bin/test-postgres`,
-  `./bin/measure`, and the tests all assume that one
-  login (`compose.yaml:2,8-9,22-24`; `mint_compose_env`,
-  `bin/compose-lib:14-15`); and the credential lines
-  every request presents sit in plaintext in
-  `request_secrets` and `response_secrets`, where that
-  login reads them
-  (`tests/shadow-ledger-invariants.test.ts` 'stored
-  secrets carry the live bearer JWT';
-  `tests/api-shadow-ledger-auth.test.ts` 'live secrets
-  land in the auth-flow ledger rows').
-- **0g.** `FA_GIT_SHA` — the commit that built the running
-  binary, supplied by the environment as every `FA_`
-  value is and never defaulted, read once at boot and
-  carried in the context so every log line names the
-  build (the Office of Structured Observability), and
-  the one source of the `<sha>` in the `user-agent`
-  token the client and item 0h send. `./bin/deploy` fills it from
-  `git rev-parse HEAD`, exact because the build refuses
-  a dirty tree; on Render from the commit the build
-  fetches from GitHub, named by the host's commit
-  variable (`RENDER_GIT_COMMIT`), a name that stays at
-  the edge (item 0e). Today the build embeds the
-  commit log — the sha, subject, and commit time, then
-  the ten commits before it on its first-parent
-  line (`embeddedCommit`,
-  `server/git-sha.ts`) — and `/status` and
-  `/api/status` report it. How the page bundle
-  learns it — embedded at build, or served — is this
-  bullet's to settle. Nothing sends the token yet: no
-  `user-agent` line appears under `client/`,
-  `api/`, `shared/`, or `server/`. Oracle: a boot without
-  it refuses, as a boot without `FA_POSTGRES_URL` does; a
-  request log line carries it; and every API request the
-  client sends carries `user-agent: fusion-angle/<sha>`
-- **0h.** Retire `schema_marker` for migrations the ledger
-  holds — the marker (`api/schema-postgres.ts:46-49`)
-  proves only that a seed once finished; it cannot tell
-  an unwiped database from a correct one. A master-era
-  database — `message_pairs` and its `schema_marker`
-  row — passes every boot gate, since the legacy check
-  names `pairs`, `requests`, and `responses` alone
-  (`assertNoLegacyMessageTables`,
-  `server/postgres-gate.ts:75`), and the binary serves
-  with no `fa_message_pairs` behind it; the seed calls
-  that database empty, and its marker INSERT meets the
-  old row's key and rolls back
-  (`server/seed.ts:101-128`,
-  `api/backend-postgres.ts:103-106`). Each
-  migration becomes a document like any other — the same
-  canonical form, hash tree, succession index, and head
-  read — in the collection `/migrations/`, named
-  for what it does behind a four-digit order,
-  `0000-root` (`api/ledger-root.ts`) then
-  `0001-bootstrap`,
-  that the owner writes and no
-  route serves; one document with successors would hold
-  the same history under a name that hides it. A
-  migration's `request` is the SQL that ran —
-  the whole definition for `0001-bootstrap`, the drops
-  and the new fence for a later one — as the body of a
-  PUT `fa_owner` writes, its requester as the root's,
-  whose `user-agent` line names the build that ran
-  it, `fusion-angle/<sha>` (RFC 9110 §10.1.5; the SHA
-  `FA_GIT_SHA` supplies, item 0g),
-  provenance the owner's `check` can report and
-  never the key; and its `response`
-  is the digest of its fixed SQL, DDL and DML
-  alike — `sha256` over the request body alone, the SQL
-  exactly as the binary holds it, UTF-8, statements in
-  run order joined as the module joins them, no
-  normalization, hex in the response body, so boot
-  digests its own strings the same way and the root's
-  is the digest of zero bytes —
-  the root row's insert and the grants count, and
-  a seed's data pairs, which are parameters and vary by
-  mode, do not. Item 0f's fence does the rest: `fa_api`
-  reads the digest and is refused the SQL, as it is every
-  `request` (measured), so the catalog reads item 0f
-  closed stay closed. The stored SQL is a receipt, never
-  an input: nothing executes SQL read from the ledger,
-  and every step comes from the compiled binary, as
-  `api/schema-postgres.ts:1-2` already rules for the DDL.
-  No route ever executes a body's SQL: that would put the
-  owner's credential in the serving process and turn
-  every authorization mistake into the owner's SQL. The
-  seed lands the root in its one transaction today
-  (`postSeedLanding`, `api/ledger-seed.ts:325-354`), and
-  `0001-bootstrap`, a genesis, beside it. A later
-  migration is one
-  owner transaction — the change, the full check, and
-  the genesis of its own document, in the ledger
-  statement's shape, landed
-  by `migrate` beneath the adapter, where the
-  seed lands every pair — one owner-side writer
-  for seed and migration, and `handleRequest`
-  (`api/api.ts:507`) stays the api's. Names order
-  migrations, bytewise: the verb applies its binary's
-  migrations in name order and refuses one whose
-  predecessors lack a head. Item 0f's insert
-  policy binds `fa_api`, which the adapter's fixed SQL
-  runs as, and a table's owner is exempt from its
-  policies, so `/migrations/` is refused to the
-  api and open to the owner's writer (measured, 18.6).
-  What
-  the verb forgoes is the route layer's validation of
-  that one PUT; the canonical form and the hash tree
-  come from `shared/http-message` and the INSERT, which
-  the seed uses there already. The succession index
-  (`fa_message_pairs_succession`,
-  `api/schema-postgres.ts:266-268`) refuses a
-  second genesis
-  with no lock and no migrations table of its own: of
-  two runners applying one migration, one commits and
-  the other is refused and rolls back, its DDL included,
-  and a failed step leaves the old fence and no document
-  (both measured, 18.6, on a successor; a genesis is the
-  same index's other case). Only the owner writes a
-  migration:
-  item 0f's insert policy refuses its path to `fa_api`
-  with one predicate, so a wire request cannot land
-  one, and a table's owner is exempt from its policies
-  (measured). After launch the fence is what changes —
-  the ledger store holds the table's DDL final — and
-  views,
-  policies, and grants hold no data, so a migration
-  rebuilds them whole and needs no path from one
-  fence to the next. Boot — `serve`, as `fa_api`,
-  where the marker gate runs today (`server/boot.ts:107`)
-  — does two small things. It asks what it holds itself
-  through the privilege functions, which answer with
-  catalog reads revoked (measured), and refuses to serve
-  if it can read `request` or the secrets columns,
-  update, delete, or
-  make temporary objects — the rights the owner
-  controls; the four superuser revokes it never
-  checks. And it reads the
-  `/migrations/` heads — a collection read — and
-  compares their names and digests with the migrations
-  its binary carries, refusing to serve on any
-  difference either way and naming it. The digest is of
-  text, so a landed migration's SQL is never edited: the
-  binary carries it verbatim, and a change is the next
-  migration. "The sets are equal" means an owner verb of
-  this exact build verified this database
-  and recorded it. The full check runs as `fa_owner`,
-  never at boot: it reads the live definition from the
-  catalog — `information_schema.columns`,
-  `pg_get_constraintdef`, `pg_get_indexdef`, the root
-  row, and item 0f's objects: the roles, `fa_api`'s
-  column grants, the helper view, the row
-  policies, and what PUBLIC holds —
-  compares it to what the binary's migrations, applied
-  in name order, declare, and
-  names the drift; walks every succession to name a
-  pair stamped before its predecessor and a
-  `supersedes` that names no row — none until the
-  eraser ships, and each one an erasure pair must name
-  after; and recomputes every root and every leaf the
-  owner can see, to name a pair whose digests no longer
-  match — a digest no reader recomputes is the dropped
-  `version` column again (the signed-ledger bullet). The
-  expected list lives beside the
-  DDL, and a digest lands only after the check passes, in
-  the same transaction, so every seed proves the list
-  current. Drift made by hand afterwards is the full
-  check's to find, not boot's (measured: the head reads
-  the same after a column is added by hand). A seed is
-  one transaction, so a failed seed leaves nothing and
-  the last-stamp
-  trick has no purpose; a seed refuses a database that
-  holds our table at all, since one lands it whole or not
-  at all. The full check is also a verb of its own,
-  `check`, which
-  changes nothing and exits nonzero on drift, because
-  item 6's restore drill must verify and never repair —
-  one check function with three callers: `seed`,
-  `migrate`, and `check` — and the drill runs
-  it instead of reading
-  the marker. Limits, named for the
-  table-migrations bullet: boot's
-  strict equality
-  refuses an old binary that restarts after the change,
-  which item 13's two processes must plan for; and a
-  large index cannot ride the one-transaction step —
-  built inside it, it holds `ShareLock` on the table
-  until commit, and `CREATE INDEX CONCURRENTLY` is
-  refused inside a transaction (measured). A migration's
-  document has succession like any other, so a rollback
-  can land as its DELETE head and a later system can
-  annotate it without rewriting it — that bullet's to
-  settle.
-  Today the root, the seed's one transaction, its
-  refusal of a database that holds our table, and the
-  index that refuses a second genesis exist, and boot
-  gates on
-  the marker row (`assertSchemaMarker`,
-  `server/postgres-gate.ts:67`, called at
-  `server/boot.ts:107`), and the seed's one transaction
-  writes `schema_marker` last
-  (`api/backend-postgres.ts:103-106`). The marker's
-  refusals name retired scripts: `MISSING_MARKER` says
-  `./postgres-seed` and `NO_ARGUMENTS` `server.mjs`
-  (`server/postgres-gate.ts:14-18`). The marker's close
-  also removes SCHEMA.md's decision 7 and its line in
-  the seed's account (SCHEMA.md:67, :191),
-  ARCHITECTURE.md:43-44, and the comments that name it
-  (`server/boot.ts:1-3`, `api/ledger-seed.ts:321-322`,
-  `api/db.ts:217`, `:231`). Follows item 0f.
 - **0i.** Wipe and reseed every live database onto the ledger
   store's table at the ledger's deploy. Nothing
   alters a database in place: the seed refuses one
   whose `fa_message_pairs` exists
-  (`server/seed.ts:101-128`), and a master-era database
-  — `message_pairs` and its `schema_marker` row — boots
-  this binary and fails every read, while the seed
-  meets its marker and rolls back (item 0h). So every
-  live ledger takes `./bin/postgres-wipe` then
-  `./bin/postgres-seed`, or the Render equivalents
-  through `./bin/deploy`, and with it arrive the exact-read
+  (`assertEmptyDatabase`, `server/seed.ts`), and boot
+  and the seed refuse a master-era database —
+  `message_pairs` and its `schema_marker` row — and one
+  a pre-0h ledger binary seeded, saying to wipe (item
+  0h). So the live ledger is wiped and reseeded by the
+  0i runbook
+  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
+  `## Runbook`): the operator creates the owner service,
+  a Docker cron job service on which every owner verb
+  runs as a one-off job; runs the host step,
+  `./bin/render-host-step TOKEN --commit SHA`; then the
+  one command, `./bin/deploy --render TOKEN --commit SHA
+  --postgres mock-data`, which wipes and seeds on the
+  owner service and deploys the web service at SHA.
+  With it arrive the exact-read
   shapes (Spec Decision 8: invitation `state` on the
   head, PII at `('/identities/<id>/', 'pii')`, token
   `name = jti`, no `/identity-tokens/`), which
@@ -564,7 +62,15 @@ code comments cite; specs and plans written before the
   index `fa_message_pairs_body`
   (`WHERE path = '/invitations/'`). Oracle: every live
   database has been wiped and reseeded after the ledger
-  store's landing, and holds `/migrations/0000-root`
+  store's landing, and holds `/migrations/0000-root`.
+  Each Render job start command — seed and wipe — is
+  `env FA_GIT_SHA=$RENDER_GIT_COMMIT
+  ./render-out/fusion-angle <verb>` (`OWNER_START`,
+  `bin/postgres-lib`), mapping the variable as the web
+  `CMD` does: the owner verbs run as one-off jobs on the
+  Render owner service, where `RENDER_GIT_COMMIT` is
+  present, and each refuses without a `FA_GIT_SHA` that
+  is the build.
 - **5.** A person's first sign-in — no page mints a
   credential: the seed does
   (`formSeedCredentialMessagePairs`,
@@ -589,8 +95,26 @@ code comments cite; specs and plans written before the
 - **6.** Operable — what a pilot tenant's data needs before it
   exists. A backup the operator has restored once:
   Render's schedule, a written restore drill, its
-  measured duration, and item 0h's full check passing
-  afterward. `fa_archiver` adds a backup no host
+  measured duration, and the full check passing
+  afterward, which this item builds: one owner read, as
+  `fa_owner`, that changes nothing and names catalog
+  drift against an expected literal beside the DDL,
+  every successor whose predecessor is missing or
+  stamped no earlier, and every leaf and `pair_hash`
+  that no longer recomputes, with a `check` verb that
+  exits nonzero on drift; "Table migrations" reuses it.
+  The check also covers the rights boot's privilege
+  gate (`assertServingPrivileges`) does not measure:
+  TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN on
+  `fa_message_pairs`; UPDATE and DELETE on
+  `fa_pii_deletes`, a simple view without
+  `security_invoker`, so a write through it runs as
+  `fa_owner`, past every row policy; BYPASSRLS; CREATE
+  on the schema or the database; and a SET-only
+  membership in `fa_owner` (INHERIT FALSE), which the
+  privilege functions do not count and `SET ROLE`
+  still reaches.
+  `fa_archiver` adds a backup no host
   owns (item 0f's principle): it holds SELECT on a view
   without the two fenced secrets columns, cannot log in,
   exports through `COPY`, and restores onto any Postgres
@@ -605,19 +129,22 @@ code comments cite; specs and plans written before the
   settles whether the archiver's view also applies item
   2's hiding rule, so an archive never holds removed PII.
   Cross-environment blocking, so
-  `./bin/deploy --render TOKEN --postgres mock-data` can
-  never wipe the tenant database from a laptop. No
-  connection reaches the database from outside its
-  host's private network — essential before launch. On
-  Render that is an emptied `ipAllowList`, which holds
-  `0.0.0.0/0` today; the brainstorm confirms an empty
-  list refuses every outside address and leaves the
-  private network alone. Nothing of ours needs the
+  `./bin/deploy --render TOKEN --commit SHA --postgres
+  mock-data` can never wipe the tenant database from a
+  laptop. No connection reaches the database from
+  outside its host's private network — essential before
+  launch. On Render that is an empty `ipAllowList`,
+  which the operator has emptied (external access is
+  closed); the brainstorm confirms an empty list
+  refuses every outside address and leaves the private
+  network alone. Nothing of ours needs the
   outside door: on Render, seed and wipe already run as
-  jobs inside it (`bin/postgres-seed:168-171`,
-  `bin/postgres-wipe:127-130`). Item 0f refuses a foreign
-  login — one that belongs to none of our roles — and
-  this keeps the port out of its reach. Error logs as
+  one-off jobs inside it, on the owner service, a cron
+  job service that alone holds an `fa_owner` member's
+  URL (`run_owner_job`, `bin/postgres-lib`). Item 0f
+  refuses a foreign login — one that belongs to none of
+  our roles — and this keeps the port out of its
+  reach. Error logs as
   one JSON object per line, as the request log already
   is (`server/http-server.ts:597-626`):
   `api/api.ts:362-369` ('fence read failed') and
@@ -641,7 +168,7 @@ code comments cite; specs and plans written before the
   whose bare `catch` drops the error itself
   (`server/http-server.ts:813-817`). An alert when
   `/status` is not 200 or the error rate rises.
-  `TRUSTED_PROXY_HOPS` set to Render's real hop
+  `FA_TRUSTED_PROXY_HOPS` set to Render's real hop
   count. Item 4 shipped. Includes: the throttle seam
   — a global cap if the hops are wrong, refresh and
   exchange unlimited (`tests/http-throttle.test.ts`).
@@ -656,7 +183,13 @@ code comments cite; specs and plans written before the
   since keys on the membership body would hide that
   membership's whole history), its validator, derive,
   seed, the roster and detail reads, and the Members
-  page's edit. One profile still rides the identity
+  page's edit. The membership read omits
+  `organization_name` and `invited_by_name`; restoring
+  them is a read scoped to the relationship, and that
+  read does not exist. Organization-nest invitation
+  reads already join `invitee_name` and
+  `invitee_email` from live PII
+  (`api/invitations-domain.ts:500-531`). One profile still rides the identity
   (`HumanProfile`, `shared/types.ts:710`; `profileOf`,
   `client/members.ts:88-101`), and the roster reports a
   seat with none as `{ present: false }`
@@ -667,7 +200,7 @@ code comments cite; specs and plans written before the
   memberships read it, and replaces the roster's
   absent profile with the read.
 - **9.** The bell reaches the browser — every write already
-  `pg_notify`s `fusion_events` with a scoped
+  `pg_notify`s `fa_events` with a scoped
   `NotificationEvent` (`shared/notifications.ts`;
   `notifyPayload`, `api/advisory-lock.ts:17-26`, 8000-byte
   cap with a `full` fallback) and nothing LISTENs, so a
@@ -1596,7 +1129,7 @@ Off the critical path; each with its oracle.
   `2026-09-23-message-plane-design.md:871-875`) — so
   the brainstorm settles whether erasure reaches it.
   Oracle: `tests/api-pii-tombstone.test.ts`
-  'erased PII remains in superseded pairs; login is 401'
+  'deleted PII remains in superseded pairs; login is 401'
   inverted for the erased pairs, and each erased
   document's one remaining pair is its tombstone.
 - The reporter — `fa_reporter`, named in product-path
@@ -1630,8 +1163,8 @@ Off the critical path; each with its oracle.
   hashes'), and a hash nothing recomputes proves
   nothing
   (`docs/superpowers/specs/2026-08-24-etag-is-the-pair-id-design.md`).
-  Item 0h's full check is the first reader; signing is
-  what remains after it.
+  Item 6's full check will be the first reader; signing
+  is what remains after it.
 - A pure-TypeScript scrypt would retire the last
   product-process `node:` import
   (`server/scrypt-hash.ts`). Measured at
@@ -2486,10 +2019,11 @@ Off the critical path; each with its oracle.
     AI edit (G41) — Layer 1, a spy on `ctx.POST` during
     `putHumanMember`/`putAIMember`; the cited tests prove
     the PUT lands, never that POST stays silent
-  - The Erase PII button present for a person and absent
-    for a service (G45) — Layer 1; neither
-    `presenter-identity-detail.test.ts` fixture asserts
-    `#identity-erase-btn` either way
+  - The Remove PII button absent for a service (G45) —
+    Layer 1; `presenter-identity-detail.test.ts` asserts
+    its presence for a person ('a person with PII offers
+    Remove PII, never erase'), but no service fixture
+    asserts `#identity-remove-btn` absent
   - The sent invitation row's "Invited {date}" sub-line
     (`buildSentRow`,
     `web-app/app/presenters/invitation-list.ts:76`) and
@@ -2677,29 +2211,71 @@ Off the critical path; each with its oracle.
 - SP-6 sign-up (`web-app/auth/index.ts:642-655`)
 - Billing (`web-app/billing/`)
 - Table migrations — wait on their trigger: the ledger
-  store holds the table's DDL final, and item 0h ships
-  everything a change to the fence needs. Activates on the
-  first change to the table once a tenant's data exists
-  and a wipe is no longer possible. Item 0h builds the
-  pieces (measured): a migration is the genesis of
-  its own document in `/migrations/`, named for what it
-  does behind a four-digit order after the root,
-  landed by `migrate` with its SQL the `request` and
-  its digest the `response`; names order migrations and
-  the succession index refuses a second runner, with no lock
-  and no migrations table of its own; and the DDL and the
-  genesis commit or roll back together. What is missing
-  is only the table steps themselves, and whether a
-  rollback lands as the migration's DELETE head or as a
-  migration of its own — never a rewind. Named limits: a
-  large index
-  cannot ride the one-transaction step and needs two,
-  build then record; boot's strict equality needs a
-  declared set of digests once item 13 runs two processes;
-  and pairs are hashed and never rewritten, so a new
+  store holds the table's DDL final, and wipe and reseed
+  stays the only upgrade until this lands (the
+  operator's ruling, 2026-11-21). Activates on the first
+  change to the table or the fence once a tenant's data
+  exists and a wipe is no longer possible. Each migration
+  is a document in `/migrations/` like any other —
+  canonical form, hash tree, succession index, head
+  read — named for what it does behind a four-digit
+  order after `0000-root` (`api/ledger-root.ts`),
+  starting with `0001-bootstrap`, the whole definition.
+  A migration is a name and an ordered list of steps,
+  and one runner both executes the steps and forms the
+  receipt (the steps' texts joined as `POSTGRES_SCHEMA`
+  joins), so the receipt cannot drift from what ran;
+  seed and `ensureTable` run every step through it. The
+  request is a genesis PUT `fa_owner` writes — the nil
+  latch, `if-none-match: *`, `content-type:
+  application/sql` (RFC 6922), `user-agent:
+  fusion-angle/<sha>` (item 0g's `userAgentOf`) — with
+  the receipt as body; the response is the root's 201
+  shape with `sha256` hex of the receipt (the root's is
+  the digest of zero bytes). Nothing executes SQL read
+  from the ledger. The seed runs every migration's
+  steps, its data, the full check, then each genesis, in
+  one transaction; `migrate` applies the missing suffix
+  of the binary's list in one owner transaction checked
+  against the binary's final definition (identical to
+  per-migration transactions when one behind;
+  per-migration expected definitions are the later
+  option), refuses a gap, an unknown head, a changed
+  digest, or a missing bootstrap, and treats any outcome
+  but `land` — 23505 or `stale` — as a refusal: the
+  loser exits 1, a rerun exits 0. Item 0f's insert
+  policy narrows so `fa_api` cannot insert at
+  `/migrations/`. Boot compares the `/migrations/`
+  heads' names and digests with the binary's, refusing
+  on any difference. The full check item 6 builds, with
+  its `check` verb, gains `seed` and `migrate` as
+  callers; it compares the live catalog (columns,
+  constraint, index, function, and view definitions, row
+  policies, `fa_` product roles that cannot log in, ACLs
+  entry by entry through `aclexplode` minus owner
+  entries and grantors, with the schema name normalized
+  and `search_path` pinned per owner transaction) with
+  an expected literal beside the DDL; walks every
+  successor for a missing predecessor or a stamp not
+  later than it; and recomputes every leaf and
+  `pair_hash`. Drift rides one error, `ledger drift: …`.
+  A memory test pins each landed migration's digest as a
+  literal. The expected text is Postgres's normalized
+  output, version sensitive: compose runs 18.7, Render
+  18.4. The long-form design is in the history of
+  `docs/superpowers/specs/ledger-migrations-design.md`,
+  at the commit "Settle migrate's one transaction and
+  owner jobs".
+  Still open: whether a rollback lands as the
+  migration's DELETE head or as a migration of its own —
+  never a rewind. Named limits: a large index cannot
+  ride the one-transaction step and needs two, build
+  then record; boot's strict equality needs a declared
+  set of digests once item 13 runs two processes; and
+  pairs are hashed and never rewritten, so a new
   envelope column sits outside every old `pair_hash`.
-  Never a route that executes a body's SQL (item 0h). The
-  scripture names this gap among its unwritten scrolls.
+  The scripture names this gap among its unwritten
+  scrolls.
   Oracle: a Postgres test starts two runners on one
   migration and finds one document, one set of changes,
   and the loser's DDL gone; a second applies a table step
@@ -2795,7 +2371,7 @@ Off the critical path; each with its oracle.
   35-36`; examination report). Oracle: the sort
   helper takes the same string the keyed path does;
   a missing stamp throws
-- Roster map mints `{ erased: true }` before the PII
+- Roster map mints `{ deleted: true }` before the PII
   fill. `buildHumanMemberMap` plants a tombstone on
   every seat (`client/members.ts:128`);
   `getHumanMemberMap` then overwrites it: a sentinel
@@ -3001,25 +2577,24 @@ Off the critical path; each with its oracle.
   walks the ids the suite stores and fails when
   `isIdentifier` rejects one, with named exceptions
   for display names and search text.
-- The code's word `erased` becomes `deleted`: this is an
-  HTTP application, and the state it names is a DELETE
-  head at `identities/:id/pii`. Its own change: the PII
-  union's discriminant (`shared/types.ts:647-656`) and
-  the stem `eras`, any case: 78 occurrences in 16
-  product files under `api/`, `client/`, `server/`,
-  `shared/`, and `web-app/`, and 83 in 15 test files,
-  type-erasure words among them (`erasable`,
-  `api/document-family.ts:34`, `:155`,
-  `api/routes.ts:338`), so the sweep works from a word
-  list, never the bare stem. It is a field, never a
-  column, and touches no stored byte — the client
-  builds the flag from a 404, 410, or 403
-  (`client/identities.ts:140-146`) — so it has
-  no deadline. The page keeps "removed" (product-path
-  item 0f) until the eraser ships; the code speaks HTTP.
-  Oracle: the word list's terms appear in `api/`,
-  `client/`, `server/`, `shared/`, and `web-app/` only
-  where the eraser bullet's own words do.
+- The code's word `erased` became `deleted` with the
+  ledger fence (the PII union's discriminant, every
+  identifier, comment, and test name), and the page says
+  "removed"; this is an HTTP application, and the state
+  is a DELETE head at `identities/:id/pii`. The stem's
+  other words remain: `erase` (`client/identities.ts:162`)
+  and `erasure` in comments
+  (`api/derive-identity-spine.ts:97`, `:131`, `:175`,
+  `:198`, `:429`; `client/invitations.ts:76`;
+  `shared/types.ts:1395`), and test names and locals
+  under `tests/`. Type-erasure words (`erasable`,
+  `api/document-family.ts:38`, `:160`,
+  `api/routes.ts:358`) stay, so the sweep works from a
+  word list, never the bare stem. It touches no stored
+  byte, so it has no deadline. Oracle: the word list's
+  terms appear in `api/`, `client/`, `server/`,
+  `shared/`, and `web-app/` only where the eraser
+  bullet's own words do.
 - Collection reads call
   `db.messagePairs.getCollectionHeadPairs` directly —
   `api/derive-identity-tokens.ts:121`,
@@ -3458,7 +3033,7 @@ Off the critical path; each with its oracle.
   lock (`api/postgres-client.ts:66-79`). The
   comment that says it does is the absent-code
   bullet's. `## Sequencing` still hands this
-  report's findings to 0f, 6, 9, 11, and 13. Mark
+  report's findings to 6, 9, 11, and 13. Mark
   the report historical, or revise the names and
   drop the locks that left; a finding the code
   still matches, the head read's method filter
@@ -4044,21 +3619,25 @@ Off the critical path; each with its oracle.
 
 - The examination report
   (`docs/superpowers/specs/2026-09-15-one-table-examined-report.md`)
-  → 0f, 6, 9, 11, 13 (its findings are their oracles).
-- 0f → 5 (its link token is a secret at rest: item 0f
-  fences it)
+  → 6, 9, 11, 13 (its findings are their oracles).
 - 0d is shipped: an organization's admin stops at its
   own identities. 0i remains the wipe
-- 0e → 0f → 0g → 0h → 0i, one deploy: names first, so
+- 0i, one deploy, on the `fa_` names
+  (docs/superpowers/specs/fa-prefix-design.md) and
+  the fence (docs/superpowers/specs/ledger-fence-design.md):
+  names first, so
   operators rename once and item 0f's verbs read
-  `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`, which
-  item 0h's migration documents name in their
-  `user-agent`; the migrations; then the wipe and
-  reseed that land them together
+  `FA_POSTGRES_URL`; the fence; `FA_GIT_SHA`
+  (shipped); the marker retired and boot's gates
+  (shipped); then the wipe and reseed that land them
+  together
 - 6 → 13 (item 4 shipped: health, then per process)
-- 0h, 0i → 14 (the member kinds move storage, so item
-  0h's migrations carry it and item 0i's wipe and
-  reseed have already landed)
+- 0i → 14 (the member kinds move storage, and item 0i's
+  wipe and reseed have already landed the ledger store
+  that move rides; a storage move after a tenant's data
+  exists waits on "Table migrations")
+- 6 → Table migrations (item 6 builds the full check
+  that "Table migrations" reuses)
 - 7 → 11, 12 (the designer roster and AI seats read the
   profile)
 - 9 → 10 → 11 → 11a → 12 (the bell, then chats, then
@@ -4066,9 +3645,9 @@ Off the critical path; each with its oracle.
   the worker)
 - Items 6, 9, and 13, and the later-work XSS and
   physical-erasure bullets, close KNOWN seams (the
-  erasure bullet "Erased PII persists as superseded
-  pairs") — the closer removes the
-  ARCHITECTURE.md bullet and this file's line in one
+  erasure bullet "Removed PII persists as superseded
+  pairs in the owner-only ledger") — the closer removes
+  the ARCHITECTURE.md bullet and this file's line in one
   commit; item 0f rewords two and closes none
 - The claim-expiry event, succeeding
   `isClaimUnlapsedAt`'s request-stamp judgment, lands

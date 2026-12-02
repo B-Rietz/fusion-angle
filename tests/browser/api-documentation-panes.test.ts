@@ -8,6 +8,7 @@ import {
 } from '../fixtures/api-documentation-pane.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 // An example exchange's request and response: side by side
 // in panes of one height from SIDE_BY_SIDE_WIDTH up, each
@@ -43,7 +44,7 @@ async function eachExchange(
     widths: readonly number[],
     body: (page: Page, hash: string, width: number) => Promise<void>,
 ): Promise<void> {
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         for (const width of widths) {
             for (const hash of hashes) {

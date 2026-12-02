@@ -25,6 +25,7 @@ import {
 import {
     seedAdminSchema,
 } from './test-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 import {
     generateIdentifier,
     isIdentifier,
@@ -67,8 +68,8 @@ Deno.test(
         const map = await getHumanMemberMap(ctx);
         assert(map.has(u1));
         const pii = map.get(u1)?.pii();
-        assert(pii !== undefined && !pii.erased);
-        if (pii !== undefined && !pii.erased) {
+        assert(pii !== undefined && !pii.deleted);
+        if (pii !== undefined && !pii.deleted) {
             assertStrictEquals(pii.name, 'Alice Adams');
         }
         assertStrictEquals(
@@ -155,7 +156,7 @@ Deno.test(
         await ctx.DELETE(pii);
         const line = '\noperation-id: '
             + ctx.operationId;
-        const rows = (await db.messagePairs.getAll())
+        const rows = (await ownerPairsOf(db))
             .filter((row) => row.request.includes(pii));
         assertStrictEquals(rows.length, 2);
         for (const row of rows) {

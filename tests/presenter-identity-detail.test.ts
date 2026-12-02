@@ -86,7 +86,7 @@ function personPresenter(
             id: 'pnXmXrxOWayANgDLdCjuBw', kind: 'person',
         }),
         pii: {
-            erased: false,
+            deleted: false,
             name: 'Ada Lovelace',
             email: 'ada@example.com',
             phone: '555-0100',
@@ -138,7 +138,22 @@ Deno.test(
 );
 
 Deno.test(
-    'erased person shows IDENTITY_WITHOUT_PII_NAME and the'
+    'a person with PII offers Remove PII, never erase',
+    () => {
+        const rec = makeRecordingContainer();
+        personPresenter().renderShell(rec.container);
+        const out = rec.allHtml();
+        assertMatch(
+            out,
+            /data-identity-action="remove">\s*Remove PII\s*</,
+        );
+        const text = out.replace(/<[^>]*>/g, ' ');
+        assertNotMatch(text, /eras/i);
+    },
+);
+
+Deno.test(
+    'deleted person shows IDENTITY_WITHOUT_PII_NAME and the'
     + ' absent marker for the blanked fields',
     () => {
         const rec = makeRecordingContainer();
@@ -146,7 +161,7 @@ Deno.test(
             identity: new Identity({
                 id: 'prBESZPjJDiuXCeZLmbiVw', kind: 'person',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: { named: false },
             registration: { registered: false as const },
         }).renderShell(rec.container);
@@ -167,7 +182,7 @@ Deno.test(
             identity: new Identity({
                 id: 'syWUUcdBSbBgMwBiCrgbDw', kind: 'service',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: {
                 named: true, name: 'Grok 4.3',
                 detail: 'Fast reasoning model',
@@ -201,7 +216,7 @@ Deno.test(
                 id: 'BhdhBLQPyktOCbdJzGsggg',
                 kind: 'service',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: { named: false },
             registration: { registered: false as const },
         }).renderShell(rec.container);
@@ -227,7 +242,7 @@ Deno.test(
             identity: new Identity({
                 id: 'syWUUcdBSbBgMwBiCrgbDw', kind: 'service',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: { named: true, name: 'Robo',
                 detail: 'bot' },
             registration: { registered: false },
@@ -247,7 +262,7 @@ Deno.test(
             identity: new Identity({
                 id: 'syWUUcdBSbBgMwBiCrgbDw', kind: 'service',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: { named: true, name: 'Robo',
                 detail: 'bot' },
             registration: {
@@ -328,7 +343,7 @@ Deno.test(
                 id: 'syWUUcdBSbBgMwBiCrgbDw',
                 kind: 'service',
             }),
-            pii: { erased: true },
+            pii: { deleted: true },
             service: { named: false },
             registration: {
                 registered: false as const,

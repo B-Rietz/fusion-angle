@@ -36,7 +36,8 @@ function bytesOf(text: string): Uint8Array {
     return Octets.fromLatin1(text).asBytes();
 }
 
-function bytesOfHex(hex: string): Uint8Array {
+// Hex digits as the bytes they spell, two digits a byte.
+export function bytesOfHex(hex: string): Uint8Array {
     const out = new Uint8Array(hex.length / 2);
     for (let i = 0; i < out.length; i++) {
         out[i] = Number.parseInt(
@@ -120,5 +121,28 @@ export async function ledgerFields(
         response_secrets: responseSecrets,
         response_secrets_hash: responseSecretsHash,
         pair_hash: pairHash,
+    };
+}
+
+// A whole row placed at path and name, landed at
+// response_at: an empty PUT by one requester in one
+// operation. For tests of the storage seam, which care
+// where a row sits, never what it says.
+export async function placedPair(place: {
+    readonly id: string,
+    readonly path: string,
+    readonly name: string,
+    readonly response_at: string,
+}): Promise<MessagePairEntity> {
+    return {
+        id: place.id,
+        ...await ledgerFields({
+            ...place,
+            requester_identity_id: 'XXZruirZyAOoRpNxaDnpSA',
+            method: 'PUT',
+            request: '',
+            response: '',
+            operation_id: '0123456789ABCDEFGHIJKw',
+        }),
     };
 }

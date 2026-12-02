@@ -1,7 +1,7 @@
-import type { Id, MessagePairEntity } from
+import type { Id } from
     '../shared/types.ts';
 import { EntityNotFoundError, RetiredEntityError } from './db.ts';
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import {
     envelopeOf,
     placedLines,
@@ -47,7 +47,7 @@ export type Lifecycle = 'state' | 'stateless';
 export type HeadSelection =
     | {
         readonly kind: 'document',
-        readonly head: MessagePairEntity,
+        readonly head: VisiblePair,
         readonly lifecycle: Lifecycle,
         readonly table: string,
         readonly id: Id,
@@ -55,16 +55,16 @@ export type HeadSelection =
     }
     | {
         readonly kind: 'collection',
-        readonly heads: readonly MessagePairEntity[],
+        readonly heads: readonly VisiblePair[],
         readonly lifecycle: Lifecycle,
         readonly reader: Reader,
     }
     | {
         readonly kind: 'version',
-        readonly head: MessagePairEntity,
+        readonly head: VisiblePair,
         // The PUT the tag names at this document;
         // undefined when the tag names no PUT here.
-        readonly pair: MessagePairEntity | undefined,
+        readonly pair: VisiblePair | undefined,
         readonly lifecycle: Lifecycle,
         readonly table: string,
         readonly id: Id,
@@ -73,10 +73,10 @@ export type HeadSelection =
     }
     | {
         readonly kind: 'versions',
-        readonly head: MessagePairEntity,
+        readonly head: VisiblePair,
         // Every PUT, in the history's (response_at, id)
         // order: oldest first.
-        readonly pairs: readonly MessagePairEntity[],
+        readonly pairs: readonly VisiblePair[],
         readonly lifecycle: Lifecycle,
         readonly table: string,
         readonly id: Id,
@@ -95,17 +95,17 @@ export type HeadSelection =
 // answers at, served as its content-location (RFC 9110
 // §8.7). A deleted head is dropped.
 export interface MixedPart {
-    readonly head: MessagePairEntity;
+    readonly head: VisiblePair;
     readonly lifecycle: Lifecycle;
     readonly reader: Reader;
     readonly location: string;
 }
 
 // A head served whole needs no reader of its own: the
-// credential, the instance, and the work order's event
-// values are the only projections.
+// instance and the work order's event values are the only
+// projections.
 export function wholeHeadSelection(
-    head: MessagePairEntity,
+    head: VisiblePair,
     lifecycle: Lifecycle,
     table: string,
     id: Id,
@@ -117,7 +117,7 @@ export function wholeHeadSelection(
 }
 
 export function wholeCollectionSelection(
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
     lifecycle: Lifecycle,
 ): Extract<HeadSelection, { kind: 'collection' }> {
     return {
@@ -164,13 +164,13 @@ async function writtenDocument(
     name: string,
     miss: () => Promise<never>,
 ): Promise<{
-    readonly head: MessagePairEntity,
-    readonly pairs: readonly MessagePairEntity[],
+    readonly head: VisiblePair,
+    readonly pairs: readonly VisiblePair[],
 }> {
     const history = await db.messagePairs
         .getDocumentHistory(prefix, name);
-    const pairs: MessagePairEntity[] = [];
-    let head: MessagePairEntity | undefined;
+    const pairs: VisiblePair[] = [];
+    let head: VisiblePair | undefined;
     for (const pair of history) {
         if (pair.method === 'PUT') {
             pairs.push(pair);
@@ -219,7 +219,7 @@ export async function selectVersionAt(
     const read = await writtenDocument(
         db, prefix, name, miss,
     );
-    let named: MessagePairEntity | undefined;
+    let named: VisiblePair | undefined;
     for (const pair of read.pairs) {
         if (pair.id === tag) {
             named = pair;
@@ -239,7 +239,7 @@ export async function selectVersionAt(
 }
 
 export function isDeletedHead(
-    head: MessagePairEntity,
+    head: VisiblePair,
     lifecycle: Lifecycle,
 ): boolean {
     return head.method === 'DELETE'
@@ -258,7 +258,7 @@ export function matchingCollection(
     text: string,
     fieldsOf: (
         body: Record<string, unknown>,
-        head: MessagePairEntity,
+        head: VisiblePair,
     ) => readonly string[],
 ): HeadSelection {
     if (selection.kind !== 'collection') {
@@ -280,7 +280,7 @@ export function matchingCollection(
 // `state`, so a stored head lacking it is the store's bug,
 // never the reader's request: it names the head and fails
 // the request, as a stored message with no status line does.
-function storedStateOf(head: MessagePairEntity): string {
+function storedStateOf(head: VisiblePair): string {
     const state = bodyOf(head.response)['state'];
     if (typeof state !== 'string') {
         throw new Error(

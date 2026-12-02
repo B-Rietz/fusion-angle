@@ -44,10 +44,6 @@ CREATE TABLE IF NOT EXISTS fa_message_pairs (
         CHECK (octet_length(pair_hash) = 32)
 );
 
-CREATE TABLE IF NOT EXISTS schema_marker (
-    "only" boolean PRIMARY KEY CHECK ("only")
-);
-
 CREATE OR REPLACE FUNCTION fa_imf_fixdate(
     stamp timestamptz
 )

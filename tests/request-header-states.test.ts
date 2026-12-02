@@ -246,14 +246,15 @@ async function authorizeWorld(): Promise<World> {
         phone: '555-0100',
         bio: 'demo user',
     });
+    const phc = await testHashPassword(PASSWORD);
     await seedIdentityCredential(
         db, IDENTITY, generateIdentifier(), {
             identity_id: IDENTITY,
             kind: 'password',
             status: 'set',
-            secret: await testHashPassword(PASSWORD),
             at: '2026-06-03T00:00:00.000000Z',
         },
+        phc,
     );
     await seedRootAdmin(db);
     return {

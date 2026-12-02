@@ -86,6 +86,7 @@ import { seedSeat } from './root-admin-fixture.ts';
 import { generateIdentifier } from
     '../shared/identifier.ts';
 import { framedRequest } from './http-fixtures.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 const AT = '2026-01-01T00:00:00.000000Z';
 const PAST_EXPIRES = '2026-01-02T00:00:00.000000Z';
@@ -393,7 +394,7 @@ function itemRequests(
 // Session B), not a raw db.identityPii.delete: the enrichment
 // joins below now read deriveIdentityPiiRows (the message
 // ledger), so a raw row delete leaves the slot's message pair
-// intact and the "erased" identity would still show up in the
+// intact and the "deleted" identity would still show up in the
 // derived read. The live DELETE appends a bodyless
 // tombstone pair, matching what an actual erasure does.
 // `actor` is the caller (self or admin);
@@ -558,7 +559,7 @@ Deno.test('the invitee reads their own pending invitation',
     assertStrictEquals(stark.state, 'accepted');
 }));
 
-Deno.test('the view omits the inviter name when PII is erased',
+Deno.test('the view omits the inviter name when PII is deleted',
 () => withLocalStorageAsync(freshStorage(), async () => {
     const { db } = await ctxFor('XXZruirZyAOoRpNxaDnpSA'
         , 'BBjWJsjYIDkTRKIIPrzWRw');
@@ -877,7 +878,7 @@ Deno.test('getSentInvitations reads ?state=declined',
         return inner(request);
     };
     const ctx = createAppClient(createHttpFacade(
-        IN_PROCESS_ORIGIN, recording,
+        IN_PROCESS_ORIGIN, recording, TEST_GIT_SHA,
     )).requestContext(await organizationToken(
         'XXZruirZyAOoRpNxaDnpSA',
         'BBjWJsjYIDkTRKIIPrzWRw',
@@ -976,7 +977,7 @@ Deno.test(
     assertStrictEquals(parts.length, 1);
 }));
 
-Deno.test('the sent view omits the email when PII is erased',
+Deno.test('the sent view omits the email when PII is deleted',
 () => withLocalStorageAsync(freshStorage(), async () => {
     const { db } = await ctxFor('XXZruirZyAOoRpNxaDnpSA'
         , 'BBjWJsjYIDkTRKIIPrzWRw');

@@ -1,8 +1,7 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import { missedReadError } from './derive-states.ts';
 import type {
     Id,
-    MessagePairEntity,
 } from '../shared/types.ts';
 import { pickString, pickNumber } from './validators.ts';
 import {
@@ -56,7 +55,7 @@ export async function recordTypeHeadFor(
     db: DbAdapter,
     organization: Id,
     id: Id,
-): Promise<MessagePairEntity> {
+): Promise<VisiblePair> {
     const prefix = recordTypesUriPrefix(organization);
     const head = await messageStore(db).getDocumentHead(
         prefix, id,

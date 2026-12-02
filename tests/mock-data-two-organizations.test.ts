@@ -53,6 +53,7 @@ import { SYSTEM_MEMBER_ID } from '../shared/types.ts';
 import { buildIdeas } from '../api/mock-data/ideas.ts';
 import { assignOrganization } from
     '../api/mock-data/seed-constants.ts';
+import { credentialVerifierOf } from './identity-fixtures.ts';
 import { seededMockDb } from './mock-seed.ts';
 import {
     framedRequest,
@@ -559,10 +560,9 @@ async () => {
         const row = rows.find(r => r.kind === 'password');
         if (!row) continue;
         passwordCount += 1;
-        assertMatch(
-            row.secret,
-            /^\$pbkdf2-sha256\$i=1\$/,
-        );
+        const verifier = await credentialVerifierOf(db, id, row.id);
+        assert(verifier !== null, 'no verifier for ' + id);
+        assertMatch(verifier, /^\$pbkdf2-sha256\$i=1\$/);
     }
     assert(
         passwordCount >= 2,

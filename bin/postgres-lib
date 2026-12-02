@@ -1,14 +1,42 @@
-# Shared Render/local helpers for postgres-seed
-# and postgres-wipe. Source me; do not exec.
+# Shared Render/local helpers for ./bin/deploy, postgres-seed,
+# postgres-wipe, and render-host-step. Source me; do not exec.
+
+# Sourcing scopes the Render key. A script holds TOKEN in
+# RENDER_TOKEN, never exported, and an ambient RENDER_API_KEY
+# is unset, so no child (git, curl, deno) inherits a key;
+# render() hands it to the render CLI alone, through the
+# variable the CLI reads, and no command line carries it.
+export -n RENDER_TOKEN
+unset RENDER_API_KEY
+render() {
+    RENDER_API_KEY="$RENDER_TOKEN" command render "$@"
+}
 
 WIPE_TIMEOUT_SEC=120
 REVEAL_TIMEOUT_SEC=180
+# A deploy builds the image, then Render gives a web
+# service's new instances up to 15 minutes to turn healthy
+# before it cancels the deploy (render.com/docs/health-checks).
+DEPLOY_TIMEOUT_SEC=1800
 POLL_SEC=5
+# Render may serve a finished job's last lines late: a job's
+# log is read at most JOB_LOG_READS times, JOB_LOG_POLL_SEC
+# apart, until the line that ends it arrives.
+JOB_LOG_READS=12
+JOB_LOG_POLL_SEC=5
+# The seed's `seeded` line, written after its commit.
+ROOT_LINE_MARK='"root":"/migrations/0000-root"'
 REVEAL_HEADER='Save your demo sign-ins — shown once; copy them now.'
 DASHBOARD_KEYS='https://dashboard.render.com/u/settings?add-api-key'
+# Single-quoted, so the local shell never expands it:
+# Render expands $RENDER_GIT_COMMIT inside the job, and the
+# verb proves it against the build it runs.
+OWNER_START='env FA_GIT_SHA=$RENDER_GIT_COMMIT ./render-out/fusion-angle'
 
+# type -P: render() above would pass `command -v` without
+# the CLI.
 assert_render_cli() {
-    if ! command -v render >/dev/null; then
+    if ! type -P render >/dev/null; then
         echo "Error: render is required" >&2
         exit 1
     fi
@@ -49,19 +77,10 @@ assert_render_cli() {
         - "$yaml"
 }
 
-start_rfc3339() {
-    if date -u -v-5S +'%Y-%m-%dT%H:%M:%SZ' \
-        >/dev/null 2>&1; then
-        date -u -v-5S +'%Y-%m-%dT%H:%M:%SZ'
-        return
-    fi
-    date -u -d '5 seconds ago' \
-        +'%Y-%m-%dT%H:%M:%SZ'
-}
-
 # Flatten CLI log JSON to one text line per
-# message, splitting each message on \n.
-# STOP if no message field can be found.
+# message, splitting each message on \n; no
+# message yet writes an empty file. STOP if the
+# log is not JSON.
 flatten_render_logs() {
     local src="$1"
     local dest="$2"
@@ -115,12 +134,6 @@ flatten_render_logs() {
             }
         }
         walk(data);
-        if (messages.length === 0) {
-            Deno.stderr.writeSync(enc.encode(
-                "Error: log messages missing\n",
-            ));
-            Deno.exit(1);
-        }
         const lines = [];
         for (const message of messages) {
             for (const line of message.split("\n")) {
@@ -199,18 +212,22 @@ job_id_from() {
         - "$file" "$label"
 }
 
+# job_status_from_list FILE JOB_ID LABEL SERVICE_ID: the
+# job's status in a jobs list of the service; nothing when the
+# list does not hold it yet.
 job_status_from_list() {
     local file="$1"
     local job_id="$2"
+    local label="$3"
+    local service_id="$4"
     printf '%s' '
         const enc = new TextEncoder();
-        const cannotPoll =
-            "Error: render jobs get is not a CLI "
-            + "verb; list cannot poll\n";
         function failPoll() {
-            Deno.stderr.writeSync(
-                enc.encode(cannotPoll),
-            );
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + Deno.args[2] + " job " + Deno.args[1]
+                + " list on " + Deno.args[3]
+                + " is not readable\n",
+            ));
             Deno.exit(1);
         }
         let json;
@@ -256,22 +273,144 @@ job_status_from_list() {
         }
         Deno.exit(0);
     ' | deno run --frozen --allow-read="$file" \
-        - "$file" "$job_id"
+        - "$file" "$job_id" "$label" "$service_id"
 }
 
+# job_created_at_from FILE LABEL JOB_ID: when Render created
+# the job, from its create answer, to the second (rounded
+# down), so Render's clock opens the job's log window.
+job_created_at_from() {
+    local file="$1"
+    local label="$2"
+    local job_id="$3"
+    printf '%s' '
+        const enc = new TextEncoder();
+        function fail() {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + Deno.args[1] + " job " + Deno.args[2]
+                + " create answer has no createdAt\n",
+            ));
+            Deno.exit(1);
+        }
+        let json;
+        try {
+            json = JSON.parse(
+                Deno.readTextFileSync(Deno.args[0]),
+            );
+        } catch {
+            fail();
+        }
+        const job = json && json.job
+            && typeof json.job === "object"
+            ? json.job
+            : json;
+        const at = job && job.createdAt;
+        const RFC3339 = new RegExp(
+            "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
+            + ":[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+        );
+        if (typeof at !== "string" || !RFC3339.test(at)) {
+            fail();
+        }
+        const ms = Date.parse(at);
+        if (!Number.isFinite(ms)) {
+            fail();
+        }
+        const MS_PER_SEC = 1000;
+        const second = new Date(
+            Math.floor(ms / MS_PER_SEC) * MS_PER_SEC,
+        ).toISOString();
+        Deno.stdout.writeSync(enc.encode(
+            second.replace(".000Z", "Z"),
+        ));
+    ' | deno run --frozen --allow-read="$file" \
+        - "$file" "$label" "$job_id"
+}
+
+# job_log_failed LABEL JOB_ID: after a line naming what went
+# wrong with a succeeded job's log, say what the success means
+# and where the job's own lines are, then exit 1.
+job_log_failed() {
+    echo "Error: $1 job $2 succeeded and may have committed;" \
+        "read everything it printed, any sign-ins included," \
+        "in its log in the Render dashboard" >&2
+    exit 1
+}
+
+# read_job_log LABEL JOB_ID CREATED MARK DEST: the succeeded
+# job's log, one line per message, in DEST once a line holds
+# MARK. CREATED is the job's create answer: the window opens
+# at the job's creation by Render's clock.
+read_job_log() {
+    local label="$1"
+    local job_id="$2"
+    local created="$3"
+    local mark="$4"
+    local dest="$5"
+    local start
+    if ! start=$(job_created_at_from "$created" "$label" \
+        "$job_id"); then
+        job_log_failed "$label" "$job_id"
+    fi
+    local reads=1
+    local found
+    while true; do
+        if ! render logs --resources "$job_id" \
+            --start "$start" \
+            --direction forward --limit 100 \
+            -o json > "${dest}.json"; then
+            echo "Error: ${label} job ${job_id} logs failed" >&2
+            job_log_failed "$label" "$job_id"
+        fi
+        if ! flatten_render_logs "${dest}.json" "$dest"; then
+            echo "Error: ${label} job ${job_id} log" \
+                "unreadable" >&2
+            job_log_failed "$label" "$job_id"
+        fi
+        found=0
+        grep -qF -- "$mark" "$dest" || found=$?
+        case "$found" in
+            0)
+                return 0
+                ;;
+            1)
+                ;;
+            *)
+                echo "Error: ${label} job ${job_id} log" \
+                    "unreadable" >&2
+                job_log_failed "$label" "$job_id"
+                ;;
+        esac
+        if [ "$reads" -ge "$JOB_LOG_READS" ]; then
+            echo "Error: ${label} job ${job_id} log lacks" \
+                "${mark} after ${JOB_LOG_READS} reads" >&2
+            job_log_failed "$label" "$job_id"
+        fi
+        reads=$((reads + 1))
+        sleep "$JOB_LOG_POLL_SEC"
+    done
+}
+
+# wait_for_job SERVICE_ID JOB_ID TIMEOUT LABEL: lists the
+# jobs of the service the job was created on.
 wait_for_job() {
-    local job_id="$1"
-    local timeout_sec="$2"
-    local label="$3"
+    local service_id="$1"
+    local job_id="$2"
+    local timeout_sec="$3"
+    local label="$4"
     local started=$SECONDS
     local status=''
     while [ $((SECONDS - started)) -lt \
         "$timeout_sec" ]; do
-        render jobs list "$SERVICE_ID" -o json \
-            > "$TMP/${label}-status.json"
+        if ! render jobs list "$service_id" -o json \
+            > "$TMP/${label}-status.json"; then
+            echo "Error: ${label} job ${job_id} list" \
+                "on ${service_id} failed" >&2
+            exit 1
+        fi
         status=$(job_status_from_list \
             "$TMP/${label}-status.json" \
-            "$job_id") || exit 1
+            "$job_id" "$label" "$service_id") || exit 1
         case "$status" in
             succeeded)
                 return 0
@@ -284,16 +423,114 @@ wait_for_job() {
         esac
         sleep "$POLL_SEC"
     done
+    # The bound ends the wait, not the job.
     echo "Error: ${label} job ${job_id}" \
-        "timed out (${status:-pending})" >&2
+        "timed out (${status:-pending}); it may still be" \
+        "running: wait for ${job_id} to end before a rerun" >&2
     exit 1
 }
 
+# The first job in a jobs list that has not ended, as
+# `<id> (<status>)`; nothing when every job has. Only
+# wait_for_job's terminal statuses have ended: succeeded,
+# failed, canceled. Any other status, or none, has not.
+unended_job_from_list() {
+    local file="$1"
+    printf '%s' '
+        const enc = new TextEncoder();
+        function fail() {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: owner jobs list is not readable\n",
+            ));
+            Deno.exit(1);
+        }
+        let json;
+        try {
+            json = JSON.parse(
+                Deno.readTextFileSync(Deno.args[0]),
+            );
+        } catch {
+            fail();
+        }
+        function asList(value) {
+            if (Array.isArray(value)) return value;
+            if (value && typeof value === "object") {
+                if (Array.isArray(value.data)) {
+                    return value.data;
+                }
+                if (Array.isArray(value.jobs)) {
+                    return value.jobs;
+                }
+            }
+            return null;
+        }
+        function asJob(row) {
+            if (row && row.job
+                && typeof row.job === "object") {
+                return row.job;
+            }
+            return row;
+        }
+        const ended = ["succeeded", "failed", "canceled"];
+        const rows = asList(json);
+        if (rows === null) fail();
+        for (const row of rows) {
+            const job = asJob(row);
+            if (!job || typeof job.id !== "string"
+                || job.id === "") {
+                fail();
+            }
+            if (typeof job.status !== "string") {
+                Deno.stdout.writeSync(enc.encode(
+                    job.id + " (no status)",
+                ));
+                Deno.exit(0);
+            }
+            if (!ended.includes(job.status)) {
+                Deno.stdout.writeSync(enc.encode(
+                    job.id + " (" + job.status + ")",
+                ));
+                Deno.exit(0);
+            }
+        }
+    ' | deno run --frozen --allow-read="$file" \
+        - "$file"
+}
+
+# refuse_unended_owner_job: a job still running on the owner
+# service (a seed whose wait timed out, say) could commit
+# after this run's wipe, so nothing starts until every job
+# there has ended. Every caller that creates an owner job
+# calls it after discovery: ./bin/deploy --postgres, both guns,
+# and ./bin/render-host-step.
+refuse_unended_owner_job() {
+    local listed="$TMP/owner-jobs.json"
+    if ! render jobs list "$OWNER_SERVICE_ID" -o json \
+        > "$listed"; then
+        echo "Error: owner jobs list on" \
+            "${OWNER_SERVICE_ID} failed" >&2
+        exit 1
+    fi
+    local unended
+    unended=$(unended_job_from_list "$listed") || exit 1
+    if [ -n "$unended" ]; then
+        echo "Error: owner job ${unended} has not ended;" \
+            "wait for it to end, then rerun" >&2
+        exit 1
+    fi
+}
+
 discover_render_ids() {
-    render postgres list -o json \
-        > "$TMP/postgres.json"
-    render services -o json \
-        > "$TMP/services.json"
+    if ! render postgres list -o json \
+        > "$TMP/postgres.json"; then
+        echo "Error: Postgres list failed" >&2
+        exit 1
+    fi
+    if ! render services -o json \
+        > "$TMP/services.json"; then
+        echo "Error: services list failed" >&2
+        exit 1
+    fi
 
     printf '%s' '
         const enc = new TextEncoder();
@@ -397,13 +634,35 @@ discover_render_ids() {
             return t === "web_service" || t === "web";
         }
 
+        function isCron(item) {
+            const t = str(item.type);
+            return t === "cron_job" || t === "cron";
+        }
+
+        function requireDocker(item, kind) {
+            const runtime = runtimeOf(item);
+            if (runtime === null) {
+                fail(kind + " runtime missing");
+            }
+            if (runtime !== "docker") {
+                fail(
+                    kind
+                    + " runtime is "
+                    + runtime
+                    + ", not docker",
+                );
+            }
+        }
+
         const postgres = asList(load(Deno.args[0]))
             .map((row) => unwrap(row, "postgres"));
         const services = asList(load(Deno.args[1]))
             .map((row) => unwrap(row, "service"));
         const web = services.filter(isWeb);
+        const cron = services.filter(isCron);
         const pgLines = postgres.map(lineOf);
         const webLines = web.map(lineOf);
+        const cronLines = cron.map(lineOf);
         if (postgres.length !== 1) {
             refuse("Postgres instance", pgLines);
         }
@@ -417,30 +676,31 @@ discover_render_ids() {
         if (web.length !== 1) {
             refuse("web service", webLines);
         }
+        if (cron.length !== 1) {
+            refuse("cron job service", cronLines);
+        }
         const pg = postgres[0];
         const svc = web[0];
+        const ownerSvc = cron[0];
         const owner = ownerOf(pg);
         const serviceId = str(svc.id);
+        const ownerServiceId = str(ownerSvc.id);
         if (owner === "") {
             fail("Postgres owner id missing");
         }
         if (serviceId === "") {
             fail("web service id missing");
         }
-        const runtime = runtimeOf(svc);
-        if (runtime === null) {
-            fail("service runtime missing");
+        if (ownerServiceId === "") {
+            fail("cron job service id missing");
         }
-        if (runtime !== "docker") {
-            fail(
-                "service runtime is "
-                + runtime
-                + ", not docker",
-            );
-        }
-        Deno.stdout.writeSync(
-            enc.encode(owner + "\n" + serviceId + "\n"),
-        );
+        requireDocker(svc, "web service");
+        requireDocker(ownerSvc, "cron job service");
+        Deno.stdout.writeSync(enc.encode(
+            owner + "\n"
+            + serviceId + "\n"
+            + ownerServiceId + "\n",
+        ));
     ' | deno run --frozen \
         --allow-read="$TMP/postgres.json" \
         --allow-read="$TMP/services.json" \
@@ -449,4 +709,290 @@ discover_render_ids() {
 
     OWNER_ID=$(sed -n '1p' "$TMP/ids.txt")
     SERVICE_ID=$(sed -n '2p' "$TMP/ids.txt")
+    OWNER_SERVICE_ID=$(sed -n '3p' "$TMP/ids.txt")
+}
+
+# run_owner_job LABEL TIMEOUT VERB [MODE]: one job on the
+# owner service, never the web service, waited on. Sets
+# OWNER_JOB_ID and OWNER_JOB_CREATED (its create answer).
+run_owner_job() {
+    local label="$1"
+    local timeout_sec="$2"
+    shift 2
+    if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+        echo "Error: run_owner_job takes LABEL" \
+            "TIMEOUT VERB [MODE]" >&2
+        exit 1
+    fi
+    local created="$TMP/${label}-created.json"
+    if ! render jobs create "$OWNER_SERVICE_ID" \
+        --start-command "${OWNER_START} $*" \
+        --confirm -o json > "$created"; then
+        echo "Error: ${label} job create on" \
+            "${OWNER_SERVICE_ID} failed" >&2
+        exit 1
+    fi
+    OWNER_JOB_ID=$(job_id_from "$created" "$label")
+    OWNER_JOB_CREATED="$created"
+    wait_for_job "$OWNER_SERVICE_ID" "$OWNER_JOB_ID" \
+        "$timeout_sec" "$label"
+}
+
+# deploy_id_from FILE LABEL SERVICE_ID: the deploy's id from
+# its `render deploys create -o json` answer.
+deploy_id_from() {
+    local file="$1"
+    local label="$2"
+    local service_id="$3"
+    printf '%s' '
+        const enc = new TextEncoder();
+        function fail() {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + Deno.args[1] + " deploy create on "
+                + Deno.args[2] + " answered no id\n",
+            ));
+            Deno.exit(1);
+        }
+        let json;
+        try {
+            json = JSON.parse(
+                Deno.readTextFileSync(Deno.args[0]),
+            );
+        } catch {
+            fail();
+        }
+        const deploy = json && json.deploy
+            && typeof json.deploy === "object"
+            ? json.deploy
+            : json;
+        if (!deploy
+            || typeof deploy.id !== "string"
+            || deploy.id === "") {
+            fail();
+        }
+        Deno.stdout.writeSync(enc.encode(deploy.id));
+    ' | deno run --frozen --allow-read="$file" \
+        - "$file" "$label" "$service_id"
+}
+
+# deploy_status_from_list FILE DEPLOY_ID LABEL SERVICE_ID: the
+# deploy's status in a deploys list of the service; nothing
+# when the list does not hold it yet. A list it cannot read
+# exits 1 naming what it lacks.
+deploy_status_from_list() {
+    local file="$1"
+    local deploy_id="$2"
+    local label="$3"
+    local service_id="$4"
+    printf '%s' '
+        const enc = new TextEncoder();
+        function fail(text) {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + Deno.args[2] + " deploy " + Deno.args[1]
+                + " list on " + Deno.args[3] + " " + text + "\n",
+            ));
+            Deno.exit(1);
+        }
+        let json;
+        try {
+            json = JSON.parse(
+                Deno.readTextFileSync(Deno.args[0]),
+            );
+        } catch {
+            fail("is not JSON");
+        }
+        if (!Array.isArray(json)) {
+            fail("is not an array");
+        }
+        const want = Deno.args[1];
+        for (const row of json) {
+            const deploy = row && row.deploy
+                && typeof row.deploy === "object"
+                ? row.deploy
+                : row;
+            if (!deploy || typeof deploy.id !== "string"
+                || deploy.id === "") {
+                fail("has a row with no id");
+            }
+            if (deploy.id !== want) continue;
+            if (typeof deploy.status !== "string"
+                || deploy.status === "") {
+                fail("gives " + want + " no status");
+            }
+            Deno.stdout.writeSync(enc.encode(deploy.status));
+            Deno.exit(0);
+        }
+    ' | deno run --frozen --allow-read="$file" \
+        - "$file" "$deploy_id" "$label" "$service_id"
+}
+
+# wait_for_deploy SERVICE_ID DEPLOY_ID TIMEOUT LABEL: lists the
+# service's deploys until the deploy ends. Exactly live
+# succeeds; a failed end (build_failed, update_failed,
+# pre_deploy_failed, canceled, deactivated) exits 1 naming
+# the deploy; any other status is still under way.
+wait_for_deploy() {
+    local service_id="$1"
+    local deploy_id="$2"
+    local timeout_sec="$3"
+    local label="$4"
+    local listed="$TMP/${label}-deploys.json"
+    local started=$SECONDS
+    local status=''
+    while [ $((SECONDS - started)) -lt \
+        "$timeout_sec" ]; do
+        if ! render deploys list "$service_id" -o json \
+            > "$listed"; then
+            echo "Error: ${label} deploy ${deploy_id} list" \
+                "on ${service_id} failed" >&2
+            exit 1
+        fi
+        status=$(deploy_status_from_list "$listed" \
+            "$deploy_id" "$label" "$service_id") || exit 1
+        case "$status" in
+            live)
+                return 0
+                ;;
+            *_failed|canceled|deactivated)
+                echo "Error: ${label} deploy ${deploy_id} of" \
+                    "${service_id} ended ${status}" >&2
+                exit 1
+                ;;
+        esac
+        sleep "$POLL_SEC"
+    done
+    # The bound ends the wait, not the deploy.
+    echo "Error: ${label} deploy ${deploy_id} of ${service_id}" \
+        "timed out (${status:-pending}); it may still be" \
+        "running: wait for ${deploy_id} to end before a rerun" >&2
+    exit 1
+}
+
+# deploy_service_at SERVICE_ID SHA LABEL: deploys the
+# service at SHA and waits, under DEPLOY_TIMEOUT_SEC; exits 1
+# naming LABEL, the service, and the deploy unless it ends
+# live.
+deploy_service_at() {
+    local service_id="$1"
+    local sha="$2"
+    local label="$3"
+    local created="$TMP/${label}-deploy.json"
+    if ! render deploys create "$service_id" \
+        --commit "$sha" --confirm -o json \
+        > "$created"; then
+        echo "Error: ${label} deploy of ${service_id}" \
+            "at ${sha} failed" >&2
+        exit 1
+    fi
+    local deploy_id
+    deploy_id=$(deploy_id_from "$created" "$label" \
+        "$service_id") || exit 1
+    wait_for_deploy "$service_id" "$deploy_id" \
+        "$DEPLOY_TIMEOUT_SEC" "$label"
+    echo "${label} deploy ${deploy_id} of ${service_id} live"
+}
+
+# The auto-deploy setting the update returned, read back:
+# autoDeployTrigger must be commit after on and off after
+# off; where only the deprecated autoDeploy is returned, yes
+# or no, and on says the trigger mode is unverified.
+auto_deploy_from() {
+    local file="$1"
+    local service_id="$2"
+    local want="$3"
+    printf '%s' '
+        const enc = new TextEncoder();
+        const id = Deno.args[1];
+        const want = Deno.args[2];
+        function fail(text) {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + id + " " + text + "\n",
+            ));
+            Deno.exit(1);
+        }
+        let json;
+        try {
+            json = JSON.parse(
+                Deno.readTextFileSync(Deno.args[0]),
+            );
+        } catch {
+            fail("auto-deploy read-back is not JSON");
+        }
+        const service = json && json.service
+            && typeof json.service === "object"
+            ? json.service
+            : json;
+        if (!service || typeof service !== "object") {
+            fail("auto-deploy read-back is not a service");
+        }
+        if (typeof service.id === "string"
+            && service.id !== id) {
+            fail("auto-deploy read-back names " + service.id);
+        }
+        const on = want === "on";
+        let value;
+        if (typeof service.autoDeployTrigger === "string") {
+            value = service.autoDeployTrigger;
+            const expected = on ? "commit" : "off";
+            if (value !== expected) {
+                fail("autoDeployTrigger is " + value
+                    + ", expected " + expected);
+            }
+        } else if (typeof service.autoDeploy === "string") {
+            value = service.autoDeploy;
+            const expected = on ? "yes" : "no";
+            if (value !== expected) {
+                fail("autoDeploy is " + value
+                    + ", expected " + expected);
+            }
+            if (on) {
+                Deno.stderr.writeSync(enc.encode(
+                    "Warning: " + id + " auto-deploy trigger"
+                    + " unverified; confirm On Commit in the"
+                    + " dashboard\n",
+                ));
+            }
+        } else {
+            fail("auto-deploy missing from the read-back");
+        }
+        Deno.stdout.writeSync(enc.encode(
+            id + " auto-deploy " + value + "\n",
+        ));
+    ' | deno run --frozen --allow-read="$file" \
+        - "$file" "$service_id" "$want"
+}
+
+# set_service_auto_deploy SERVICE_ID LABEL off|on: one
+# update, read back; exits 1 naming the service otherwise.
+set_service_auto_deploy() {
+    local service_id="$1"
+    local label="$2"
+    local want="$3"
+    local flag
+    case "$want" in
+        off) flag=false ;;
+        on) flag=true ;;
+        *)
+            echo "Error: auto-deploy takes off or on" >&2
+            exit 1
+            ;;
+    esac
+    local updated="$TMP/${label}-auto-deploy-${want}.json"
+    if ! render services update "$service_id" \
+        --auto-deploy="$flag" --confirm -o json \
+        > "$updated"; then
+        echo "Error: auto-deploy ${want} of" \
+            "${service_id} failed" >&2
+        exit 1
+    fi
+    auto_deploy_from "$updated" "$service_id" "$want" \
+        || exit 1
+}
+
+# set_auto_deploy off|on: WEB, then OWNER. The first
+# refusal or mismatch exits before the next update, so
+# nothing changed but that service's setting.
+set_auto_deploy() {
+    set_service_auto_deploy "$SERVICE_ID" web "$1"
+    set_service_auto_deploy "$OWNER_SERVICE_ID" owner "$1"
 }

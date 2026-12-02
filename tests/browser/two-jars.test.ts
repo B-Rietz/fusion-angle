@@ -12,6 +12,7 @@ import {
 } from './fixtures.ts';
 import { registryUrl } from
     '../../web-app/app/browser-drive.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 
 const browser = useBrowser();
 const MEMBER_NAME =
@@ -89,7 +90,7 @@ async () => {
     // disposeContext closes every target in its context,
     // so page.close() is redundant — and a redundant
     // reject would strand the releases outside it.
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         const a = await browser.get().newPage();
         try {
@@ -158,7 +159,7 @@ async () => {
     // inside a's context, so a's disposal releases it too —
     // b takes no guard of its own, and a reject from
     // newPageIn still reaches a's.
-    const origin = await startOrigin();
+    const origin = await startOrigin({ commit: TEST_COMMIT });
     try {
         const a = await browser.get().newPage();
         try {

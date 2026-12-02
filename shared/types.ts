@@ -495,7 +495,7 @@ export type IdentityEntity =
 // the identity, the member, and every member_id reference
 // survive. Services have no row here (their secrets live in
 // identity_credentials). All fields NOT NULL — absence of
-// the row, not a null column, models erased PII.
+// the row, not a null column, models deleted PII.
 export interface IdentityPiiEntity {
     id: Id;
     name: string;
@@ -511,10 +511,10 @@ export type IdentityCredentialStatus =
 
 // Append-only credential lifecycle event. One row per
 // event; current validity = the latest event per
-// (identity_id, kind). `secret` is OPAQUE material
-// projected out at every read route (credentialReader),
-// so it never crosses the API boundary — never rendered.
-// Revocation is a NEW 'revoked' event, never a splice
+// (identity_id, kind). The state holds no secret: the
+// server mints every verifier and stores it as the pair's
+// secrets line (spec decision 6), so none crosses the API
+// boundary. Revocation is a NEW 'revoked' event, never a splice
 // (contrast identity_pii). The client-assertion crypto is
 // REAL (RFC 7523 JWS, RS256/ES256) and the OAuth spine
 // (client registrations, identity-tokens,
@@ -526,7 +526,6 @@ export interface IdentityCredentialEntity {
     identity_id: Id;
     kind: IdentityCredentialKind;
     status: IdentityCredentialStatus;
-    secret: string;
     at: string;
 }
 
@@ -611,21 +610,21 @@ export interface IdentityProviderEntity {
 }
 
 // The person-PII display facet as a tagged union, so the
-// ABSENCE of the row (erased PII) is represented without
+// ABSENCE of the row (deleted PII) is represented without
 // null and DECIDED AT THE CALL SITE. Presenters switch on
-// `erased` and supply their own fallback constant. Present
+// `deleted` and supply their own fallback constant. Present
 // PII keeps the message it was read from, so a write over
 // it names the head it replaces.
 export type MemberPii =
     | {
-        readonly erased: false;
+        readonly deleted: false;
         readonly name: string;
         readonly email: string;
         readonly phone: string;
         readonly bio: string;
         readonly message: HttpMessage<IdentityPiiEntity>;
     }
-    | { readonly erased: true };
+    | { readonly deleted: true };
 
 export class Identity {
     readonly #id: Id;

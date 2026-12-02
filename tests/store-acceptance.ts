@@ -3,6 +3,7 @@ import {
 } from '@std/assert';
 import type { DbAdapter } from '../api/db.ts';
 import { backedWrite } from '../api/db-backed.ts';
+import { visiblePairOf } from '../api/backend-buffer-tx.ts';
 import { BODY_INDEXED_PATH } from
     '../api/schema-postgres.ts';
 import { MEMBERSHIPS_PATH } from '../api/memberships.ts';
@@ -1043,8 +1044,8 @@ export function defineStoreAcceptance(
             await db.messagePairs.append(id, second), false,
         );
         assertEquals(
-            await db.messagePairs.getById(id),
-            { id, ...first },
+            visiblePairOf(await db.messagePairs.getById(id)),
+            visiblePairOf({ id, ...first }),
         );
     });
 

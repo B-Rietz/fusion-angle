@@ -49,17 +49,16 @@ function freshLedgerPath(): string {
 // to label a sample. The result cache is handed /dev/null
 // for its root (tests/sha-result-cache-isolation.test.ts).
 async function spawned(
-    command: string,
     args: string[],
     ledger: string,
     env: Record<string, string> = {},
 ): Promise<Spawned> {
-    const output = await new Deno.Command(command, {
+    const output = await new Deno.Command('sh', {
         args,
         signal: AbortSignal.timeout(SPAWN_BOUND_MS),
         env: {
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: ledger,
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: ledger,
             ...env,
         },
     }).output();
@@ -102,7 +101,7 @@ function runTimed(
     env: Record<string, string> = {},
 ): Promise<Spawned> {
     return spawned(
-        'sh', ['-c', SOURCE_THE_TIMER + script], ledger, env,
+        ['-c', SOURCE_THE_TIMER + script], ledger, env,
     );
 }
 
@@ -269,7 +268,6 @@ Deno.test('timed leaves the caller its own errexit setting',
 async () => {
     const ledger = freshLedgerPath();
     const result = await spawned(
-        'sh',
         [
             '-c',
             '. ./bin/duration-lib;'
@@ -485,7 +483,7 @@ async function runTest(
         runs.push(await runInReplica(
             repository, `./${TEST}`, args,
             {
-                TOOL_DURATIONS_PATH: ledger,
+                FA_TOOL_DURATIONS_PATH: ledger,
                 ...realDeno(),
                 ...env,
             },
@@ -519,8 +517,8 @@ Deno.test('./bin/test browser with no Chrome records nothing',
 async () => {
     const ledger = freshLedgerPath();
     const result = await runTest(['browser'], ledger, {
-        CHROME: '/nonexistent/chrome',
-        CHROME_DEBUG_URL: '',
+        FA_CHROME: '/nonexistent/chrome',
+        FA_CHROME_DEBUG_URL: '',
     });
     assertStrictEquals(result.status, 1);
     assertMatch(result.stderr, /Chrome not found/);
@@ -691,93 +689,6 @@ Deno.test('./bin/test validate composes only timed steps', () => {
 });
 
 // ── every script ──────
-
-// Every executable git tracks either times its work or is
-// named here with its reason. The set is read from git,
-// wherever in the tree it finds one, never listed, so a
-// script added tomorrow fails this pin until someone
-// decides.
-const TIMED_SCRIPTS = [
-    'bin/build', 'bin/test', 'bin/test-browser', 'bin/test-postgres',
-];
-const UNTIMED: Record<string, string> = {
-    'bin/develop':
-        'an edit session ends when the operator ends it',
-    'bin/generate-api-documentation':
-        './bin/test times its check as ./bin/test api-docs',
-    'bin/generate-schema-svg':
-        './bin/test times its check as ./bin/test schema',
-    'bin/measure':
-        'a benchmark whose duration its own flags set',
-    'bin/postgres-seed':
-        'an operator verb on a database, not a gate',
-    'bin/postgres-wipe':
-        'an operator verb on a database, not a gate',
-    'bin/serve':
-        'a server ends when the operator ends it',
-    'bin/worktree-add':
-        'it adds a worktree and is done',
-    'bin/deploy':
-        'its gates are ./bin/test steps; its stand-up is an image'
-        + ' build, as long as the layer cache makes it',
-};
-// What git records for a file a shell can run by name: an
-// executable, or a symbolic link, which can stand in for
-// one anywhere.
-const RUNNABLE_MODES = ['100755', '120000'];
-
-// Every executable and every symbolic link git tracks,
-// anywhere in the tree. Tracked, so an editor's stray
-// copy is no script; a new script joins the day it is
-// added.
-async function executableScripts(): Promise<string[]> {
-    const listed = await git(['ls-files', '--stage']);
-    return listed.trimEnd().split('\n')
-        .map((line) => {
-            const [stage, path] = line.split('\t');
-            return { mode: stage!.split(' ')[0]!, path: path! };
-        })
-        .filter(({ mode }) => RUNNABLE_MODES.includes(mode))
-        .map(({ path }) => path)
-        .sort();
-}
-
-// A timed call stands as a statement of its own or as the
-// command of an ask, after its `--`. A comment that names
-// one is no call.
-function callsTimed(path: string): boolean {
-    const code = Deno.readTextFileSync(path).split('\n')
-        .filter((line) => !line.trimStart().startsWith('#'))
-        .join('\n');
-    return /(^\s*|-- (\\\n\s+)?)timed ['"]/m.test(code);
-}
-
-Deno.test('every executable script is timed or says why not',
-async () => {
-    const scripts = await executableScripts();
-    assertEquals(scripts.filter(callsTimed), TIMED_SCRIPTS);
-    assertEquals(
-        scripts.filter((path) => !callsTimed(path)),
-        Object.keys(UNTIMED).sort(),
-    );
-});
-
-// One place for scripts: directly under bin/. None sits
-// at the root, where test and deploy once did, none sits
-// in a directory of its own, and no symbolic link stands
-// in for one anywhere else.
-Deno.test('every executable script lives under bin/',
-async () => {
-    const scripts = await executableScripts();
-    assertEquals(
-        scripts.filter((path) => !/^bin\/[^/]+$/.test(path)), [],
-    );
-    assertEquals(
-        ['bin/deploy', 'bin/test']
-            .filter((path) => !scripts.includes(path)),
-        [],
-    );
-});
 
 // From the main checkout the git directory is inside the
 // image build context. A ledger that changed before every

@@ -44,6 +44,7 @@ import {
     framedRequest,
     withoutCredentialFields,
 } from './http-fixtures.ts';
+import { ownerPairsOf } from './fixtures/owner-pairs.ts';
 
 // C1 discharge under the verbatim-storage contract: the
 // /authentication/{token,authorize} message pairs carry live
@@ -98,13 +99,13 @@ async function seedPasswordUser(
         name: 'Demo', email: 'demo@example.com',
         phone: '555-0100', bio: 'demo user',
     });
+    const phc = await testHashPassword(PASSWORD);
     await seedIdentityCredential(db, 'XXZruirZyAOoRpNxaDnpSA'
         , 'WeXjAaAxGSpLpamfEuvcww', {
         identity_id: 'XXZruirZyAOoRpNxaDnpSA', kind: 'password',
         status: 'set',
-        secret: await testHashPassword(PASSWORD),
         at: '2026-06-03T00:00:00.000000Z',
-    });
+    }, phc);
 }
 
 async function dbWithPasswordUser(): Promise<MemoryDbAdapter> {
@@ -187,8 +188,8 @@ async () => {
     await seedRootAdmin(db);
     const { code, access_token, refresh_token } =
         await fullLoginFlow(db);
-    const requests = await db.messagePairs.getAll();
-    const responses = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
+    const responses = await ownerPairsOf(db);
     const authFlowRows = [...requests, ...responses].filter(
         row => row.path === '/authentication/authorize/'
             || row.path === '/authentication/token/',
@@ -334,7 +335,7 @@ Deno.test('stored messages verify against their hashes', async () => {
     const db = await dbWithPasswordUser();
     await seedRootAdmin(db);
     await fullLoginFlow(db);
-    for (const row of await db.messagePairs.getAll()) {
+    for (const row of await ownerPairsOf(db)) {
         assertStrictEquals(
             await requestHashOfStored(row),
             row.request_hash,
@@ -433,8 +434,8 @@ async () => {
         access_token: rotatedJson.access_token,
         refresh_token: refreshTokenFromSetCookie(res),
     };
-    const requests = await db.messagePairs.getAll();
-    const responses = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
+    const responses = await ownerPairsOf(db);
 
     // fullLoginFlow is 12 (code document PUT and DELETE
     // replace the spend marker). Refresh adds its own
@@ -492,8 +493,8 @@ Deno.test('a token-exchange grant stores its own pair with live'
     };
     assertStrictEquals(bodyJson.refresh_token, undefined);
     assertStrictEquals(setCookieHeader(res), '');
-    const requests = await db.messagePairs.getAll();
-    const responses = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
+    const responses = await ownerPairsOf(db);
 
     // 8: nil root + identity + pii + credential (4)
     // + seedRootAdmin's 2 fixture pairs + the exchange's
@@ -584,8 +585,8 @@ Deno.test('a client_credentials grant stores its own pair with live'
         access_token: bodyJson.access_token,
         refresh_token: refreshTokenFromSetCookie(res),
     };
-    const requests = await db.messagePairs.getAll();
-    const responses = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
+    const responses = await ownerPairsOf(db);
 
     // 11: dbWithPasswordUser's own identity + pii + credential
     // pairs (3) + the service's identity document + the
@@ -674,7 +675,7 @@ async () => {
     });
     const res = await handleRequest(db, req);
     assertStrictEquals(res.status, 200);
-    const requests = await db.messagePairs.getAll();
+    const requests = await ownerPairsOf(db);
     const row = requests.find(
         r => r.path === '/authentication/token/');
     assert(row);

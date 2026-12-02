@@ -36,12 +36,15 @@ cd "$ROOT"
 #
 # --no-check: deno check covers tests/ in ./bin/test check;
 # checking again at run time buys nothing.
-# Permissions, named: env (signing key, TZ, POSTGRES_URL
-# skips), read (fixtures, scripts, source walkers),
+# The three login URLs are unset, so an operator's shell
+# cannot turn the pg files on here; ./bin/test postgres mints
+# its own. Permissions, named: env (signing key, TZ, the
+# pg files' skips), read (fixtures, scripts, source walkers),
 # write (temp dirs for the HTTP tests), net (127.0.0.1
 # listeners), run (the metafile test now spawns deno;
-# serve, develop, deploy, test, measure, and
-# postgres-gun CLI pins spawn those scripts;
+# serve, develop, deploy, test, measure, the
+# postgres-gun, and the host-step gun CLI pins spawn
+# those scripts;
 # the build-lib and duration-lib pins source their
 # libraries through sh, and the result-cache pins theirs
 # through /bin/bash, the shell its callers name; /status
@@ -68,17 +71,22 @@ cd "$ROOT"
 MEMORY_SUITE_WORKERS=4
 
 run_memory() {
+    unset FA_POSTGRES_ROOT_URL FA_POSTGRES_OWNER_URL \
+        FA_POSTGRES_API_URL
     local workers="${DENO_JOBS:-$MEMORY_SUITE_WORKERS}"
     if ! [[ "$workers" =~ ^[1-9][0-9]*$ ]]; then
         echo "Error: DENO_JOBS is no worker count:" \
             "'$workers'" >&2
         exit 1
     fi
-    JWT_HMAC_SIGNING_KEY="${JWT_HMAC_SIGNING_KEY:-test-hmac-signing-key}"
-    export JWT_HMAC_SIGNING_KEY
+    if [ -z "${FA_JWT_HMAC_SIGNING_KEY:-}" ]; then
+        FA_JWT_HMAC_SIGNING_KEY=test-hmac-signing-key
+    fi
+    export FA_JWT_HMAC_SIGNING_KEY
     ALLOW_RUN=deno,./bin/serve,./bin/deploy,sh,./bin/test,git
     ALLOW_RUN="$ALLOW_RUN,./bin/postgres-wipe"
     ALLOW_RUN="$ALLOW_RUN,./bin/postgres-seed"
+    ALLOW_RUN="$ALLOW_RUN,./bin/render-host-step"
     ALLOW_RUN="$ALLOW_RUN,./bin/measure"
     ALLOW_RUN="$ALLOW_RUN,./bin/develop"
     ALLOW_RUN="$ALLOW_RUN,./bin/worktree-add"
@@ -130,6 +138,7 @@ run_lint() {
             bin/sha-result-cache-lib \
             bin/duration-lib \
             bin/clean-tree-lib \
+            bin/render-host-step bin/render-host-step.ts \
             deno.json Dockerfile compose.yaml \
             .dockerignore
     } )
@@ -290,9 +299,10 @@ run_api_docs() {
 # suites ask at their own doors, in the scripts this one
 # execs.
 #
-# With POSTGRES_URL set the memory suite also runs its
-# Postgres files against that database, and no SHA names
-# a database.
+# With FA_POSTGRES_URL set the memory step is not asked:
+# the name says a database is at hand, and no SHA names a
+# database. The suite's own Postgres files read the three
+# login URLs, which the memory step unsets.
 #
 # Every step is timed where it really runs
 # (bin/duration-lib). The timer goes inside the ask,
@@ -300,7 +310,7 @@ run_api_docs() {
 # and schema are never asked, so each is timed as it
 # stands.
 replay_or_run_memory() {
-    if [ -n "${POSTGRES_URL:-}" ]; then
+    if [ -n "${FA_POSTGRES_URL:-}" ]; then
         timed './bin/test memory' run_memory
     else
         replay_or_run memory -- timed './bin/test memory' run_memory

@@ -3,9 +3,11 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Usage: ./bin/deploy {--local PORT | --render TOKEN}
-                    {--postgres mock-data|bootstrap
-                     | --commit SHA}
+Usage: ./bin/deploy --local PORT --postgres mock-data|bootstrap
+       ./bin/deploy --render TOKEN --commit SHA
+       ./bin/deploy --render TOKEN --commit SHA
+                    --postgres mock-data|bootstrap
+       ./bin/deploy --render TOKEN --auto-deploy off|on
 USAGE
 }
 
@@ -13,9 +15,13 @@ BIN="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$BIN/.." && pwd)"
 cd "$ROOT"
 
+# shellcheck disable=SC1091
+. "$BIN/postgres-lib"
+
 LOCAL_PORT=""
 RENDER_TOKEN=""
 COMMIT_SHA=""
+AUTO_DEPLOY=""
 BOOTSTRAP=false
 MOCK_DATA=false
 
@@ -50,6 +56,24 @@ while [ $# -gt 0 ]; do
                 exit 1
             fi
             COMMIT_SHA="$2"
+            shift 2
+            ;;
+        --auto-deploy)
+            if [ $# -lt 2 ]; then
+                echo "Error: --auto-deploy requires" \
+                    "off or on" >&2
+                usage >&2
+                exit 1
+            fi
+            case "$2" in
+                off|on) AUTO_DEPLOY="$2" ;;
+                *)
+                    echo "Error: --auto-deploy must be" \
+                        "off or on" >&2
+                    usage >&2
+                    exit 1
+                    ;;
+            esac
             shift 2
             ;;
         --postgres)
@@ -114,6 +138,16 @@ if [ -z "$LOCAL_PORT" ] && [ -z "$RENDER_TOKEN" ]; then
     exit 1
 fi
 
+if [ -n "$AUTO_DEPLOY" ] && {
+    [ -n "$LOCAL_PORT" ] \
+        || [ -n "$COMMIT_SHA" ] \
+        || [ "$MODE_COUNT" -gt 0 ]
+}; then
+    echo "Error: --auto-deploy takes only --render" >&2
+    usage >&2
+    exit 1
+fi
+
 if [ -n "$LOCAL_PORT" ] && [ -n "$COMMIT_SHA" ]; then
     echo "Error: --local and --commit are" \
         "exclusive" >&2
@@ -121,9 +155,12 @@ if [ -n "$LOCAL_PORT" ] && [ -n "$COMMIT_SHA" ]; then
     exit 1
 fi
 
-if [ -n "$COMMIT_SHA" ] && [ "$MODE_COUNT" -gt 0 ]; then
-    echo "Error: --commit and --postgres are" \
-        "exclusive" >&2
+if [ -n "$RENDER_TOKEN" ] \
+    && [ "$MODE_COUNT" -gt 0 ] \
+    && [ -z "$COMMIT_SHA" ]
+then
+    echo "Error: --render with --postgres requires" \
+        "--commit" >&2
     usage >&2
     exit 1
 fi
@@ -136,10 +173,10 @@ fi
 
 if [ -n "$RENDER_TOKEN" ] \
     && [ -z "$COMMIT_SHA" ] \
-    && [ "$MODE_COUNT" -eq 0 ]
+    && [ -z "$AUTO_DEPLOY" ]
 then
     echo "Error: --render requires --commit or" \
-        "--postgres" >&2
+        "--auto-deploy" >&2
     usage >&2
     exit 1
 fi
@@ -176,9 +213,12 @@ if [ -n "$LOCAL_PORT" ]; then
     trap 'compose_down_once; exit 143' TERM
 
     docker compose up -d --wait postgres
-    docker compose build
+    # Every profile: a bare build skips seed and wipe, and
+    # their run would take an image from an older tree.
+    docker compose --profile '*' build
     ./bin/postgres-wipe --postgres local
     ./bin/postgres-seed --postgres local "$MODE"
+    compose_api_login
     docker compose up -d --wait server
 
     # Park until interrupt; the trap downs compose.
@@ -187,22 +227,65 @@ if [ -n "$LOCAL_PORT" ]; then
     done
 fi
 
-export RENDER_API_KEY="$RENDER_TOKEN"
-unset TOKEN
-# shellcheck disable=SC1091
-. "$BIN/postgres-lib"
 assert_render_cli
 
 TMP=$(mktemp -d \
     "${TMPDIR:-/tmp}/fusion-deploy.XXXXXX")
-trap 'rm -rf "$TMP"' EXIT
 
-if [ -n "$COMMIT_SHA" ]; then
-    REMOTE=$(git ls-remote origin refs/heads/master | awk '{print $1}')
-    if [ "$REMOTE" != "$COMMIT_SHA" ]; then
-        echo "Error: SHA is not origin/master" >&2
-        exit 1
+# AUTO_DEPLOY_HELD is empty before the first auto-deploy
+# update and after the last; changing while an auto-deploy
+# update is under way, off once both services read back off;
+# a failed exit then names the command that turns it on.
+# WIPE_ISSUED is set just before the wipe job is created (a
+# refused create may still have made it) and cleared once the
+# probes pass: a failed exit between names the rerun that
+# restores the database.
+AUTO_DEPLOY_HELD=''
+WIPE_ISSUED=''
+on_render_exit() {
+    local status=$?
+    rm -rf "$TMP"
+    if [ "$status" -eq 0 ]; then
+        return
     fi
+    if [ -n "$WIPE_ISSUED" ]; then
+        echo "Error: the database may be wiped; rerun" \
+            "./bin/deploy --render TOKEN --commit ${COMMIT_SHA}" \
+            "--postgres ${MODE#--}" >&2
+    fi
+    case "$AUTO_DEPLOY_HELD" in
+        off)
+            echo "Error: auto-deploy left off on both" \
+                "services; turn it on with ./bin/deploy" \
+                "--render TOKEN --auto-deploy on" >&2
+            ;;
+        changing)
+            echo "Error: auto-deploy may be off on" \
+                "either service; turn it on with" \
+                "./bin/deploy --render TOKEN --auto-deploy on" >&2
+            ;;
+    esac
+}
+trap on_render_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ -n "$AUTO_DEPLOY" ]; then
+    discover_render_ids
+    set_auto_deploy "$AUTO_DEPLOY"
+    echo "Revoke the API key at ${DASHBOARD_KEYS}" >&2
+    exit 0
+fi
+
+if ! git ls-remote origin refs/heads/master \
+    > "$TMP/remote.txt"; then
+    echo "Error: git ls-remote origin failed" >&2
+    exit 1
+fi
+REMOTE=$(awk '{print $1}' "$TMP/remote.txt")
+if [ "$REMOTE" != "$COMMIT_SHA" ]; then
+    echo "Error: SHA is not origin/master" >&2
+    exit 1
 fi
 
 discover_render_ids
@@ -215,10 +298,44 @@ ORACLE_TIMEOUT_SEC=20
 # Static pages ignore it.
 PROBE_OPERATION_ID=AAAAAAAAAAAAAAAAAAAAAA
 
-if [ -n "$COMMIT_SHA" ]; then
-    render deploys create "$SERVICE_ID" \
-        --commit "$COMMIT_SHA" \
-        --wait --confirm -o json
+# status_sha_of BODY HOST: the build a /status document
+# names, or exit 1 naming HOST.
+status_sha_of() {
+    printf '%s' '
+        const enc = new TextEncoder();
+        function fail() {
+            Deno.stderr.writeSync(enc.encode(
+                "Error: " + Deno.args[1]
+                + "/status is not a status document\n",
+            ));
+            Deno.exit(1);
+        }
+        let status;
+        try {
+            status = JSON.parse(Deno.args[0]);
+        } catch {
+            fail();
+        }
+        const sha = status && status["git-sha"];
+        if (typeof sha !== "string"
+            || !/^[0-9a-f]{40}$/.test(sha)) {
+            fail();
+        }
+        Deno.stdout.writeSync(enc.encode(sha));
+    ' | deno run --frozen - "$1" "$2"
+}
+
+# Each host answers as a served build does, and /status
+# names COMMIT_SHA; the first that does not exits 1 naming
+# it.
+probe_hosts() {
+    local host
+    local path
+    local want
+    local code
+    local out
+    local loc
+    local sha
     for host in fusionangle.com fusionangle.ai; do
         for path in / /landing/index.html \
             /api/organizations; do
@@ -226,11 +343,15 @@ if [ -n "$COMMIT_SHA" ]; then
             if [ "$path" = "/api/organizations" ]; then
                 want=401
             fi
-            code=$(curl -sS -o /dev/null \
+            if ! code=$(curl "https://${host}${path}" \
+                -sS -o /dev/null \
                 --max-time "$ORACLE_TIMEOUT_SEC" \
                 -H "Operation-ID: ${PROBE_OPERATION_ID}" \
-                -w '%{http_code}' \
-                "https://${host}${path}")
+                -w '%{http_code}'); then
+                echo "Error: probe of" \
+                    "https://${host}${path} failed" >&2
+                exit 1
+            fi
             echo "${host} ${path} ${code}"
             if [ "$code" != "$want" ]; then
                 echo "Error: ${host}${path}" \
@@ -240,13 +361,42 @@ if [ -n "$COMMIT_SHA" ]; then
             fi
         done
     done
+    for host in fusionangle.com fusionangle.ai; do
+        if ! out=$(curl "https://${host}/status" \
+            -sS --max-time "$ORACLE_TIMEOUT_SEC" \
+            -H 'Accept: application/json' \
+            -w '\n%{http_code}'); then
+            echo "Error: probe of" \
+                "https://${host}/status failed" >&2
+            exit 1
+        fi
+        code=${out##*$'\n'}
+        if [ "$code" != "200" ]; then
+            echo "Error: ${host}/status returned" \
+                "${code}, expected 200" >&2
+            exit 1
+        fi
+        if ! sha=$(status_sha_of "${out%$'\n'*}" "$host"); then
+            exit 1
+        fi
+        if [ "$sha" != "$COMMIT_SHA" ]; then
+            echo "Error: ${host}/status names ${sha}," \
+                "expected ${COMMIT_SHA}" >&2
+            exit 1
+        fi
+        echo "${host} /status ${code} ${sha}"
+    done
     for host in www.fusionangle.com \
         www.fusionangle.ai; do
         apex="${host#www.}"
-        out=$(curl -sS -o /dev/null \
+        if ! out=$(curl "https://${host}/" \
+            -sS -o /dev/null \
             --max-time "$ORACLE_TIMEOUT_SEC" \
-            -w '%{http_code} %{redirect_url}' \
-            "https://${host}/")
+            -w '%{http_code} %{redirect_url}'); then
+            echo "Error: probe of https://${host}/" \
+                "failed" >&2
+            exit 1
+        fi
         echo "${host} / ${out}"
         code=${out%% *}
         loc=${out#* }
@@ -266,11 +416,59 @@ if [ -n "$COMMIT_SHA" ]; then
                 ;;
         esac
     done
+}
+
+# The seed job's log must carry the root line the seed
+# prints after its commit, naming this run's build and mode;
+# print it, then the sign-ins.
+print_seed_report() {
+    local job_id="$1"
+    local log="$TMP/seed-logs.txt"
+    read_job_log seed "$job_id" "$OWNER_JOB_CREATED" \
+        "$ROOT_LINE_MARK" "$log"
+    grep -F "$ROOT_LINE_MARK" "$log" > "$TMP/seed-root.txt"
+    if ! grep -F "\"gitSha\":\"${COMMIT_SHA}\"" \
+        "$TMP/seed-root.txt" > "$TMP/seed-build.txt" \
+        || ! grep -F "\"mode\":\"${MODE#--}\"" \
+        "$TMP/seed-build.txt" > "$TMP/seed-run.txt"; then
+        echo "Error: seed job ${job_id} root line does not" \
+            "name gitSha ${COMMIT_SHA} and mode ${MODE#--}" >&2
+        job_log_failed seed "$job_id"
+    fi
+    cat "$TMP/seed-run.txt"
+    if ! print_reveal_lines "$log"; then
+        echo "Error: seed job ${job_id} log lacks the" \
+            "sign-ins" >&2
+        job_log_failed seed "$job_id"
+    fi
+}
+
+if [ "$MODE_COUNT" -eq 0 ]; then
+    deploy_service_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
+    deploy_service_at "$SERVICE_ID" "$COMMIT_SHA" web
+    probe_hosts
     echo "Revoke the API key at ${DASHBOARD_KEYS}" >&2
     exit 0
 fi
 
-./bin/postgres-wipe --postgres render \
-    "$RENDER_API_KEY"
-./bin/postgres-seed --postgres render \
-    "$RENDER_API_KEY" "$MODE"
+refuse_unended_owner_job
+
+AUTO_DEPLOY_HELD=changing
+set_auto_deploy off
+AUTO_DEPLOY_HELD=off
+
+deploy_service_at "$OWNER_SERVICE_ID" "$COMMIT_SHA" owner
+WIPE_ISSUED=yes
+run_owner_job wipe "$WIPE_TIMEOUT_SEC" wipe
+run_owner_job seed "$REVEAL_TIMEOUT_SEC" seed "$MODE"
+print_seed_report "$OWNER_JOB_ID"
+deploy_service_at "$SERVICE_ID" "$COMMIT_SHA" web
+probe_hosts
+WIPE_ISSUED=''
+
+AUTO_DEPLOY_HELD=changing
+set_auto_deploy on
+AUTO_DEPLOY_HELD=''
+
+echo "Revoke the API key at ${DASHBOARD_KEYS}" >&2
+exit 0

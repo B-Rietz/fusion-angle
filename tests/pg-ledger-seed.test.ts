@@ -3,9 +3,9 @@ import {
     assertRejects,
     assertStrictEquals,
 } from '@std/assert';
-import { hasSchemaMarker } from '../server/boot.ts';
-import { PostgresBackend } from
-    '../api/backend-postgres.ts';
+import { bytesOfHex } from './ledger-row.ts';
+import { assertLedgerRoot } from '../server/boot.ts';
+import { PostgresBackend } from '../api/backend-postgres.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import {
     depthsOf,
@@ -32,33 +32,35 @@ import {
     pairRootHex,
     secretsHashHex,
 } from '../shared/pair-root.ts';
+import { Octets } from '../shared/http-message/octets.ts';
 import { testHashPassword } from './mock-seed.ts';
+import { ownerPairRowsOf } from './fixtures/owner-pairs.ts';
+import {
+    createOwnerSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live pins for the seed beneath the adapter. Skip when
-// POSTGRES_URL is unset so ./bin/test validate stays
+// FA_POSTGRES_OWNER_URL is unset so ./bin/test validate stays
 // Postgres-free. One scratch schema, emptied before each
 // test; do not share it.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_ledger_seed';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -70,16 +72,19 @@ function urlWithSearchPath(
     return parsed.href;
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
-        'live ledger seed skipped without POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+        'live ledger seed skipped without FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
+    // A local const keeps its narrowing inside closures;
+    // an import does not.
+    const ownerUrl = OWNER_URL;
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(ownerUrl, schema),
     );
     const backend = new PostgresBackend(sql);
 
@@ -92,43 +97,26 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     });
 
     async function emptySchema(): Promise<void> {
-        await sql.unsafe(
-            'DROP SCHEMA IF EXISTS ' + quoteIdent(schema)
-                + ' CASCADE',
-        );
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
+        await dropOwnerSchema(sql, schema);
+        await createOwnerSchema(sql, schema);
     }
 
-    async function tablesPresent(): Promise<{
-        pairs: boolean;
-        marker: boolean;
-    }> {
-        const rows = await sql.query<{
-            pairs: boolean;
-            marker: boolean;
-        }>`
+    async function tablesPresent(): Promise<boolean> {
+        const rows = await sql.query<{ pairs: boolean }>`
             SELECT
                 to_regclass('fa_message_pairs') IS NOT NULL
-                    AS pairs,
-                to_regclass('schema_marker') IS NOT NULL
-                    AS marker
+                    AS pairs
         `;
         const row = rows[0];
         if (row === undefined) {
             throw new Error('the table check returned no row');
         }
-        return { pairs: row.pairs, marker: row.marker };
+        return row.pairs;
     }
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }
@@ -152,15 +140,12 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 Error,
                 'stop the seed',
             );
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), false);
         },
     );
 
     Deno.test(
-        'a seed transaction commits schema, rows, marker',
+        'a seed transaction commits schema and rows',
         async () => {
             await emptySchema();
             await backend.seedTransaction(
@@ -171,13 +156,8 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                     tx,
                 ),
             );
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: true },
-            );
-            assertStrictEquals(
-                await hasSchemaMarker(sql), true,
-            );
+            assertStrictEquals(await tablesPresent(), true);
+            await assertLedgerRoot(sql);
         },
     );
 
@@ -224,16 +204,10 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 seedRunId: seed.rehearsal.seedRunId,
                 statements: broken,
             }));
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), false);
             assertStrictEquals(await isDatabaseEmpty(sql), true);
             await postSeedLanding(backend, seed.rehearsal);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: true },
-            );
+            assertStrictEquals(await tablesPresent(), true);
             const roots = await sql.query<{ n: number }>`
                 SELECT count(*)::int AS n
                 FROM fa_message_pairs
@@ -244,16 +218,14 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     );
 
     Deno.test(
-        'a landed seed has its root and its marker',
+        'a landed seed has its root',
         async () => {
             await emptySchema();
             const seed = await rehearseMockData({
                 hashPassword: testHashPassword,
             });
             await postSeedLanding(backend, seed.rehearsal);
-            assertStrictEquals(
-                await hasSchemaMarker(sql), true,
-            );
+            await assertLedgerRoot(sql);
             const roots = await sql.query<{
                 operation_id: string;
             }>`
@@ -288,10 +260,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             ) as Error;
             assertStrictEquals(error.message, SEED_NONEMPTY);
             assertStrictEquals(wrote, false);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: true, marker: false },
-            );
+            assertStrictEquals(await tablesPresent(), true);
         },
     );
 
@@ -309,17 +278,10 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 requester_identity_id: string;
                 method: string;
                 stamp: string;
-                request: Uint8Array;
-                request_salt: Uint8Array;
-                request_secrets: Uint8Array;
                 response: Uint8Array;
                 response_salt: Uint8Array;
-                response_secrets: Uint8Array;
                 request_hash: string;
-                request_secrets_hash: string;
                 response_hash: string;
-                response_secrets_hash: string;
-                pair_hash: string;
                 request_id: string | null;
             }>`
                 SELECT id::text AS id,
@@ -331,17 +293,11 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                         response_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
                     ) AS stamp,
-                    request, request_salt, request_secrets,
-                    response, response_salt, response_secrets,
+                    response, response_salt,
                     encode(request_hash, 'hex')
                         AS request_hash,
-                    encode(request_secrets_hash, 'hex')
-                        AS request_secrets_hash,
                     encode(response_hash, 'hex')
                         AS response_hash,
-                    encode(response_secrets_hash, 'hex')
-                        AS response_secrets_hash,
-                    encode(pair_hash, 'hex') AS pair_hash,
                     fa_request_id_of(response) AS request_id
                 FROM fa_message_pairs
                 WHERE path = '/identities/'
@@ -349,36 +305,42 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             `;
             assertStrictEquals(rows.length, 1);
             const row = rows[0]!;
+            const owned = await ownerPairRowsOf(
+                sql, '/identities/', 'XXZruirZyAOoRpNxaDnpSA',
+            );
+            assertStrictEquals(owned.length, 1);
+            const pair = owned[0]!;
             const requestDigest = await leafHashHex(
-                row.request_salt, row.request,
+                bytesOfHex(pair.request_salt),
+                Octets.fromLatin1(pair.request).asBytes(),
             );
             const requestSecretsDigest = await secretsHashHex(
-                row.request_secrets,
+                Octets.fromLatin1(pair.request_secrets).asBytes(),
             );
             const responseDigest = await leafHashHex(
                 row.response_salt, row.response,
             );
             const responseSecretsDigest = await secretsHashHex(
-                row.response_secrets,
+                Octets.fromLatin1(pair.response_secrets).asBytes(),
             );
             assertStrictEquals(row.request_id, null);
-            assertStrictEquals(row.request_secrets.byteLength, 0);
+            assertStrictEquals(pair.request_secrets.length, 0);
             assertStrictEquals(
-                row.response_secrets.byteLength, 0,
+                pair.response_secrets.length, 0,
             );
             assertStrictEquals(row.request_hash, requestDigest);
             assertStrictEquals(
-                row.request_secrets_hash, requestSecretsDigest,
+                pair.request_secrets_hash, requestSecretsDigest,
             );
             assertStrictEquals(
                 row.response_hash, responseDigest,
             );
             assertStrictEquals(
-                row.response_secrets_hash,
+                pair.response_secrets_hash,
                 responseSecretsDigest,
             );
             assertStrictEquals(
-                row.pair_hash,
+                pair.pair_hash,
                 await pairRootHex({
                     id: row.id,
                     operationId: row.operation_id,
@@ -405,7 +367,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
         async () => {
             await emptySchema();
             const second = connectPostgres(
-                urlWithSearchPath(POSTGRES_URL, schema),
+                urlWithSearchPath(ownerUrl, schema),
             );
             try {
                 const [a, b] = await Promise.all([
@@ -438,34 +400,6 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             } finally {
                 await second.end();
             }
-        },
-    );
-
-    Deno.test(
-        'a lone schema_marker fails the seed, creating'
-            + ' nothing',
-        async () => {
-            await emptySchema();
-            await sql.unsafe(
-                'CREATE TABLE schema_marker ('
-                + ' "only" boolean PRIMARY KEY'
-                + ' CHECK ("only"));'
-                + ' INSERT INTO schema_marker VALUES (true);',
-            );
-            let wrote = false;
-            await assertRejects(
-                () => seedPostgres(sql, adapter, 'bootstrap', {
-                    hashPassword: testHashPassword,
-                    write: () => {
-                        wrote = true;
-                    },
-                }),
-            );
-            assertStrictEquals(wrote, false);
-            assertEquals(
-                await tablesPresent(),
-                { pairs: false, marker: true },
-            );
         },
     );
 }

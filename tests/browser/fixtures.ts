@@ -2,7 +2,7 @@
 // backend, one mock seed per run, one Chrome per file,
 // one browser context per test, compositor input,
 // condition waits. Runs only under ./test-browser
-// (FUSION_ANGLE_STATIC_ROOT).
+// (FA_STATIC_ROOT).
 
 import { MemoryStorageBackend } from
     '../../api/backend-memory.ts';
@@ -22,7 +22,11 @@ import {
     type HttpListenOptions,
     listenHttp,
 } from '../../server/http-server.ts';
+import type { StorageBackend } from '../../api/db.ts';
+import type { MessagePairEntity } from
+    '../../shared/types.ts';
 import { testHashPassword } from '../mock-seed.ts';
+import { TEST_COMMIT } from '../fixtures/running-commit.ts';
 import { organizationToken } from
     '../token-fixtures.ts';
 import {
@@ -72,14 +76,39 @@ type FileSeed = {
 // ./test-browser lands one mock seed for the run before
 // any file starts and names its file here. A file run
 // alone with deno test has none named and seeds its own.
-export const RUN_SEED_ENV = 'FUSION_ANGLE_BROWSER_SEED';
+export const RUN_SEED_ENV = 'FA_BROWSER_SEED';
 // Read-only for everyone: written once, then only read.
 const RUN_SEED_MODE = 0o444;
 
 type RunSeed = {
-    readonly rows: readonly { readonly id: string }[];
+    readonly rows: readonly MessagePairEntity[];
     readonly credentials: SeededCredentials;
 };
+
+// A stored row's columns. The compiler holds the list to
+// the row's type, so a column added there is added here.
+const PAIR_COLUMNS = Object.keys({
+    id: true, operation_id: true, path: true, name: true,
+    supersedes: true, requester_identity_id: true,
+    method: true, response_at: true, request: true,
+    request_salt: true, request_hash: true,
+    request_secrets: true, request_secrets_hash: true,
+    response: true, response_salt: true, response_hash: true,
+    response_secrets: true, response_secrets_hash: true,
+    pair_hash: true,
+} satisfies Record<keyof MessagePairEntity, true>);
+
+// Every stored row of a memory ledger, whole and in the
+// order it landed: the owner's view. A read through the
+// fence answers the visible columns of the visible rows,
+// and a backend rebuilt from those would be another ledger.
+export function storedRowsOf(
+    backend: StorageBackend,
+): Promise<readonly MessagePairEntity[]> {
+    return backend.read((tx) => Promise.resolve(
+        tx.ledgerBuffer!() as MessagePairEntity[],
+    ));
+}
 
 async function seedMockData(): Promise<FileSeed> {
     const backend = new MemoryStorageBackend();
@@ -97,7 +126,7 @@ export async function writeRunSeed(
     seed: FileSeed,
 ): Promise<void> {
     const runSeed: RunSeed = {
-        rows: await seed.backend.read((tx) => tx.getAll()),
+        rows: await storedRowsOf(seed.backend),
         credentials: seed.credentials,
     };
     await Deno.writeTextFile(path, JSON.stringify(runSeed), {
@@ -124,11 +153,12 @@ function isStringRecord(
         );
 }
 
+// A whole row: every column, each a string.
 function isSeedRow(
     value: unknown,
-): value is { readonly id: string } {
+): value is MessagePairEntity {
     return isStringRecord(value)
-        && typeof value['id'] === 'string';
+        && PAIR_COLUMNS.every((column) => column in value);
 }
 
 function isCredential(value: unknown): boolean {
@@ -227,16 +257,16 @@ function seededOnce(): Promise<FileSeed> {
     return fileSeed;
 }
 
-// A status test fixes the commit, so no refresh waits on
-// git, and widens the API's wait past a loaded machine's.
+// Every origin names its build. A status test also widens
+// the API's wait past a loaded machine's.
 export async function startOrigin(
-    status?: Pick<HttpListenOptions, 'commit' | 'apiStatusWaitMs'>,
+    listen: Pick<HttpListenOptions, 'commit' | 'apiStatusWaitMs'>,
 ): Promise<Origin> {
     const staticRoot =
-        Deno.env.get('FUSION_ANGLE_STATIC_ROOT');
+        Deno.env.get('FA_STATIC_ROOT');
     if (staticRoot === undefined || staticRoot === '') {
         throw new Error(
-            'FUSION_ANGLE_STATIC_ROOT is required'
+            'FA_STATIC_ROOT is required'
             + ' (run ./test-browser)',
         );
     }
@@ -247,7 +277,7 @@ export async function startOrigin(
         staticRoot,
         port: 0,
         host: '127.0.0.1',
-        ...status,
+        ...listen,
     });
     return {
         baseUrl: `http://127.0.0.1:${listener.port}`,
@@ -612,7 +642,7 @@ export class Browser {
     }
 
     static async launch(): Promise<Browser> {
-        const attach = Deno.env.get('CHROME_DEBUG_URL');
+        const attach = Deno.env.get('FA_CHROME_DEBUG_URL');
         if (attach !== undefined && attach !== '') {
             return new Browser(
                 await CdpClient.connect(attach), null, null,
@@ -769,8 +799,9 @@ export async function signIn(
     );
 }
 
-// A dead CDP socket strands every in-flight send —
-// CdpClient never rejects its pending map on close.
+// A CDP send has no deadline of its own: a socket that
+// closes rejects it, but a live one that never replies
+// strands it.
 // ./test-browser gates ./crank, where a hang is
 // strictly worse than a failure: a failure names the
 // test, a hang names nothing and takes the whole
@@ -815,7 +846,7 @@ export async function withAdminPage(
         // the context closes its targets, so page.close()
         // is redundant — and a redundant reject would
         // strand the listener.
-        const origin = await startOrigin();
+        const origin = await startOrigin({ commit: TEST_COMMIT });
         try {
             const page = await browser.newPage();
             try {

@@ -111,6 +111,10 @@ export function connectPostgres(
     const debug = options?.debug;
     return wrap(postgres(url, {
         max: POOL_MAX,
+        // The api login reads no catalog. 4.1.1 loads
+        // types lazily and survives a refused load
+        // (measured); false says so, and never tries one.
+        fetch_types: false,
         onnotice: () => {},
         ...(debug !== undefined
             ? { debug }

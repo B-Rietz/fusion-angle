@@ -388,7 +388,7 @@ Deno.test('a member save latches its identity read and its'
     const member = await getHumanMember(ctx, id);
     assert(member !== null);
     const pii = member.pii();
-    assert(!pii.erased);
+    assert(!pii.deleted);
     const { read } = await getHumanMemberProfile(ctx, id);
     sent.length = 0;
     await putHumanMember(

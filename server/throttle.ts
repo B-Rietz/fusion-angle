@@ -1,6 +1,6 @@
 // Auth-path throttle keyed by client address.
 // Forwarded / X-Forwarded-For are honored only when
-// socket.remoteAddress is a TRUSTED_PROXY_HOPS hop.
+// socket.remoteAddress is an FA_TRUSTED_PROXY_HOPS hop.
 // Once trusted, key on the rightmost address the hop added.
 
 const AUTH_THROTTLE_LIMIT = 5;

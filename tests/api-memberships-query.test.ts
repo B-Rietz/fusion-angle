@@ -277,13 +277,13 @@ Deno.test('ranks exact above typo', async () => {
     );
 });
 
-Deno.test('an erased member\'s email does not match', async () => {
+Deno.test('a deleted member\'s email does not match', async () => {
     const w = await world();
-    const erased = await handleRequest(w.db, req(
+    const deleted = await handleRequest(w.db, req(
         'DELETE', '/identities/' + w.zebulon.id + '/pii', w.admin,
     ));
-    assertStrictEquals(erased.status, 204);
-    await erased.body?.cancel();
+    assertStrictEquals(deleted.status, 204);
+    await deleted.body?.cancel();
     const res = await query(
         w.db, w.reader.token, MEMBERSHIPS,
         { q: 'zebulon@example.com' },

@@ -18,7 +18,7 @@ import { selectOrganizationMemberships } from
 // The name each member id has under the GETs that serve it
 // to any member of the organization: a person's name from
 // the memberships GET's join (accepted and removed seats;
-// an erased name is not joined), an AI's or a service's
+// a deleted name is not joined), an AI's or a service's
 // from its ai-agents/:id or services/:id document, and the
 // system member's own. A member with no readable name is
 // absent.

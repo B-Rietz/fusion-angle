@@ -128,9 +128,9 @@ compose shape, on host port 55433, named by
 - `landing.ts` — the seed spec's sequence: rehearse the
   mock-data seed on a scratch memory backend, record each
   statement, and land the recordings by depth in one
-  Postgres transaction with the DDL, the root, and the
-  marker. `fail` breaks the last batch; `full` pads the
-  first batch to 2,340 rows.
+  Postgres transaction with the DDL and the root. `fail`
+  breaks the last batch; `full` pads the first batch to
+  2,340 rows.
 - `repoint.ts` — a default-organization PUT to a second
   organization answers 200, and the default stays.
 - `rehearsal.ts` — the rehearsal transaction spec's

@@ -53,11 +53,11 @@ async function runTest(
         args,
         signal: AbortSignal.timeout(4000),
         env: {
-            POSTGRES_URL: '',
-            JWT_HMAC_SIGNING_KEY: '',
+            FA_POSTGRES_URL: '',
+            FA_JWT_HMAC_SIGNING_KEY: '',
             GIT_DIR: '/dev/null',
-            SHA_RESULT_CACHE_ROOT: '/dev/null',
-            TOOL_DURATIONS_PATH: '/dev/null',
+            FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
+            FA_TOOL_DURATIONS_PATH: '/dev/null',
             ...env,
         },
     }).output();
@@ -425,8 +425,13 @@ Deno.test('test-postgres mints its stack through compose-lib',
     assertMatch(src, /mint_compose_env 8080/);
     assertMatch(
         src,
-        /COMPOSE_PROJECT_NAME="fusion-test-postgres-\$\$"/,
+        /COMPOSE_PROJECT_NAME="fa-test-postgres-\$\$"/,
     );
+    assertMatch(
+        src,
+        /\n    FA_SCHEMA_NAME="fa_test_\$\(date \+%s\)_\$\$"\n/,
+    );
+    assertMatch(src, /\n    export FA_SCHEMA_NAME\n/);
     assertMatch(src, /trap compose_down_once EXIT INT TERM/);
     assertNotMatch(src, /openssl rand/);
     assertNotMatch(src, /docker compose -p/);
@@ -441,7 +446,7 @@ Deno.test('test-browser runs files together only unattached',
     const src = Deno.readTextFileSync('bin/test-browser');
     const suite = functionBody(src, 'browser_suite');
     const guard = "    SCHEDULE=''\n"
-        + '    if [ -z "${CHROME_DEBUG_URL:-}" ]; then\n'
+        + '    if [ -z "${FA_CHROME_DEBUG_URL:-}" ]; then\n'
         + "        SCHEDULE='--parallel'\n";
     assert(suite.includes(guard), 'unattached guard missing');
     const named = src.split('\n').filter((line) =>
@@ -466,13 +471,13 @@ Deno.test('test-browser lands one seed before the files',
         Deno.readTextFileSync('bin/test-browser'),
         'browser_suite',
     );
-    const named = 'export FUSION_ANGLE_BROWSER_SEED='
+    const named = 'export FA_BROWSER_SEED='
         + '"$RUN_DIR/seed.json"\n';
     const run = 'deno run --frozen'
-        + ' --allow-env=JWT_HMAC_SIGNING_KEY \\\n'
+        + ' --allow-env=FA_JWT_HMAC_SIGNING_KEY \\\n'
         + '        --allow-write="$RUN_DIR" \\\n';
     const landed = 'tests/browser/land-run-seed.ts'
-        + ' "$FUSION_ANGLE_BROWSER_SEED"\n';
+        + ' "$FA_BROWSER_SEED"\n';
     const namedAt = suite.indexOf(named);
     const runAt = suite.indexOf(run);
     const landedAt = suite.indexOf(landed);
@@ -506,9 +511,9 @@ Deno.test('test-browser asks the result cache per browser',
     const timed = ' -- \\\n'
         + "        timed './bin/test browser' browser_suite\n";
     assertStringIncludes(
-        src, 'replay_or_run "browser $CHROME_DEBUG_URL"' + timed,
+        src, 'replay_or_run "browser $FA_CHROME_DEBUG_URL"' + timed,
     );
-    assertMatch(src, /BROWSER="\$\("\$CHROME" --version/);
+    assertMatch(src, /BROWSER="\$\("\$FA_CHROME" --version/);
     // A Chrome that says nothing names no browser.
     assertMatch(src, /&& \[ -n "\$BROWSER" \]\nthen\n/);
     assertStringIncludes(
@@ -543,4 +548,80 @@ Deno.test('build replays only its ZIP', () => {
         'replay_or_run build "$SERVER_ZIP"'
         + " -- timed './bin/build' build\n",
     );
+});
+
+Deno.test('test-postgres alone hands tests the root URL',
+() => {
+    const src = Deno.readTextFileSync('bin/test-postgres');
+    assertMatch(
+        src,
+        /\n    FA_POSTGRES_ROOT_URL="\$\(compose_postgres_url/,
+    );
+    assertMatch(src, /\n    export FA_POSTGRES_ROOT_URL\n/);
+    assertMatch(src, /fa_root "\$FA_POSTGRES_ROOT_PASSWORD"/);
+});
+
+Deno.test('test-postgres seeds and logs the api in first',
+() => {
+    const src = Deno.readTextFileSync('bin/test-postgres');
+    let at = 0;
+    for (
+        const step of [
+            'docker compose up -d --wait postgres',
+            'server/postgres-seed.ts --bootstrap',
+            'compose_api_login',
+            'tests/pg-fence.test.ts',
+        ]
+    ) {
+        const found = src.indexOf(step, at);
+        assert(found >= at, `${step} missing or out of order`);
+        at = found + step.length;
+    }
+    assertNotMatch(
+        src,
+        /FA_POSTGRES_API_PASSWORD=|echo .*PASSWORD/,
+    );
+});
+
+// An operator's shell may export a login URL; the memory
+// run hands its suite none, so no pg file turns itself on
+// there. A deno first on PATH records the login URL names
+// each pass hands it. The script refuses a dirty tree, so
+// it runs in a repository of the test's own
+// (tests/fixtures/script-replica.ts).
+Deno.test('test memory hands its suite no login URL',
+async () => {
+    await withRepository(async (repository) => {
+        const stubs = join(repository.dir, 'stubs');
+        const record = join(repository.dir, 'record');
+        await Deno.mkdir(stubs);
+        Deno.writeTextFileSync(
+            join(stubs, 'deno'),
+            '#!/bin/sh\n'
+            + `echo ran >> "${record}"\n`
+            + 'env | grep -E "^FA_POSTGRES_(ROOT|OWNER|API)_URL="'
+            + ` | cut -d= -f1 >> "${record}"\n`
+            + 'exit 0\n',
+            { mode: 0o755 },
+        );
+        copyFromCheckout(
+            repository.repo, [TEST, ...GATE_LIBRARIES],
+        );
+        await commitAll(repository.repo, 'The test script');
+        const loopback = 'postgres://u:p@127.0.0.1:5432/fa_ledger';
+        const run = await runInReplica(
+            repository, `./${TEST}`, ['memory'],
+            {
+                PATH: `${stubs}:${searchPath()}`,
+                FA_POSTGRES_ROOT_URL: loopback,
+                FA_POSTGRES_OWNER_URL: loopback,
+                FA_POSTGRES_API_URL: loopback,
+            },
+        );
+        assertStrictEquals(run.status, 0, run.stderr);
+        assertStrictEquals(
+            Deno.readTextFileSync(record),
+            'ran\nran\n',
+        );
+    });
 });

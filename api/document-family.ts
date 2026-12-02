@@ -1,6 +1,10 @@
-import type { CollectionHeadRead, DbAdapter } from './db.ts';
+import type {
+    CollectionHeadRead,
+    DbAdapter,
+    VisiblePair,
+} from './db.ts';
 import { EntityNotFoundError } from './db.ts';
-import type { Id, MessagePairEntity } from '../shared/types.ts';
+import type { Id } from '../shared/types.ts';
 import type { MessagePair } from './message-pair.ts';
 import { canonicalPath } from './message-pair.ts';
 import { familyRegistration } from './family-registry.ts';
@@ -186,7 +190,7 @@ export function organizationDocumentsRead(
 }
 
 export function liveDocumentIdsOf(
-    heads: readonly MessagePairEntity[],
+    heads: readonly VisiblePair[],
 ): Set<string> {
     return new Set(entitiesOf(heads).map(liveHeadId));
 }

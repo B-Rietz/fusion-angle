@@ -1,4 +1,4 @@
-import type { DbAdapter } from './db.ts';
+import type { DbAdapter, VisiblePair } from './db.ts';
 import type { BackedDbAdapter } from './db-backed.ts';
 import { MemoryStorageBackend } from
     './backend-memory.ts';
@@ -46,7 +46,6 @@ import type {
 } from './routes.ts';
 import type {
     Id,
-    MessagePairEntity,
     StateEntity,
 } from '../shared/types.ts';
 import {
@@ -197,6 +196,12 @@ export interface SeededCredentials {
         readonly SeededIdentityCredential[];
 }
 
+// The sign-ins, and beside them the root pair's hash in
+// hex that the landing wrote, for the seed's own line.
+export type LandedSeed = SeededCredentials & {
+    readonly rootPairHashHex: string;
+};
+
 // Mint a password for every login-capable person
 // identity, and hash them all first: the credential documents
 // embed the hashes (Sequence, step 1). A placeholder
@@ -292,7 +297,7 @@ async function hashSeedCredentials(
 
 // Pass 2's last wave: the credential documents, through
 // the op every live PUT identities/:id/credentials/:cid
-// rides. The seed reads no answer, so it sees the whole.
+// rides.
 async function postSeedCredentialsIn(
     adapter: DbAdapter,
     plan: SeedCredentialPlan,
@@ -305,7 +310,6 @@ async function postSeedCredentialsIn(
                 cred.id,
                 identityCredentialSeedBody(
                     cred.identityId, 'password',
-                    cred.secret,
                 ),
                 SYSTEM_MEMBER_ID,
                 requireMessagePair(
@@ -315,7 +319,6 @@ async function postSeedCredentialsIn(
                         cred.id,
                     ),
                 ),
-                { sees: 'whole' },
             )),
     );
 }
@@ -408,10 +411,12 @@ export async function rehearseMockData(
 export async function postMockDataLoad(
     adapter: BackedDbAdapter,
     options?: PostMockDataLoadOptions,
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const seed = await rehearseMockData(options);
-    await postSeedLanding(adapter.backend, seed.rehearsal);
-    return seed.credentials;
+    const rootPairHashHex = await postSeedLanding(
+        adapter.backend, seed.rehearsal,
+    );
+    return { ...seed.credentials, rootPairHashHex };
 }
 
 // Seat types in Stark, as the fence hands a handler its
@@ -443,7 +448,7 @@ async function postSeedInstanceIn(
 async function requireWorkOrderHeadIn(
     adapter: DbAdapter,
     workOrderId: Id,
-): Promise<MessagePairEntity> {
+): Promise<VisiblePair> {
     const head = await workOrderHeadFor(
         adapter, STARK_ORGANIZATION, workOrderId,
     );
@@ -1295,10 +1300,12 @@ export async function rehearseBootstrap(
 export async function postBootstrap(
     adapter: BackedDbAdapter,
     options?: PostMockDataLoadOptions,
-): Promise<SeededCredentials> {
+): Promise<LandedSeed> {
     const seed = await rehearseBootstrap(options);
-    await postSeedLanding(adapter.backend, seed.rehearsal);
-    return seed.credentials;
+    const rootPairHashHex = await postSeedLanding(
+        adapter.backend, seed.rehearsal,
+    );
+    return { ...seed.credentials, rootPairHashHex };
 }
 
 export async function postBootstrapIn(

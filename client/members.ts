@@ -125,7 +125,7 @@ export function buildHumanMemberMap(
             new HumanMember(
                 seatedHumanParent(identityId),
                 { present: false },
-                { erased: true },
+                { deleted: true },
                 membership,
             ),
         );
@@ -269,7 +269,7 @@ export async function putHumanMember(
         await ctx.PUT(
             `identities/${id}/pii`,
             { ...pii.body },
-            pii.current.erased ? undefined : [pii.current.message],
+            pii.current.deleted ? undefined : [pii.current.message],
         );
     }
     notifyHumanMemberChanges();

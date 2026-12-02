@@ -134,7 +134,9 @@ throttled and reads no proxy line.
 A landed answer restores the hoisted credential lines
 onto the stored response (`mergeSecret`, in
 `shared/http-message/credentials.ts`, then
-`responseFromLatin1`, in `api/message-pair.ts`).
+`responseFromLatin1`, in `api/message-pair.ts`), except
+a verifier line — an `authentication-info` line
+carrying `secret` — which no answer carries.
 The statement splices the date into a landed row, and
 the status line in those bytes is the status on the
 wire. A landed PUT stores 201 when no live PUT head
@@ -186,10 +188,15 @@ zulu with six fraction digits), and
 stored, and `content-length` counts the body served.
 A hoisted credential line is never spliced back. The
 body is the stored octets but for one projection, the
-only body change (`projectedBody`): a credential's
-`secret` reaches no reader, admins included, and an
-instance keeps the values whose attributes the reader
-may read. A collection GET is `multipart/mixed` of
+only body change (`projectedBody`): an instance keeps
+the values whose attributes the reader may read. A
+credential's body is `{identity_id, kind, status, at}`
+and serves whole: the wire PUT refuses a `secret` key
+at the gate, and the server mints every verifier into
+the pair's response secrets as an
+`authentication-info: secret="<PHC>"` line, which only
+`fa_credential_secrets` reads, for sign-in. A
+collection GET is `multipart/mixed` of
 `application/http; msgtype=response` parts, ordered
 `response_at, id`, each the response a document GET of
 that head serves, three lines included. The envelope
@@ -334,7 +341,7 @@ keep the GET's order.
 | Route | Searched fields |
 |---|---|
 | `organizations/:id/work-orders/` | id; the flow graph's name; the creating flow's id and name; state; the current node's name and task instructions; the transition's member id and name; the live claim holder's id and name; the bound record type id and instance id; the bound instance's values the caller's roles may read; every uncleared event field value. The organization's own id is not a field |
-| `organizations/:id/memberships/` | id, identity id, identity kind, state, type; the invitee's name and email while the GET serves them (erased PII is not searched); an AI agent's name, description, skill focus, and model; a service's name and description; a person's profile title and department, only for an organization admin and only on accepted seats |
+| `organizations/:id/memberships/` | id, identity id, identity kind, state, type; the invitee's name and email while the GET serves them (removed PII is not searched); an AI agent's name, description, skill focus, and model; a service's name and description; a person's profile title and department, only for an organization admin and only on accepted seats |
 | `organizations/:id` | ideas, projects, and members, below |
 
 The memberships QUERY takes `?state=accepted|removed`,
@@ -592,8 +599,8 @@ serves the stored body plus `identity_kind`, `'person'`
 or `'service'`, derived from the seat's identity
 document in the transaction that read the seat and
 never stored, plus `invitee_name` and `invitee_email`
-from live PII when that slot exists (erasure omits
-them). A member is human if and only if its
+from live PII when that slot exists (a removed PII
+omits them). A member is human if and only if its
 `identity_kind` is `'person'`. The item PUT genesis
 (`If-None-Match: *`) on
 `organizations/:id/invitations/:membership-id` naming

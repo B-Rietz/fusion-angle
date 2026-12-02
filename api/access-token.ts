@@ -25,7 +25,7 @@ export const TOKEN_AUDIENCE = 'fusion-angle';
 const SIGNING_KEY_ID = 'dev-co-located';
 
 // The HMAC secret. Mint/verify require
-// JWT_HMAC_SIGNING_KEY. Never log the material.
+// FA_JWT_HMAC_SIGNING_KEY. Never log the material.
 function hmacSigningKeyMaterial(): string {
     const runtime = globalThis as {
         process?: {
@@ -33,13 +33,13 @@ function hmacSigningKeyMaterial(): string {
         };
     };
     const key = runtime.process?.env?.[
-        'JWT_HMAC_SIGNING_KEY'
+        'FA_JWT_HMAC_SIGNING_KEY'
     ];
     if (typeof key === 'string' && key !== '') {
         return key;
     }
     throw new Error(
-        'missing required env JWT_HMAC_SIGNING_KEY',
+        'missing required env FA_JWT_HMAC_SIGNING_KEY',
     );
 }
 
@@ -59,7 +59,7 @@ const HEADER: AccessTokenHeader = {
 // WebCrypto subtle primitive. The alg (HS256) and the
 // three-segment wire shape are FROZEN; subtle.verify performs
 // the constant-time compare — we never hand-roll one.
-// JWT_HMAC_SIGNING_KEY is required; there is no client
+// FA_JWT_HMAC_SIGNING_KEY is required; there is no client
 // default.
 
 // The imported key handle, memoized as a one-time Promise so

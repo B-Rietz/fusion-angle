@@ -16,7 +16,9 @@ import {
 import { verifyPassword } from '../shared/password-hash.ts';
 import { deriveCredentialsFor } from
     '../api/derive-identity-spine.ts';
+import { credentialVerifierOf } from './identity-fixtures.ts';
 
+const ADMIN = 'XXZruirZyAOoRpNxaDnpSA';
 const SEED_PASSWORD_ALPHABET = /^[A-Za-z0-9_-]{22}$/;
 
 function currentReveal(creds: SeededCredentials) {
@@ -31,9 +33,13 @@ function assertSeedPassword(password: string): void {
 
 // Phase Final Task 2: identity_credentials ROW half stripped —
 // admin credential oracle is the message plane.
-async function adminCredential(db: MemoryDbAdapter) {
-    const rows = await deriveCredentialsFor(db, 'XXZruirZyAOoRpNxaDnpSA');
-    return rows.find(r => r.kind === 'password');
+async function adminVerifier(db: MemoryDbAdapter): Promise<string> {
+    const rows = await deriveCredentialsFor(db, ADMIN);
+    const cred = rows.find(r => r.kind === 'password');
+    assert(cred, 'admin password credential seeded');
+    const verifier = await credentialVerifierOf(db, ADMIN, cred.id);
+    assert(verifier !== null, 'admin credential holds a verifier');
+    return verifier;
 }
 
 Deno.test('bootstrap surfaces an admin password that verifies',
@@ -44,14 +50,13 @@ async () => {
     assert(reveal, 'current credential surfaced');
     assertStrictEquals(reveal.username, 'demo@example.com');
     assertSeedPassword(reveal.password);
-    const cred = await adminCredential(db);
-    assert(cred, 'admin password credential seeded');
-    // the column holds a hash, never the surfaced plaintext
-    assertMatch(cred.secret, /^\$pbkdf2-sha256\$/);
-    assertNotStrictEquals(cred.secret, reveal.password);
+    const verifier = await adminVerifier(db);
+    // the line holds a hash, never the surfaced plaintext
+    assertMatch(verifier, /^\$pbkdf2-sha256\$/);
+    assertNotStrictEquals(verifier, reveal.password);
     // and the surfaced plaintext verifies against that hash
     assertStrictEquals(
-        await verifyPassword(reveal.password, cred.secret),
+        await verifyPassword(reveal.password, verifier),
         true);
     // Phase Final Stage B: identity spine tables retired.
 });
@@ -62,10 +67,10 @@ async () => {
     const reveal = currentReveal(
         await postMockDataLoad(db));
     assert(reveal, 'current credential surfaced');
-    const cred = await adminCredential(db);
-    assert(cred, 'admin password credential seeded');
     assertStrictEquals(
-        await verifyPassword(reveal.password, cred.secret),
+        await verifyPassword(
+            reveal.password, await adminVerifier(db),
+        ),
         true);
 });
 

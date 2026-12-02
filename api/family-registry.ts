@@ -1,5 +1,3 @@
-import type { KeyReadRoles } from './served-response.ts';
-
 // The per-family registry: the single source of truth for a
 // family's cross-cutting properties — organization-nesting
 // tier and create-document body field —
@@ -143,13 +141,8 @@ export const INSTANCE_VERSIONS_PATTERN =
     INSTANCE_DETAIL_PATTERN + '/versions/';
 export const INSTANCE_VERSION_PATTERN =
     INSTANCE_VERSIONS_PATTERN + ':etag';
-// A credential nests under its identity. Its `secret` is
-// read by no role, admin included: the key's read roles
-// are empty (spec §3). Item 0f removes the declaration
-// when the hash leaves the body.
+// A credential nests under its identity.
 export const CREDENTIALS_COLLECTION_PATTERN =
     'identities/:id/credentials/';
 export const CREDENTIAL_DETAIL_PATTERN =
     CREDENTIALS_COLLECTION_PATTERN + ':cid';
-export const CREDENTIAL_KEY_READ_ROLES: KeyReadRoles =
-    new Map([['secret', []]]);

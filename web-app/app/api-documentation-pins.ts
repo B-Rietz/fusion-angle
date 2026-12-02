@@ -35,7 +35,7 @@ export const CLOCK_STEP_MS = 1;
 // xorshift32 needs a non-zero uint32 state.
 export const RANDOM_SEED = 0x9E3779B9;
 
-const SIGNING_KEY_ENV = 'JWT_HMAC_SIGNING_KEY';
+const SIGNING_KEY_ENV = 'FA_JWT_HMAC_SIGNING_KEY';
 // 64 hex characters.
 const SIGNING_KEY_BYTES = 32;
 const BYTES_PER_DRAW = 4;

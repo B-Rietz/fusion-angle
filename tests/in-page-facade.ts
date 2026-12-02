@@ -16,6 +16,7 @@ import {
     recordingFetch,
     type SentRequest,
 } from './fixtures/recording-fetch.ts';
+import { TEST_GIT_SHA } from './fixtures/running-commit.ts';
 
 // Test wrap: the real transport over a fetch that reaches
 // handleRequest in-process. Product boot uses the browser's
@@ -64,7 +65,7 @@ export function wrapInPageAdapter(
     adapter: ClientFacadeAdapter,
 ): HttpTransport {
     return createHttpFacade(
-        IN_PROCESS_ORIGIN, inProcessFetch(adapter),
+        IN_PROCESS_ORIGIN, inProcessFetch(adapter), TEST_GIT_SHA,
     );
 }
 
@@ -99,7 +100,7 @@ export function recordedContext(
     const recorded = recordingFetch(inProcessFetch(adapter));
     return {
         ctx: createAppClient(createHttpFacade(
-            IN_PROCESS_ORIGIN, recorded.fetch,
+            IN_PROCESS_ORIGIN, recorded.fetch, TEST_GIT_SHA,
         )).requestContext(token),
         sent: recorded.sent,
     };

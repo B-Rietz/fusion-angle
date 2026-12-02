@@ -3,8 +3,9 @@ import {
     assertEquals,
     assertRejects,
 } from '@std/assert';
+import { bytesOfHex } from './ledger-row.ts';
 import postgres from 'postgres';
-import { FUSION_EVENTS_CHANNEL } from
+import { FA_EVENTS_CHANNEL } from
     '../api/advisory-lock.ts';
 import { BackedDbAdapter } from '../api/db-backed.ts';
 import { DATE_PLACEHOLDER } from '../api/ledger-root.ts';
@@ -12,8 +13,11 @@ import { statementText } from
     '../api/ledger-statement-sql.ts';
 import { runLedgerStatement } from
     '../api/ledger-statement.ts';
-import { PostgresBackend } from
-    '../api/backend-postgres.ts';
+import {
+    ownerTransaction,
+    PostgresBackend,
+    statementParametersOf,
+} from '../api/backend-postgres.ts';
 import { connectPostgres } from
     '../api/postgres-client.ts';
 import {
@@ -28,9 +32,12 @@ import {
     generateIdentifier,
     uuidTextOfIdentifier,
 } from '../shared/identifier.ts';
-import type { StatementBind } from
-    '../shared/ledger-statement.ts';
+import type {
+    Attempt,
+    StatementBind,
+} from '../shared/ledger-statement.ts';
 import { sha256HexOfBytes } from '../shared/digest.ts';
+import { ownerPairRowsOf } from './fixtures/owner-pairs.ts';
 import {
     leafHashHex,
     microsOf,
@@ -38,15 +45,19 @@ import {
     secretsHashHex,
     stampOfMicros,
 } from '../shared/pair-root.ts';
+import {
+    createFencedSchema,
+    dropOwnerSchema,
+    OWNER_URL,
+} from './fixtures/postgres-logins.ts';
 
 // Live pins for the ledger functions and the table.
-// Skip when POSTGRES_URL is unset so ./bin/test validate
+// Skip when FA_POSTGRES_OWNER_URL is unset so ./bin/test validate
 // stays Postgres-free. One scratch schema; do not
 // share it. The session zone is not UTC, so a
 // function that follows TimeZone or DateStyle
 // cannot match.
 
-const POSTGRES_URL = Deno.env.get('POSTGRES_URL');
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NIL_UUID =
     '00000000-0000-0000-0000-000000000000';
@@ -84,22 +95,18 @@ const NO_SEPARATOR =
     + 'content-length: 5';
 
 function schemaName(): string {
-    const base = Deno.env.get('SCHEMA_NAME')
+    const base = Deno.env.get('FA_SCHEMA_NAME')
         ?? (
-            'fusion_test_'
+            'fa_test_'
             + String(Date.now())
             + '_'
             + String(Deno.pid)
         );
     const name = base + '_ledger_store';
     if (!IDENT.test(name)) {
-        throw new Error('invalid SCHEMA_NAME');
+        throw new Error('invalid FA_SCHEMA_NAME');
     }
     return name;
-}
-
-function quoteIdent(name: string): string {
-    return '"' + name + '"';
 }
 
 function urlWithSearchPath(
@@ -129,16 +136,6 @@ function only<T>(rows: readonly T[]): T {
         throw new Error('expected one row');
     }
     return row;
-}
-
-function bytesFromHex(hex: string): Uint8Array {
-    const out = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < out.length; i++) {
-        out[i] = Number.parseInt(
-            hex.slice(i * 2, i * 2 + 2), 16,
-        );
-    }
-    return out;
 }
 
 function faultOf(error: unknown): {
@@ -216,32 +213,6 @@ function bindOf(fields: {
     };
 }
 
-function parametersOf(
-    attempt: string,
-    row: StatementBind,
-): unknown[] {
-    return [
-        attempt,
-        uuidTextOfIdentifier(row.id),
-        uuidTextOfIdentifier(row.operationId),
-        row.path,
-        row.name,
-        row.requesterIdentityId,
-        row.method,
-        row.request,
-        row.requestSalt,
-        row.requestSecrets,
-        row.responsePrefix,
-        row.responseSuffix,
-        row.responseSalt,
-        row.responseSecrets,
-        row.ifMatch === null
-            ? null
-            : uuidTextOfIdentifier(row.ifMatch),
-        row.notify,
-    ];
-}
-
 const LAND_WAIT_MS = 900;
 const MATCH_WAIT_MS = 400;
 
@@ -263,7 +234,7 @@ function listenFor(url: string): {
     });
     let unlisten: (() => Promise<void>) | undefined;
     const ready = sql.listen(
-        FUSION_EVENTS_CHANNEL,
+        FA_EVENTS_CHANNEL,
         (payload) => {
             let taken = false;
             for (const waiter of [...waiters]) {
@@ -327,17 +298,20 @@ function listenFor(url: string): {
     };
 }
 
-if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
+if (OWNER_URL === undefined || OWNER_URL === '') {
     Deno.test(
         'postgres ledger store skipped without'
-            + ' POSTGRES_URL',
-        { ignore: true }, // POSTGRES_URL is unset
+            + ' FA_POSTGRES_OWNER_URL',
+        { ignore: true }, // FA_POSTGRES_OWNER_URL is unset
         () => {},
     );
 } else {
+    // A local const keeps its narrowing inside closures;
+    // an import does not.
+    const ownerUrl = OWNER_URL;
     const schema = schemaName();
     const sql = connectPostgres(
-        urlWithSearchPath(POSTGRES_URL, schema),
+        urlWithSearchPath(ownerUrl, schema),
     );
     const backend = new PostgresBackend(sql);
     const adapter = new BackedDbAdapter(
@@ -355,19 +329,15 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     let responseSaltHex = '';
 
     Deno.test.beforeAll(async () => {
-        await sql.unsafe(
-            'CREATE SCHEMA ' + quoteIdent(schema),
-        );
-        await sql.unsafe(
-            POSTGRES_FA_IMF_FIXDATE_FUNCTION,
-        );
-        await sql.unsafe(POSTGRES_FA_PAIR_ROOT_FUNCTION);
-        await sql.unsafe(
-            POSTGRES_FA_MESSAGE_BODY_BYTES_FUNCTION,
-        );
-        await sql.unsafe(
-            POSTGRES_FA_REQUEST_ID_OF_FUNCTION,
-        );
+        await createFencedSchema(sql, schema);
+        await ownerTransaction(sql, async (tx) => {
+            await tx.unsafe(POSTGRES_FA_IMF_FIXDATE_FUNCTION);
+            await tx.unsafe(POSTGRES_FA_PAIR_ROOT_FUNCTION);
+            await tx.unsafe(
+                POSTGRES_FA_MESSAGE_BODY_BYTES_FUNCTION,
+            );
+            await tx.unsafe(POSTGRES_FA_REQUEST_ID_OF_FUNCTION);
+        });
         await backend.ensureTable();
         const placed = await sql.query<{ nsp: string }>`
             SELECT n.nspname AS nsp
@@ -433,11 +403,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
 
     Deno.test.afterAll(async () => {
         try {
-            await sql.unsafe(
-                'DROP SCHEMA IF EXISTS '
-                + quoteIdent(schema)
-                + ' CASCADE',
-            );
+            await dropOwnerSchema(sql, schema);
         } finally {
             await sql.end();
         }
@@ -635,12 +601,12 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     );
 
     function executeRaw(
-        attempt: string,
+        attempt: Attempt,
         row: StatementBind,
     ): Promise<{ outcome: string }[]> {
         return sql.unsafe(
             statementText(1),
-            parametersOf(attempt, row),
+            statementParametersOf(attempt, [row]),
         );
     }
 
@@ -737,16 +703,9 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 requester_identity_id: string;
                 method: string;
                 stamp: string;
-                request_octets: number;
-                request_secrets_octets: number;
-                response_secrets_octets: number;
-                request_salt: string;
                 response_salt: string;
                 request_hash: string;
-                request_secrets_hash: string;
                 response_hash: string;
-                response_secrets_hash: string;
-                pair_hash: string;
                 response_hex: string;
                 request_id: string | null;
             }>`
@@ -761,29 +720,20 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                         response_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
                     ) AS stamp,
-                    octet_length(request) AS request_octets,
-                    octet_length(request_secrets)
-                        AS request_secrets_octets,
-                    octet_length(response_secrets)
-                        AS response_secrets_octets,
-                    encode(request_salt, 'hex')
-                        AS request_salt,
                     encode(response_salt, 'hex')
                         AS response_salt,
                     encode(request_hash, 'hex')
                         AS request_hash,
-                    encode(request_secrets_hash, 'hex')
-                        AS request_secrets_hash,
                     encode(response_hash, 'hex')
                         AS response_hash,
-                    encode(response_secrets_hash, 'hex')
-                        AS response_secrets_hash,
-                    encode(pair_hash, 'hex') AS pair_hash,
                     encode(response, 'hex') AS response_hex,
                     fa_request_id_of(response) AS request_id
                 FROM fa_message_pairs
                 WHERE id = ${NIL_UUID}::uuid
             `);
+            const owned = only(await ownerPairRowsOf(
+                sql, '/migrations/', '0000-root',
+            ));
             const salt = new Uint8Array(16);
             const empty = new Uint8Array(0);
             const requestDigest = await leafHashHex(
@@ -793,7 +743,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                 empty,
             );
             const responseDigest = await leafHashHex(
-                salt, bytesFromHex(row.response_hex),
+                salt, bytesOfHex(row.response_hex),
             );
             const pairDigest = await pairRootHex({
                 id: row.id,
@@ -818,11 +768,11 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             assertEquals(
                 row.requester_identity_id, 'fa_owner',
             );
-            assertEquals(row.request_octets, 0);
-            assertEquals(row.request_secrets_octets, 0);
-            assertEquals(row.response_secrets_octets, 0);
+            assertEquals(owned.request.length, 0);
+            assertEquals(owned.request_secrets.length, 0);
+            assertEquals(owned.response_secrets.length, 0);
             assertEquals(
-                row.request_salt, '00'.repeat(16),
+                owned.request_salt, '00'.repeat(16),
             );
             assertEquals(
                 row.response_salt, '00'.repeat(16),
@@ -830,15 +780,15 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             assertEquals(row.request_id, null);
             assertEquals(row.request_hash, requestDigest);
             assertEquals(
-                row.request_secrets_hash, secretsDigest,
+                owned.request_secrets_hash, secretsDigest,
             );
             assertEquals(
-                row.response_secrets_hash, secretsDigest,
+                owned.response_secrets_hash, secretsDigest,
             );
             assertEquals(
                 row.response_hash, responseDigest,
             );
-            assertEquals(row.pair_hash, pairDigest);
+            assertEquals(owned.pair_hash, pairDigest);
         },
     );
 
@@ -1327,7 +1277,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
     Deno.test(
         'a land notifies once and a match is silent',
         async () => {
-            const ear = listenFor(POSTGRES_URL);
+            const ear = listenFor(ownerUrl);
             try {
                 await ear.opened();
                 const heard = ear.expect(
@@ -1662,7 +1612,7 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
             const heads = await skipHeads(prefix);
             const landed = schema + '-skip-bell-landed';
             const skipped = schema + '-skip-bell-skipped';
-            const ear = listenFor(POSTGRES_URL);
+            const ear = listenFor(ownerUrl);
             try {
                 await ear.opened();
                 const heard = ear.expect(landed, LAND_WAIT_MS);
@@ -1778,25 +1728,9 @@ if (POSTGRES_URL === undefined || POSTGRES_URL === '') {
                     ),
                 }],
             ));
-            const row = only(await sql.query<{
-                request_secrets: string;
-                response_secrets: string;
-                request_secrets_hash: string;
-                response_secrets_hash: string;
-            }>`
-                SELECT convert_from(
-                        request_secrets, 'UTF8'
-                    ) AS request_secrets,
-                    convert_from(
-                        response_secrets, 'UTF8'
-                    ) AS response_secrets,
-                    encode(request_secrets_hash, 'hex')
-                        AS request_secrets_hash,
-                    encode(response_secrets_hash, 'hex')
-                        AS response_secrets_hash
-                FROM fa_message_pairs
-                WHERE id = ${uuidTextOfIdentifier(id)}::uuid
-            `);
+            const row = only(await ownerPairRowsOf(
+                sql, '/secrets/', 'split-' + id,
+            ));
             assertEquals(row.request_secrets, requestLine);
             assertEquals(row.response_secrets, responseLine);
             assertEquals(
