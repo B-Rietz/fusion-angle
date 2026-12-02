@@ -1,0 +1,635 @@
+import { assert, assertStrictEquals } from '@std/assert';
+import {
+    stays,
+    useBrowser,
+    withAdminPage,
+    withHeldRequests,
+    type Origin,
+    type Page,
+} from './fixtures.ts';
+import { registryUrl } from
+    '../../web-app/app/browser-drive.ts';
+import { pollUntil } from '../../web-app/app/cdp-client.ts';
+import {
+    CANVAS,
+    LAYOUT_TEST,
+    NODE,
+    ONBOARDING,
+    edgeCount,
+    nodeCount,
+    nodeIdNamed,
+    nodeSelector,
+    openFlow as openDesigner,
+} from './canvas.ts';
+
+const browser = useBrowser();
+const LEAD_TO_CLOSE = 'Lead-to-Close';
+// The record the seed binds Lead-to-Close to.
+const BOUND_RECORD = 'Customer Profile';
+const PANEL_NAME = `document.querySelector(`
+    + `'#flow-panel h2')?.textContent.trim()`;
+
+// The id on the card whose title reads `name`.
+function cardIdOf(page: Page, name: string): Promise<string> {
+    return page.until<string>(
+        `[...document.querySelectorAll('[data-flow-card]')]
+            .find(c => c.querySelector('h3')?.textContent.trim()
+                === ${JSON.stringify(name)})
+            ?.getAttribute('data-flow-card') ?? false`,
+        'a card for ' + name,
+    );
+}
+
+function addressId(page: Page): Promise<string | null> {
+    return page.evaluate<string | null>(
+        `new URLSearchParams(location.search).get('id')`,
+    );
+}
+
+async function openFlows(
+    page: Page, origin: Origin, query = '',
+): Promise<void> {
+    await page.navigate(
+        registryUrl(origin.baseUrl, 'flows', query),
+    );
+    await page.ready('flows');
+    await page.until(
+        `${PANEL_NAME} !== undefined`, 'a flow in the panel',
+    );
+}
+
+function untilPanelNames(page: Page, name: string): Promise<unknown> {
+    return page.until(
+        `${PANEL_NAME} === ${JSON.stringify(name)}`,
+        'the panel holds ' + name,
+    );
+}
+
+function untilDrawn(page: Page): Promise<unknown> {
+    return page.waitFor('#flow-preview svg .flow-node');
+}
+
+Deno.test(
+    'the flows page opens the first flow beside the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const first = await page.evaluate<string>(
+                `document.querySelector('[data-flow-card] h3')
+                    .textContent.trim()`,
+            );
+            await untilPanelNames(page, first);
+            await untilDrawn(page);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-flow-card]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '[data-flow-card][aria-current]').length`,
+                ),
+                1,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'the address names the flow the panel opens, drawn'
+    + ' read-only with its readiness',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + id);
+            await untilPanelNames(page, LAYOUT_TEST);
+            await untilDrawn(page);
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `document.querySelector('[data-flow-readiness]')
+                        .getAttribute('data-flow-readiness')`,
+                ),
+                'not-ready',
+            );
+            // The drawing takes no focus and has no ports.
+            assertStrictEquals(
+                await page.evaluate<boolean>(
+                    `document.querySelector('.flow-preview-canvas')
+                        .inert`,
+                ),
+                true,
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `[...document.querySelectorAll(
+                        '#flow-preview [data-connect-port]')]
+                        .filter(p => p.getBoundingClientRect()
+                            .width > 0).length`,
+                ),
+                0,
+            );
+            assert(
+                (await page.evaluate<string>(
+                    `document.querySelector('#flow-panel a.btn-primary')
+                        .getAttribute('href')`,
+                )).endsWith('flows/detail.html?flowId=' + id),
+            );
+        });
+    },
+);
+
+// The colour each of the drawing's hazard glyphs of one
+// tone paints with, and the colour the tone's token names.
+function hazardColors(
+    page: Page, tone: 'danger' | 'warning',
+): Promise<{ token: string; glyphs: string[] }> {
+    return page.evaluate(
+        `(() => {
+            const probe = document.createElement('span');
+            probe.style.color = 'hsl(var(--${tone}))';
+            document.body.append(probe);
+            const token = getComputedStyle(probe).color;
+            probe.remove();
+            return {
+                token,
+                glyphs: [...document.querySelectorAll(
+                    '#flow-preview .flow-node-${tone}')]
+                    .map(g => getComputedStyle(g).color),
+            };
+        })()`,
+    );
+}
+
+Deno.test(
+    'the drawing wears the designer\'s hazard tones',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            // Layout Test has states with no members; two of
+            // Lead-to-Close's have one member each.
+            for (const [name, tone] of [
+                [LAYOUT_TEST, 'danger'],
+                [LEAD_TO_CLOSE, 'warning'],
+            ] as const) {
+                const id = await cardIdOf(page, name);
+                await openFlows(page, origin, 'id=' + id);
+                await untilPanelNames(page, name);
+                await untilDrawn(page);
+                const { token, glyphs } =
+                    await hazardColors(page, tone);
+                assert(glyphs.length > 0, `no ${tone} in ${name}`);
+                for (const glyph of glyphs) {
+                    assertStrictEquals(glyph, token);
+                }
+            }
+        });
+    },
+);
+
+const PANEL_TEXT =
+    `document.querySelector('#flow-panel').textContent`;
+
+Deno.test(
+    'the panel names the record its flow is bound to',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const bound = await cardIdOf(page, LEAD_TO_CLOSE);
+            const unbound = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + bound);
+            await untilPanelNames(page, LEAD_TO_CLOSE);
+            assert(await page.evaluate<boolean>(
+                `${PANEL_TEXT}.includes('Record: ${BOUND_RECORD}')`,
+            ));
+            await page.click(
+                `[data-flow-card="${unbound}"] .flex-fill`,
+            );
+            await untilPanelNames(page, LAYOUT_TEST);
+            assert(await page.evaluate<boolean>(
+                `${PANEL_TEXT}.includes('No record bound')`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'a flow whose record names cannot be read says so, and'
+    + ' Try Again reads them',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LEAD_TO_CLOSE);
+            await withHeldRequests(
+                page,
+                '*/record-types/*',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'flows', 'id=' + id,
+                    ));
+                    await hold.fail(await hold.next());
+                    const retry = '#flow-panel [data-retry-btn]';
+                    await page.waitFor(retry);
+                    assertStrictEquals(
+                        await page.evaluate<boolean>(
+                            `${PANEL_TEXT}.includes('No record bound')`,
+                        ),
+                        false,
+                    );
+                    hold.stopHolding();
+                    await page.click(retry);
+                    await untilPanelNames(page, LEAD_TO_CLOSE);
+                    assert(await page.evaluate<boolean>(
+                        `${PANEL_TEXT}.includes(`
+                        + `'Record: ${BOUND_RECORD}')`,
+                    ));
+                },
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a card click opens its flow in the panel and names it'
+    + ' in the address',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const target = await cardIdOf(page, ONBOARDING);
+            const other = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + other);
+            await untilPanelNames(page, LAYOUT_TEST);
+            await page.click(
+                `[data-flow-card="${target}"] .flex-fill`,
+            );
+            await untilPanelNames(page, ONBOARDING);
+            assertStrictEquals(await addressId(page), target);
+            assert(await page.evaluate<boolean>(
+                `location.pathname.endsWith('/flows/index.html')`,
+            ));
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-flow-card="${target}"]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'an address naming no listed flow opens the first one',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin, 'id=no-such-flow');
+            await untilPanelNames(page, await page.evaluate<string>(
+                `document.querySelector('[data-flow-card] h3')
+                    .textContent.trim()`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the panel\'s Statistics button opens the flow\'s statistics',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, ONBOARDING);
+            await openFlows(page, origin, 'id=' + id);
+            await untilPanelNames(page, ONBOARDING);
+            await page.click('#flow-panel [data-flow-stats]');
+            await page.ready('flow-stats');
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `location.pathname.split('/').slice(-2).join('/')
+                        + '?flowId=' + new URLSearchParams(
+                            location.search).get('flowId')`,
+                ),
+                'flows/stats.html?flowId=' + id,
+            );
+        });
+    },
+);
+
+const EMPTY_STATE_TIMEOUT_MS = 10_000;
+
+Deno.test(
+    'with no flows the empty state takes the row and no'
+    + ' panel shows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await withHeldRequests(
+                page,
+                '*/flows/',
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(
+                        registryUrl(origin.baseUrl, 'flows', ''),
+                    );
+                    // The header's count and the page each
+                    // read the flows: answer every read as an
+                    // organization with none is answered.
+                    await pollUntil(
+                        'the empty state',
+                        EMPTY_STATE_TIMEOUT_MS,
+                        async () => {
+                            while (hold.heldCount() > 0) {
+                                await page.session.send(
+                                    'Fetch.fulfillRequest', {
+                                        requestId: await hold.next(),
+                                        responseCode: 204,
+                                    },
+                                );
+                            }
+                            return page.evaluate<boolean>(
+                                `document.querySelector(`
+                                + `'#flow-list .state-container')`
+                                + ` !== null`,
+                            );
+                        },
+                    );
+                },
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `getComputedStyle(document.querySelector(`
+                    + `'#flow-panel')).display`,
+                ),
+                'none',
+            );
+            assertStrictEquals(
+                (await page.rect('#flow-list')).width,
+                (await page.rect('.flows-columns')).width,
+            );
+        });
+    },
+);
+
+const PHONE = { width: 375, height: 600 };
+
+// An element's edge, as the viewport sees it.
+function edgeOf(selector: string, edge: 'top' | 'bottom'): string {
+    return `document.querySelector(${JSON.stringify(selector)})`
+        + `.getBoundingClientRect().${edge}`;
+}
+
+Deno.test(
+    'the list stands beside the open flow from 1024px and'
+    + ' above it below that',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(1024, 768, false);
+            await openFlows(page, origin);
+            const list = await page.rect('#flow-list');
+            const beside = await page.rect('#flow-panel');
+            assertStrictEquals(beside.y, list.y);
+            assert(beside.x >= list.x + list.width);
+            await page.setViewport(1023, 768, false);
+            await page.until(
+                `${edgeOf('#flow-panel', 'top')}`
+                + ` >= ${edgeOf('#flow-list', 'bottom')}`,
+                'the open flow under the list',
+            );
+            assertStrictEquals(
+                (await page.rect('#flow-panel')).x,
+                (await page.rect('#flow-list')).x,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'on a phone a card click scrolls to the open flow',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(PHONE.width, PHONE.height, true);
+            await openFlows(page, origin);
+            const top = edgeOf('#flow-panel', 'top');
+            assert(
+                await page.evaluate<boolean>(`${top} >= innerHeight`),
+                'the open flow starts below the fold',
+            );
+            await page.click(
+                '#flow-list > [data-flow-card]:nth-child(2) .flex-fill',
+            );
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= 0 && t < innerHeight; })()`,
+                'the open flow in view',
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the open flow\'s heading stays in view while the rest'
+    + ' scrolls',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + id);
+            await untilDrawn(page);
+            const headTop = edgeOf('.flow-panel-head', 'top');
+            const panelTop = edgeOf('#flow-panel', 'top');
+            // Beside the list, the panel scrolls on its own.
+            const drawingTop = edgeOf('#flow-preview', 'top');
+            const before = await page.evaluate<number>(drawingTop);
+            await page.evaluate(
+                `document.querySelector('#flow-panel').scrollTop`
+                + ` = document.querySelector('#flow-panel')`
+                + `.scrollHeight`,
+            );
+            assert(await page.evaluate<number>(drawingTop) < before);
+            assertStrictEquals(
+                await page.evaluate<number>(headTop),
+                await page.evaluate<number>(panelTop),
+            );
+            // Stacked, the page scrolls, and the heading stops
+            // under the header: the top one, then the phone's.
+            for (const [width, height, mobile, header] of [
+                [900, 500, false, '.top-header'],
+                [PHONE.width, PHONE.height, true, '.mobile-header'],
+            ] as const) {
+                await page.setViewport(width, height, mobile);
+                await page.evaluate(
+                    `scrollTo(0, document.documentElement`
+                    + `.scrollHeight)`,
+                );
+                await page.until(
+                    `${panelTop} < ${headTop} && Math.abs(${headTop}`
+                    + ` - ${edgeOf(header, 'bottom')}) < 1`,
+                    'the heading under ' + header,
+                );
+            }
+        });
+    },
+);
+
+Deno.test(
+    'hovering a state in the designer fades what it does'
+    + ' not touch',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'flow-detail', 'flowId=' + id,
+            ));
+            await page.ready('flow-detail');
+            const deep = '.flow-canvas [data-node-id][aria-label='
+                + '"Deep Review"]';
+            await page.waitFor(deep);
+            await page.hover(await page.center(deep));
+            await page.until(
+                `document.querySelector('svg.flow-canvas')
+                    .classList.contains('flow-focusing')`,
+                'the canvas focusing',
+            );
+            // Deep Review, Triage before it, the four panels
+            // after it; the five transitions between them.
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '.flow-canvas .flow-node.flow-lit').length`,
+                ),
+                6,
+            );
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '.flow-canvas .flow-edge.flow-lit').length`,
+                ),
+                5,
+            );
+            const wrap = await page.rect('.flow-canvas-wrap');
+            await page.hover({ x: wrap.x + 4, y: wrap.y + 4 });
+            await page.hover({ x: 4, y: 4 });
+            await page.until(
+                `!document.querySelector('svg.flow-canvas')
+                    .classList.contains('flow-focusing')`,
+                'the focus cleared',
+            );
+        });
+    },
+);
+
+// How many of the elements paint under half opacity. A
+// hovered state paints at 0.85, so it is never one of them.
+function fadedCount(selector: string): string {
+    return `[...document.querySelectorAll(`
+        + `${JSON.stringify(selector)})].filter(el => `
+        + `Number(getComputedStyle(el).opacity) < 0.5).length`;
+}
+
+Deno.test(
+    'a focused state fades every other state and transition,'
+    + ' the Create state\'s among them',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            const states = await nodeCount(page);
+            // The Create state's transition is drawn with no
+            // .flow-edge; data-edge-ref marks every one.
+            const transitions = await page.evaluate<number>(
+                `document.querySelectorAll(
+                    '${CANVAS} [data-edge-ref]').length`,
+            );
+            await page.hover(await page.center(nodeSelector(
+                await nodeIdNamed(page, 'Deep Review'),
+            )));
+            // Six states and five transitions stay lit.
+            await page.until(
+                `${fadedCount(`${CANVAS} ${NODE}`)} === ${states - 6}`,
+                'every other state faded',
+            );
+            await page.until(
+                `${fadedCount(`${CANVAS} [data-edge-ref]`)}`
+                + ` === ${transitions - 5}`,
+                'every other transition faded',
+            );
+        });
+    },
+);
+
+const FOCUSING = `document.querySelector('${CANVAS}')`
+    + `.classList.contains('flow-focusing')`;
+const LIT_STATES = `document.querySelectorAll(`
+    + `'${CANVAS} ${NODE}.flow-lit').length`;
+// Over the page's own corner, off the canvas.
+const OFF_CANVAS = { x: 4, y: 4 };
+const STAY_MS = 600;
+
+Deno.test(
+    'a lone selected state keeps the fade once the pointer'
+    + ' leaves the canvas',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            await page.click(nodeSelector(
+                await nodeIdNamed(page, 'Deep Review'),
+            ));
+            await page.hover(OFF_CANVAS);
+            await page.until(
+                `${FOCUSING} && ${LIT_STATES} === 6`,
+                'Deep Review and its five neighbours lit',
+            );
+            await stays(page, FOCUSING, STAY_MS);
+        });
+    },
+);
+
+// Tab from the canvas until the state holds keyboard focus.
+// Every transition precedes every state in the ring.
+async function tabToState(
+    page: Page, nodeId: string,
+): Promise<void> {
+    await page.evaluate(
+        `document.querySelector('${CANVAS}').focus()`,
+    );
+    const ring = await nodeCount(page) + await edgeCount(page);
+    for (let i = 0; i < ring; i += 1) {
+        await page.key('Tab');
+        const reached = await page.evaluate<boolean>(
+            `document.activeElement?.getAttribute('data-node-id')`
+            + ` === ${JSON.stringify(nodeId)}`,
+        );
+        if (reached) return;
+    }
+    throw new Error(`Tab never reached state ${nodeId}`);
+}
+
+Deno.test(
+    'the fade follows keyboard focus',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openDesigner(page, origin, LAYOUT_TEST);
+            await page.hover(OFF_CANVAS);
+            await tabToState(
+                page, await nodeIdNamed(page, 'Deep Review'),
+            );
+            await page.until(
+                `${FOCUSING} && ${LIT_STATES} === 6`,
+                'Deep Review and its five neighbours lit',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'the designer\'s back button reopens the list on its flow',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'flow-detail', 'flowId=' + id,
+            ));
+            await page.ready('flow-detail');
+            await page.click('#flow-back-btn');
+            await page.ready('flows');
+            await untilPanelNames(page, LAYOUT_TEST);
+            assertStrictEquals(await addressId(page), id);
+        });
+    },
+);

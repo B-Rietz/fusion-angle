@@ -1,3 +1,4 @@
+import { assert, assertStrictEquals } from '@std/assert';
 import {
     useBrowser, withAdminPage, withHeldRequests,
     type Page, type PausedRequest,
@@ -91,6 +92,40 @@ Deno.test(
                     page, isSubmissionPut,
                     'failed to record its submission',
                 );
+            },
+        );
+    },
+);
+
+Deno.test(
+    'a created idea opens beside the ideas list',
+    async () => {
+        await withAdminPage(
+            browser.get(),
+            async (page, origin) => {
+                await openFilledCreate(page, origin.baseUrl);
+                // The button sits below the 800px fold, out
+                // of reach of a compositor click.
+                await page.evaluate(
+                    `document.querySelector(`
+                    + `'#idea-create-step-next').click()`,
+                );
+                await page.ready('ideas');
+                await page.until(
+                    `document.querySelector('#idea-panel h2')`
+                    + `?.textContent.trim() === 'Lost write'`,
+                    'the created idea open',
+                );
+                const [named, current] = await page.evaluate<
+                    [string | null, string | null]
+                >(
+                    `[new URLSearchParams(location.search)`
+                    + `.get('id'), document.querySelector(`
+                    + `'[data-idea-card][aria-current="true"]')`
+                    + `?.getAttribute('data-idea-card') ?? null]`,
+                );
+                assert(named !== null, 'the address names an idea');
+                assertStrictEquals(current, named);
             },
         );
     },

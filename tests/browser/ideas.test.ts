@@ -1,0 +1,609 @@
+import {
+    assert, assertFalse, assertStrictEquals,
+} from '@std/assert';
+import { handleRequest } from '../../api/api.ts';
+import { STARK_ORGANIZATION } from
+    '../../api/mock-data/seed-constants.ts';
+import { generateIdentifier } from
+    '../../shared/identifier.ts';
+import { apiRequest } from '../http-fixtures.ts';
+import {
+    adminToken,
+    stays,
+    useBrowser,
+    VIEWPORT,
+    withAdminPage,
+    withHeldRequests,
+    type Origin,
+    type Page,
+} from './fixtures.ts';
+import { registryUrl } from
+    '../../web-app/app/browser-drive.ts';
+
+const browser = useBrowser();
+const PANEL_TITLE = `document.querySelector(`
+    + `'#idea-panel h2')?.textContent.trim()`;
+// A mark on the document, which a navigation would take
+// with it.
+const MARK_DOCUMENT =
+    `(() => { window.ideasDocument = 'kept'; return true; })()`;
+const DOCUMENT_KEPT = `window.ideasDocument === 'kept'`;
+// How long a save's requests are watched for one more.
+const SAVE_SETTLED_MS = 1_000;
+// How long an open form is watched after a bell's list
+// repaint, for the read that would replace it.
+const FORM_KEPT_MS = 1_000;
+// DESIGN-SYSTEM.md's lg, where the panel moves beside the
+// list.
+const BESIDE_WIDTH = 1024;
+const PHONE_WIDTH = 375;
+// A window shorter than an open idea, so its panel, or the
+// page under it, has somewhere to scroll.
+const SHORT_HEIGHT = 300;
+// Where the panel sits against the list.
+const PANEL_PLACE = `(() => {
+    const box = (id) => document.getElementById(id)
+        .getBoundingClientRect();
+    const list = box('ideas-list');
+    const panel = box('idea-panel');
+    if (panel.left >= list.right && panel.top === list.top) {
+        return 'beside';
+    }
+    if (panel.top >= list.bottom && panel.left === list.left) {
+        return 'under';
+    }
+    return 'neither';
+})()`;
+
+// An idea of the given title, waiting for review.
+async function putIdeaInReview(
+    origin: Origin, title: string,
+): Promise<string> {
+    const ideaId = generateIdentifier();
+    const res = await handleRequest(origin.db, apiRequest({
+        method: 'PUT',
+        path: `/organizations/${STARK_ORGANIZATION}`
+            + `/ideas/${ideaId}`,
+        token: await adminToken(),
+        body: {
+            title,
+            position: 0,
+            problem_statement: 'p',
+            target_users: 't',
+            proposed_solution: 's',
+            expected_outcome: 'o',
+            success_metrics: 'm',
+            state: 'in_review',
+        },
+    }));
+    assertStrictEquals(res.status, 201);
+    return ideaId;
+}
+
+function addressId(page: Page): Promise<string | null> {
+    return page.evaluate<string | null>(
+        `new URLSearchParams(location.search).get('id')`,
+    );
+}
+
+async function openIdeas(
+    page: Page, origin: Origin, query?: string,
+): Promise<void> {
+    await page.navigate(
+        registryUrl(origin.baseUrl, 'ideas', query),
+    );
+    await page.ready('ideas');
+    await page.waitFor('#idea-edit-btn');
+}
+
+function untilPanelNames(page: Page, title: string): Promise<unknown> {
+    return page.until(
+        `${PANEL_TITLE} === ${JSON.stringify(title)}`,
+        'the panel holds ' + title,
+    );
+}
+
+function isCurrent(page: Page, id: string): Promise<boolean> {
+    return page.evaluate<boolean>(
+        `document.querySelector('[data-idea-card="${id}"]')`
+        + `.getAttribute('aria-current') === 'true'`,
+    );
+}
+
+// The requests the page has finished for one idea's own
+// document, its PUT and its GETs, since the resource
+// timings were last cleared.
+function ideaRequests(id: string): string {
+    return `performance.getEntriesByType('resource')`
+        + `.filter(e => new URL(e.name).pathname`
+        + `.endsWith('/ideas/${id}')).length`;
+}
+
+Deno.test(
+    'the ideas page opens the first idea beside the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const first = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card] h3')
+                    .textContent.trim()`,
+            );
+            await untilPanelNames(page, first);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-card]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '[data-idea-card][aria-current]').length`,
+                ),
+                1,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a card click opens its idea in the panel and names it'
+    + ' in the address',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // The second card: the first is already open.
+            const [id, title] = await page.evaluate<[string, string]>(
+                `(c => [c.getAttribute('data-idea-card'),
+                    c.querySelector('h3').textContent.trim()])(
+                    document.querySelectorAll('[data-idea-card]')[1])`,
+            );
+            await page.click(`[data-idea-card="${id}"] .flex-fill`);
+            await untilPanelNames(page, title);
+            assertStrictEquals(await addressId(page), id);
+            assert(await page.evaluate<boolean>(
+                `location.pathname.endsWith('/ideas/index.html')`,
+            ));
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'a card\'s title opens its idea in place, by click and by'
+    + ' Enter',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            // The first card is already open.
+            const [byClick, byEnter] = await page.evaluate<
+                [[string, string], [string, string]]
+            >(
+                `[1, 2].map(i => document.querySelectorAll(
+                    '[data-idea-card]')[i]).map(c => [
+                    c.getAttribute('data-idea-card'),
+                    c.querySelector('h3').textContent.trim()])`,
+            );
+            const link = (id: string) =>
+                `[data-idea-card="${id}"] h3 a`;
+            await page.evaluate(MARK_DOCUMENT);
+            await page.click(link(byClick[0]));
+            await untilPanelNames(page, byClick[1]);
+            await page.evaluate(
+                `document.querySelector('${link(byEnter[0])}')`
+                + `.focus()`,
+            );
+            await page.key('Enter');
+            await untilPanelNames(page, byEnter[1]);
+            assertStrictEquals(await addressId(page), byEnter[0]);
+            assert(await isCurrent(page, byEnter[0]));
+            assert(
+                await page.evaluate<boolean>(
+                    `document.activeElement === document`
+                    + `.querySelector('${link(byEnter[0])}')`,
+                ),
+                'focus stays on the title',
+            );
+            assert(
+                await page.evaluate<boolean>(DOCUMENT_KEPT),
+                'neither followed the link',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a modified click on a card\'s title is left to the link',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const open = await page.evaluate<string>(PANEL_TITLE);
+            // The list's handler has run by the time the click
+            // reaches the document: what it left stands there,
+            // and the document then stops the link itself.
+            assert(
+                await page.evaluate<boolean>(`(() => {
+                    let prevented = null;
+                    document.addEventListener('click', (e) => {
+                        prevented = e.defaultPrevented;
+                        e.preventDefault();
+                    }, { once: true });
+                    document.querySelectorAll(
+                        '[data-idea-card] h3 a')[1].dispatchEvent(
+                        new MouseEvent('click', {
+                            bubbles: true, cancelable: true,
+                            metaKey: true,
+                        }));
+                    return prevented === false;
+                })()`),
+                'the click is the link\'s to follow',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), open,
+            );
+            assertStrictEquals(await addressId(page), null);
+        });
+    },
+);
+
+Deno.test(
+    'an open edit form keeps its idea when another card'
+    + ' is clicked',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Keep me');
+            await openIdeas(page, origin, 'id=' + id);
+            await page.waitFor('#idea-edit-btn');
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            const other = await page.evaluate<string>(
+                `[...document.querySelectorAll('[data-idea-card]')]
+                    .map(c => c.getAttribute('data-idea-card'))
+                    .find(c => c !== ${JSON.stringify(id)})`,
+            );
+            await page.click(
+                `[data-idea-card="${other}"] .flex-fill`,
+            );
+            await page.until(
+                `[...document.querySelectorAll('.toast')]
+                    .some(t => t.textContent.includes(
+                        'Save or cancel your changes first'))`,
+                'the notice',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(
+                    `document.querySelector('#idea-edit-title')
+                        .value`,
+                ),
+                'Keep me',
+            );
+            assertStrictEquals(await addressId(page), id);
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'approving keeps the idea open in its new state',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Approve me');
+            await openIdeas(page, origin, 'id=' + id);
+            await untilPanelNames(page, 'Approve me');
+            await page.click('#approval-approve-btn');
+            await page.until(
+                `!!document.querySelector('#idea-convert-btn')`,
+                'the approved idea',
+            );
+            await untilPanelNames(page, 'Approve me');
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-convert=`
+                + `"${id}"]') !== null`,
+            ));
+            assertStrictEquals(await addressId(page), id);
+            assert(await page.evaluate<boolean>(
+                `location.pathname.endsWith('/ideas/index.html')`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'the convert page\'s back button reopens the list on'
+    + ' its idea',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Return here');
+            await page.navigate(registryUrl(
+                origin.baseUrl, 'idea-convert', 'ideaId=' + id,
+            ));
+            await page.ready('idea-convert');
+            await page.click('#convert-back-to-ideas');
+            await page.ready('ideas');
+            await untilPanelNames(page, 'Return here');
+            assertStrictEquals(await addressId(page), id);
+        });
+    },
+);
+
+Deno.test(
+    'a save returns the panel to reading and reads its'
+    + ' idea once',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin);
+            const id = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card]')`
+                + `.getAttribute('data-idea-card')`,
+            );
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            await page.evaluate(`(() => {
+                const title = document.querySelector(
+                    '#idea-edit-title');
+                title.value = 'Saved title';
+                title.dispatchEvent(
+                    new Event('input', { bubbles: true }));
+                performance.clearResourceTimings();
+                return true;
+            })()`);
+            await page.click('#idea-save-btn');
+            await page.waitFor('#idea-edit-btn');
+            await untilPanelNames(page, 'Saved title');
+            // The save's PUT, then the one read its change
+            // notice starts.
+            await page.until(
+                `${ideaRequests(id)} === 2`, 'the save and a read',
+            );
+            await stays(page, ideaRequests(id), SAVE_SETTLED_MS);
+        });
+    },
+);
+
+Deno.test(
+    'an address naming no listed idea opens the first card',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openIdeas(page, origin, 'id=999');
+            const first = await page.evaluate<string>(
+                `document.querySelector('[data-idea-card] h3')
+                    .textContent.trim()`,
+            );
+            await untilPanelNames(page, first);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-idea-card]')
+                    .getAttribute('aria-current') === 'true'`,
+            ));
+            assertFalse(await page.evaluate<boolean>(
+                `document.querySelector('[data-retry-btn]')
+                    !== null`,
+            ));
+        });
+    },
+);
+
+Deno.test(
+    'an idea whose read fails offers Try Again in the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Read again');
+            const retry = `document.querySelector(`
+                + `'#idea-panel [data-retry-btn]') !== null`;
+            await withHeldRequests(
+                page,
+                '*/ideas/' + id,
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'ideas', 'id=' + id,
+                    ));
+                    // next() throws when no request arrives
+                    // within its bound, so the loop ends.
+                    while (!(await page.evaluate<boolean>(retry))) {
+                        await hold.fail(await hold.next());
+                    }
+                    // The list beside the failed panel is whole.
+                    assert(await isCurrent(page, id));
+                    hold.stopHolding();
+                    await page.click('#idea-panel [data-retry-btn]');
+                    await untilPanelNames(page, 'Read again');
+                },
+            );
+        });
+    },
+);
+
+Deno.test(
+    'a filter that hides the open card keeps its idea open',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Stay open');
+            await openIdeas(page, origin, 'id=' + id);
+            await untilPanelNames(page, 'Stay open');
+            await page.click('#status-badges [data-state="active"]');
+            await page.until(
+                `!document.querySelector(`
+                + `'[data-idea-card="${id}"]')`
+                + ` && !!document.querySelector('[data-idea-card]')`,
+                'the list without the open card',
+            );
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_TITLE), 'Stay open',
+            );
+            assertStrictEquals(await addressId(page), id);
+            assertStrictEquals(
+                await page.evaluate<number>(
+                    `document.querySelectorAll(
+                        '[data-idea-card][aria-current]').length`,
+                ),
+                0,
+            );
+        });
+    },
+);
+
+Deno.test(
+    'another tab\'s write leaves an open edit form as typed',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const id = await putIdeaInReview(origin, 'Keep typing');
+            await openIdeas(page, origin, 'id=' + id);
+            await page.click('#idea-edit-btn');
+            await page.waitFor('#idea-save-btn');
+            const typed = `document.querySelector(`
+                + `'#idea-edit-title')?.value`;
+            await page.evaluate(`(() => {
+                const title = document.querySelector(
+                    '#idea-edit-title');
+                title.value = 'Typed so far';
+                title.dispatchEvent(
+                    new Event('input', { bubbles: true }));
+                return true;
+            })()`);
+            const arrived = await putIdeaInReview(origin, 'Arrived');
+            // Another tab's write, as this tab hears it.
+            await page.evaluate(`(() => {
+                const bus = new BroadcastChannel('fusion-angle:data');
+                bus.postMessage({ kind: 'full' });
+                bus.close();
+                return true;
+            })()`);
+            await page.waitFor(`[data-idea-card="${arrived}"]`);
+            await stays(page, typed, FORM_KEPT_MS);
+            assertStrictEquals(
+                await page.evaluate<string>(typed), 'Typed so far',
+            );
+            assert(await isCurrent(page, id));
+        });
+    },
+);
+
+Deno.test(
+    'the open idea sits beside the list from 1024px and'
+    + ' under it below',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                BESIDE_WIDTH, VIEWPORT.height, false,
+            );
+            await openIdeas(page, origin);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_PLACE), 'beside',
+            );
+            await page.setViewport(
+                BESIDE_WIDTH - 1, VIEWPORT.height, false,
+            );
+            await openIdeas(page, origin);
+            assertStrictEquals(
+                await page.evaluate<string>(PANEL_PLACE), 'under',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'the open idea\'s heading stays in view while its fields'
+    + ' scroll',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                VIEWPORT.width, SHORT_HEIGHT, false,
+            );
+            await openIdeas(page, origin);
+            // The heading's distance below the panel's top, the
+            // fields' place in the window, and how far the
+            // panel and the page have scrolled.
+            const places = `(() => {
+                const panel = document.getElementById('idea-panel');
+                const top = (el) => Math.round(
+                    el.getBoundingClientRect().top);
+                return [
+                    top(panel.querySelector('.idea-panel-head'))
+                        - top(panel),
+                    top(panel.querySelector('.idea-cards-slot')),
+                    panel.scrollTop,
+                    scrollY,
+                ];
+            })()`;
+            type Places = [number, number, number, number];
+            const [, fieldsBefore] =
+                await page.evaluate<Places>(places);
+            await page.evaluate(`(() => {
+                const panel = document.getElementById('idea-panel');
+                panel.scrollTop = panel.scrollHeight;
+                return true;
+            })()`);
+            const [heading, fields, panelScroll, pageScroll] =
+                await page.evaluate<Places>(places);
+            assert(panelScroll > 0, 'the panel scrolls on its own');
+            assertStrictEquals(pageScroll, 0);
+            assertStrictEquals(heading, 0);
+            assert(
+                fields < fieldsBefore,
+                'the fields move under the heading',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'under the list the open idea\'s heading sticks below the'
+    + ' page\'s header',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            for (const [width, mobile, header] of [
+                [BESIDE_WIDTH - 1, false, '.top-header'],
+                [PHONE_WIDTH, true, '.mobile-header'],
+            ] as const) {
+                await page.setViewport(width, SHORT_HEIGHT, mobile);
+                await openIdeas(page, origin);
+                // Past the place the heading would scroll away
+                // from.
+                await page.evaluate(`(() => {
+                    scrollTo(0, scrollY + document.querySelector(
+                        '.idea-panel-head')
+                        .getBoundingClientRect().bottom);
+                    return true;
+                })()`);
+                const [heading, headerBottom] =
+                    await page.evaluate<[number, number]>(
+                        `[document.querySelector('.idea-panel-head')
+                            .getBoundingClientRect().top,
+                        document.querySelector('${header}')
+                            .getBoundingClientRect().bottom]
+                            .map(Math.round)`,
+                    );
+                assertStrictEquals(heading, headerBottom);
+            }
+        });
+    },
+);
+
+Deno.test(
+    'on a phone a card click scrolls to the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await page.setViewport(
+                PHONE_WIDTH, VIEWPORT.height, true,
+            );
+            await openIdeas(page, origin);
+            const top = `document.getElementById('idea-panel')`
+                + `.getBoundingClientRect().top`;
+            assert(
+                await page.evaluate<boolean>(
+                    `${top} >= innerHeight`,
+                ),
+                'the panel starts below the fold',
+            );
+            const id = await page.evaluate<string>(
+                `document.querySelectorAll('[data-idea-card]')[1]`
+                + `.getAttribute('data-idea-card')`,
+            );
+            await page.click(`[data-idea-card="${id}"] .flex-fill`);
+            assert(await page.until<boolean>(
+                `(() => { const t = ${top};`
+                + ` return t >= 0 && t < innerHeight; })()`,
+                'the panel in view',
+            ));
+            assert(await isCurrent(page, id));
+        });
+    },
+);

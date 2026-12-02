@@ -29,9 +29,6 @@
     "idea-create": {
         "readyMs": 32
     },
-    "idea-detail": {
-        "readyMs": 41
-    },
     "ideas": {
         "readyMs": 33
     },
@@ -65,17 +62,11 @@
     "organization": {
         "readyMs": 41
     },
-    "project-detail": {
-        "readyMs": 37
-    },
     "projects": {
         "readyMs": 55
     },
     "record-create": {
         "readyMs": 33
-    },
-    "record-detail": {
-        "readyMs": 58
     },
     "records": {
         "readyMs": 37

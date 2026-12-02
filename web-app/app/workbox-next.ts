@@ -26,6 +26,24 @@ export type NextWorkOrder =
     | { readonly kind: 'open'; readonly id: string }
     | { readonly kind: 'close' };
 
+// The row the box opens when the person's own change to the
+// lists leaves it holding none of them: the first row as
+// drawn that can be opened. One a transition sent on is
+// passed over.
+export function firstWorkOrder(
+    sections: readonly InboxSection[],
+    passedOver: string | null,
+): string | null {
+    for (const section of sections) {
+        const first = section.items.find(
+            (item) => item.kind === 'placed'
+                && item.id !== passedOver,
+        );
+        if (first !== undefined) return first.id;
+    }
+    return null;
+}
+
 // The topmost row that can be opened, as the left box
 // draws its lists: the claimed list's first, else the
 // available list's first, never the work order just sent

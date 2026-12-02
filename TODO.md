@@ -304,7 +304,7 @@ code comments cite; specs and plans written before the
   Layer 1 pin: a member not in the current node's
   `memberIds` cannot claim that work order — PUT
   `work-orders/:id/claim` is refused, and the claim
-  switch that would call it does not land a claim.
+  button that would call it does not land a claim.
   Today's `postWorkOrderClaimOp`
   (`api/routes.ts:1827`) checks a live hold only
   (409 `work order is already claimed`); it does
@@ -501,13 +501,13 @@ Off the critical path; each with its oracle.
   the head's `state`, or a PUT whose `flow_graph` drops the
   head's `state`, is refused at the gate.
 - The Send Back feedback textarea is discarded.
-  `web-app/app/presenters/idea.ts:437-452` renders
+  `web-app/app/presenters/idea.ts:425-440` renders
   `<textarea id="approval-send-back-feedback">` in the
   Send Back dialog — its id split across a
   concatenation (`'approval-send-back' + '-feedback'`),
   so a grep for the whole id finds not even the render,
   and `grep -rn "\-feedback'"` finds no read: the confirm path
-  (`web-app/ideas/detail.ts:292-309` → `transitionIdea`
+  (`web-app/ideas/idea-panel.ts:303-320` → `transitionIdea`
   → `postIdeaStateChange`) has no feedback parameter, so
   whatever a reviewer types is thrown away. No
   TEST-PLAN case claims the feedback survives. Oracle: a
@@ -534,7 +534,7 @@ Off the critical path; each with its oracle.
   WO01, is Archive, so R14/WB11 have no seeded bound
   Data Capture subject. Oracle: the mock seed includes
   one bound Customer Onboarding work order at Data
-  Capture that the claim switch (or a birth-claimed
+  Capture that the claim button (or a birth-claimed
   seed row) can claim; a later walk can fill Company
   Name and Contact Email and submit; the
   gate-violation work order stays unbound.
@@ -657,10 +657,10 @@ Off the critical path; each with its oracle.
   (`RequestError.response`, `shared/http-errors.ts`),
   yet a page that holds a message
   and is refused keeps the stale head
-  (`web-app/ideas/detail.ts`, `web-app/ideas/index.ts`,
-  `web-app/projects/detail.ts`,
+  (`web-app/ideas/idea-panel.ts`, `web-app/ideas/index.ts`,
+  `web-app/projects/project-panel.ts`,
   `web-app/projects/index.ts`,
-  `web-app/records/detail.ts`,
+  `web-app/records/record-panel.ts`,
   `web-app/records/index.ts`,
   `web-app/organization/index.ts`, and the PII hop of
   `putHumanMember` in `client/members.ts`), so every
@@ -671,8 +671,8 @@ Off the critical path; each with its oracle.
   read-on-412 are the model; and a held-item miss also
   says nothing: a drop's handler returns when the item
   it held is gone (`web-app/ideas/index.ts:149`,
-  `web-app/records/index.ts:140`,
-  `web-app/projects/index.ts:189`,
+  `web-app/records/index.ts:175`,
+  `web-app/projects/index.ts:191`,
   `web-app/organization/index.ts:240`), as do the
   objective
   reactivate and archive clicks
@@ -791,7 +791,7 @@ Off the critical path; each with its oracle.
   `api/`, `headerFieldsWithOperationId` is gone, and the
   raw verbs take a `string`.
 - A dragged objective slider's readout speaks a second
-  voice: `web-app/projects/detail.ts`'s input handler
+  voice: `web-app/projects/project-panel.ts`'s input handler
   writes `sign + String(v)` (ASCII `-100`) where the
   presenter paints `formatSigned`'s U+2212 `−100`, so
   K13's row reads `-100` until the save re-renders it.
@@ -820,17 +820,17 @@ Off the critical path; each with its oracle.
   differs in computed style from an unlinked one beside
   it, and the jumped-to row from its siblings
 - A failed first load skips the `?instance=` scroll.
-  `init` scrolls once, after the first `load`
-  (`web-app/records/detail.ts:103-107`); when that load
-  fails, the Try Again render (`retry` at `:221`) draws
+  `openRecord` scrolls once, after its `load`
+  (`web-app/records/record-panel.ts:139-142`); when that
+  load fails, the Try Again render (`retry` at `:251`) draws
   the rows and nothing scrolls to the linked one.
   Oracle: a Layer 2 test fails the first instances read,
   clicks Try Again, and finds the linked row in view
 - Header badges and the work order link button clip no
   id. The work order box's `Work order` badge
   (`presenters/workbox-detail.ts:417-424`) and the record
-  detail's `.record-wo-link` button
-  (`presenters/record-detail.ts:620-630`) hold an id
+  panel's `.record-wo-link` button
+  (`presenters/record-detail.ts:607-617`) hold an id
   much longer than 22 characters at full width; nothing
   bounds them for `.displayed-id`'s `max-width: 100%`.
   Oracle: a 64-character id in either renders within its
@@ -839,8 +839,8 @@ Off the critical path; each with its oracle.
   a stronger form: no picker renders for
   `select`. R7's primary clause is false: `regex` is
   always offered and a second pick adds a second row
-  (`web-app/app/presenters/record-detail.ts:838-871,
-  901-909`), and the three constraint maps accept
+  (`web-app/app/presenters/record-detail.ts:825-858,
+  888-896`), and the three constraint maps accept
   duplicates (`api/validators.ts:2649-2665`,
   `:2754-2770`, `:2876-2890`). The walk decides whether
   that is a defect; the pins
@@ -896,6 +896,34 @@ Off the critical path; each with its oracle.
   import graph stays free of `node:`, and `./bin/test`
   measured the same way takes at most 0.86 of its time
   before
+- The Workbox GETs one history for every work order to
+  color its rows. Once the first lists paint,
+  `loadStepTimes` (`web-app/workbox/index.ts:368`) asks
+  `getStepTimes` (`web-app/app/workbox-step-times.ts:58`)
+  for each step's usual time, and that issues one
+  `work-orders/:id/versions/` GET for every work order
+  of each flow that has an open row (`:69`), archived
+  ones included. Measured in Chrome on the mock seed,
+  2026-11-30: one load made 182 API requests, 146 of
+  them those GETs, so the count grows with every work
+  order a flow has ever had. The GETs are asynchronous:
+  they start after the paint and run together, and the
+  page is ready without them, so a slow answer delays
+  only the tint. Flow Statistics GETs the same way
+  (`web-app/app/flow-stats.ts:60`), on a page opened
+  far less often. The answer is held in a module-level
+  `stepTimes` (`web-app/workbox/index.ts:126`) that no
+  change notice refreshes, and only the first lists
+  paint asks for it (`:360`), so a first lists GET that
+  fails or is superseded leaves the rows on the fixed
+  days for the life of the page. Bounding it wants its
+  own design: GETs bounded to the stats window, or one
+  aggregate the server derives from the ledger. Oracle:
+  a Layer 2 test counts the requests one Workbox load
+  makes on the mock seed and finds a number that does
+  not grow with a flow's archived work orders; a second
+  fails the first lists GET, answers its retry, and
+  finds the rows marked by their steps' usual times
 
 ## Later work
 
@@ -933,8 +961,8 @@ Off the critical path; each with its oracle.
   handler; it asserts that window is no longer than the
   bound the operator rules, red today at any bound
   under about 250 ms idle.
-- Restore an archived idea. Archive on the idea detail
-  page is one-way: `ideaIsVisible`
+- Restore an archived idea. Archive in the Ideas
+  page's panel is one-way: `ideaIsVisible`
   (`shared/types.ts:1747`) drops `archived` from the
   list, and no page lists or reactivates an archived
   idea, where objectives have Reactivate. The PUT
@@ -1253,7 +1281,7 @@ Off the critical path; each with its oracle.
   modal fails to open with an error toast instead of
   rendering —
   `client/objectives.ts:268`, `:302` (the revision's
-  `nowUtc()`), `web-app/projects/detail.ts:925-986`,
+  `nowUtc()`), `web-app/projects/project-panel.ts:868-931`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
 - `subscribeOnce` guarantees "never two" live subscriptions,
@@ -1817,10 +1845,9 @@ Off the critical path; each with its oracle.
     objectives' (`:99-120`, `:121-142`), outside the
     shared `loadInto` helper, whose own error state is
     pinned (`tests/loading-states.test.ts:79`)
-  - The "New Idea" button, the create-form Cancel, and
-    the convert-page back button — each a click then
-    `navigateTo` (D4, D9, D34) — Layer 2; no test drives
-    any click handler on any ideas page
+  - The "New Idea" button and the create-form Cancel —
+    each a click then `navigateTo` (D4, D9) — Layer 2; no
+    test clicks either
   - A live drag on any list but projects — the ideas list
     (D36, D37) and an objective row (K6) — and a new
     objective's own "appears at bottom" placement (K2) —
@@ -1842,16 +1869,14 @@ Off the critical path; each with its oracle.
     em-dash whatever Cost holds
   - The live status-badge click and its active/pressed
     styling (E2) — Layer 2
-  - Clicking a project row landing on
-    `projects/detail.html?projectId=<id>` (E3) — Layer 1,
-    a `buildPageUrl('project-detail', { projectId })`
-    case in `tests/navigation.test.ts`, whose detail-page
-    cases name only `idea-detail` and `idea-create`
-  - The project detail page's dates and progress bar
+  - A modified click on a project card's title
+    opening a new tab on `projects/?id=<id>` (E3) —
+    Layer 2
+  - The open project's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
     `tests/presenter-projects-organization.test.ts`
-  - The absence of a Team card on the project sidebar
+  - The absence of a Team card in the project panel
     (E5) — Layer 1, an exclusion assertion on
     `ProjectDetailPresenter.renderShell`
   - The "Flow creation limited to approved projects only"
@@ -1862,14 +1887,10 @@ Off the critical path; each with its oracle.
   - The New Flow dialog's fields — Flow Name input,
     Create / Cancel — and the live navigation into the
     designer after Create (E7, AA26) — Layer 2, driving
-    the dialog on an approved project's detail page
-  - The live click swapping read mode for edit mode on
-    project detail (E8) — Layer 2
-  - The live click-Save round trip on project detail (E9)
-    — Layer 2
+    the dialog on an approved open project
   - Edit then Cancel restoring the original, unmodified
-    data (E10) — Layer 2; the cancel branch is inline in
-    `handleProjectActions`, mutating a module-level
+    data (E10) — Layer 2; the cancel branch is
+    `closeEditForm`, mutating a module-level
     `state` variable, unlike the exported, tested
     `reduceProjectSave`
   - `#project-review-actions` and
@@ -1982,8 +2003,9 @@ Off the critical path; each with its oracle.
     `problemCount` and nothing connects that to the page
     glue's rendered string), and the click handler's
     `data-flow-id`-absence guard (Layer 2) (WB4, WB4a)
-  - The collapsible toggle interaction and the
-    relative-timestamp formatting (WB10) — Layer 2
+  - The relative-timestamp formatting, a newly created
+    work order's tab, and the Left and Right keys between
+    the tabs (WB10) — Layer 2
   - The message plane's append-only invariant — no app
     code path mutates an existing pair (WB16, WB19) —
     Layer 1 in its closest expressible form: a test that
@@ -2191,7 +2213,7 @@ Off the critical path; each with its oracle.
     check
   - The production temporal-name resolver (K7, K30) — an
     inline, unexported closure in
-    `web-app/projects/detail.ts` that the presenter's
+    `web-app/projects/project-panel.ts` that the presenter's
     fixture hand-duplicates rather than imports; Layer 1
     once it is extracted as a named pure function
   - `RecordListPresenter` and `RecordPresenter`
@@ -2241,7 +2263,7 @@ Off the critical path; each with its oracle.
     (`web-app/app/presenters/record-detail.ts:120`) —
     Layer 1, zero tests; it builds the
     id-plus-readable-values projection
-    `records/detail.ts:145` reads for R16's Instances
+    `records/record-panel.ts:192` reads for R16's Instances
     list
   - The exact conflict-notice text (R17, R19) — Layer 1,
     importing `INSTANCE_CONFLICT_NOTICE` in
@@ -2267,13 +2289,6 @@ Off the critical path; each with its oracle.
     firing on a real reload (SV4) — Layer 2, reloading a
     signed-in page and confirming no bounce; only the
     server-side refresh grant is pinned
-  - The ideas page's populated-list cross-tab re-render —
-    `onIdeasLoaded`'s own `subscribeIdeaChanges` call
-    (SV8b) — Layer 1, extending
-    `tests/ideas-empty-subscribe.test.ts` with a
-    non-empty initial load that still hears the bell;
-    only the empty-list re-init branch is decided, and
-    the walk never reaches it
   - The pre-navigation staleness itself (SV10) — Layer 2,
     a third test in `tests/browser/two-jars.test.ts`: B
     sits on `ideas/`, A writes, B's DOM is unchanged
@@ -2719,8 +2734,8 @@ Off the critical path; each with its oracle.
   `deno run`, never in a page; two presenters
   (`web-app/app/presenters/ai-member-detail.ts:22`,
   `presenters/member.ts:25`) read the provider-model
-  catalog (`api/provider-models.ts`); and the records
-  detail page (`web-app/records/detail.ts:62`) derives
+  catalog (`api/provider-models.ts`); and the record
+  panel (`web-app/records/record-panel.ts:61`) derives
   claim roles (`api/authorization.ts`) — the two `api/`
   modules the page graph reaches today. The catalog and
   the claim-role derivation are both sides' and belong
@@ -3563,11 +3578,13 @@ Off the critical path; each with its oracle.
   `flow-stats`'s fetch makes and where its time goes (the
   server's derive, the query, or the round trips); why
   `workbox`'s `boot:sidebar-chrome` reads two to four
-  times any other page's; whether `record-detail`'s
-  per-flow requests run in series; and what made one full
-  run read five pages so much higher than the next, so
-  that `--check` can be trusted, with `./bin/measure
-  --profile --pages flow-stats,workbox,record-detail`.
+  times any other page's; whether the record read's
+  per-flow requests run in series (the Records page makes
+  them now, for the record its panel opens:
+  `record-detail` is no longer a page); and what made one
+  full run read five pages so much higher than the next,
+  so that `--check` can be trusted, with `./bin/measure
+  --profile --pages flow-stats,workbox,records`.
   Oracle: a recorded finding per question, and then
   either a fix with its red test and a tighter budget in
   `measurements/budgets.json`, or a stated reason the
@@ -3738,11 +3755,11 @@ Off the critical path; each with its oracle.
   refuse a missing pair, and the addends sum to
   `EXPECTED_MESSAGE_PAIR_COUNT`.
 - Create a new record instance at its first Save.
-  "New instance" on record detail sends the creating
+  "New instance" on the Records page sends the creating
   PATCH (`putRecordInstance`) on the click
   (`handleNewInstance`,
-  `web-app/records/detail.ts:537-571`), and Cancel
-  only returns to reading (`:445-447`), so a cancelled
+  `web-app/records/record-panel.ts:567-601`), and Cancel
+  only returns to reading (`:478-480`), so a cancelled
   instance stays stored, written without the person
   asking to keep it. Mint the id on the click and send
   the creating PATCH on the first Save; TEST-PLAN R17
@@ -3818,9 +3835,9 @@ Off the critical path; each with its oracle.
   `flows/detail.html?flowId=nonexistent` reads "id
   must be a 22-character identifier
   (http://…/flows/nonexistent)" (walk F31; ideas,
-  members, identities, records, and workbox detail
-  alike), while projects/detail and ideas/convert
-  say "Failed to load … may not exist". Give
+  members, identities, records, workbox detail, and
+  the open project alike), while ideas/convert
+  says "Failed to load … may not exist". Give
   `LoadIntoConfig` a required failure message (a
   404 or 400 "This flow could not be found", else
   "Failed to load …") and keep `err` for the log.

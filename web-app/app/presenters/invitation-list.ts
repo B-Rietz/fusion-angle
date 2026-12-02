@@ -114,11 +114,11 @@ function buildSentRow(inv: SentInvitation): SafeHtml {
             'card p-4 flex items-center gap-4'
         }" data-invitation-id="${inv.id}">
             <div class="flex-fill min-w-0">
-                <p class="font-medium truncate">
+                <p class="font-medium break-anywhere">
                     ${sentInviteeTitle(inv)}
                 </p>
                 <p class="${
-                    'text-xs text-muted truncate'
+                    'text-xs text-muted break-anywhere'
                 }">${sentInviteeSub(inv)}</p>
             </div>
             ${stateBadge(inv.state)}
@@ -239,7 +239,7 @@ export class SentInvitationsPresenter {
             ? emptyState(emptySentMessage(this.#state))
             : html`${rows.map(buildSentRow)}`;
         return html`
-            <div class="card card-hover p-6 mt-6">
+            <div class="card card-hover p-6">
                 <div class="${
                     'flex items-center'
                     + ' justify-between mb-4'

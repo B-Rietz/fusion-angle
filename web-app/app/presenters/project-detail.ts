@@ -9,7 +9,7 @@ import {
     iconDollarSign,
     iconCalendar, iconTarget,
     iconCheckCircle2,
-    iconArrowLeft, iconPlus,
+    iconPlus,
     iconArrowUpRight, iconArrowDownRight,
     iconMinus,
     iconGitBranch, iconInfo,
@@ -110,28 +110,14 @@ function buildShell(
 ): void {
     setHtml(container, html`
 <div class="project-detail-host">
-    <div class="overview">
+    <div class="project-panel-head mb-6">
         <div class="${
-            'flex items-start'
-            + ' justify-between gap-4 mb-6'
+            'flex flex-wrap items-start'
+            + ' justify-between gap-4'
         }">
+            <div class="project-title-slot"></div>
             <div class="${
-                'flex items-center gap-4'
-            }">
-                <button
-                    class="${
-                        'btn btn-ghost btn-icon'
-                    }"
-                    id="project-back-btn"
-                    data-project-action="back"
-                    aria-label="Back">
-                    ${iconArrowLeft(ICON_SIZE.xl, '')}
-                </button>
-                <div class="project-title-slot">
-                </div>
-            </div>
-            <div class="${
-                'flex items-start gap-2'
+                'flex flex-wrap items-start gap-2'
             }">
                 <div id="project-review-actions">
                 </div>
@@ -143,23 +129,13 @@ function buildShell(
                 }"></div>
             </div>
         </div>
+    </div>
 
-        <div class="${
-            'detail-grid'
-            + ' detail-grid-spaced'
-        }">
-            <div class="stack-lg">
-                <div class="${
-                    'project-summary-slot'
-                }"></div>
-                <div class="${
-                    'project-metrics-slot'
-                }"></div>
-                <div id="project-objectives-section">
-                </div>
-            </div>
-            <div class="project-sidebar-slot"></div>
-        </div>
+    <div class="stack-lg">
+        <div class="project-summary-slot"></div>
+        <div class="project-metrics-slot"></div>
+        <div id="project-objectives-section"></div>
+        <div class="project-sidebar-slot"></div>
     </div>
     ${buildNewFlowDialog()}
 </div>`);
@@ -184,12 +160,12 @@ function buildReadonlyTitleSection(
             'flex flex-wrap items-center'
             + ' gap-3 mb-2'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl font-display'
                 + ' font-bold'
             }">
                 ${view.titleText()}
-            </h1>
+            </h2>
             <span class="${
                 'badge '
                 + cfg.className

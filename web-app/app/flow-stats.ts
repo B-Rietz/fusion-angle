@@ -3,6 +3,7 @@ import type { FlowGraph } from '../../client/flow-queries.ts';
 import type { RequestContext } from '../../client/request-context.ts';
 import {
     buildFlowStats,
+    FLOW_STATS_WINDOW_DAYS,
     type FlowStatsInput,
     type FlowStatsModel,
 } from './flow-stats-aggregate.ts';
@@ -80,7 +81,7 @@ export async function getFlowStats(
         edges: graph.edges,
         transitions,
         nowMs,
-        windowDays: 90,
+        windowDays: FLOW_STATS_WINDOW_DAYS,
         memberNameById,
     };
     return { model: buildFlowStats(input), graph };

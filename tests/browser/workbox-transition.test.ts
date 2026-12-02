@@ -43,7 +43,7 @@ const REVIEWER_NOTES_ID =
 // A seeded Customer Onboarding work order at Data Capture,
 // available to the admin, its last move long past.
 const DATA_CAPTURE = 'gButmqAicxcpsNuiTYQNKA';
-const EMPTY_BOX = 'Select a work order to open it here';
+const EMPTY_BOX = 'No work order is open';
 
 async function adminContext(
     origin: Origin,
@@ -249,7 +249,12 @@ Deno.test(
                 + ` !== null`,
                 'the pills',
             ));
-            assert(await page.evaluate<boolean>(BOX_EMPTY));
+            await page.until(
+                `document.querySelector(`
+                + `'[data-work-order-card][aria-current]')`
+                + ` !== null`,
+                'a row open on arrival',
+            );
             const sub = await page.evaluate<string>(
                 `document.querySelector('.page-header p')`
                 + `?.textContent ?? ''`,
@@ -348,12 +353,12 @@ Deno.test(
             // offers Claim again.
             assert(await page.until<boolean>(
                 `document.getElementById(`
-                + `'work-order-claim-switch')`
-                + `?.getAttribute('aria-checked') === 'false'`
+                + `'work-order-claim-btn')`
+                + `?.dataset.claim === 'claim'`
                 + ` && document.getElementById(`
                 + `'work-order-claim').textContent.trim()`
                 + ` === 'Claim'`,
-                'the switch off, labelled Claim',
+                'the button offers Claim',
             ));
             assert(await page.evaluate<boolean>(boxHolds(id)));
             assertStrictEquals(await addressId(page), id);
@@ -510,12 +515,6 @@ function openOn(id: string): string {
         + `.join() === ${JSON.stringify(id)}`;
 }
 
-const CLOSED = `${BOX_EMPTY}`
-    + ` && new URLSearchParams(location.search)`
-    + `.get('id') === null`
-    + ` && document.querySelector(`
-    + `'[data-work-order-card][aria-current]') === null`;
-
 // Reviewer Notes, which leaving Review requires.
 async function fillReviewerNotes(page: Page): Promise<void> {
     const notes = `#wo-attr-${REVIEWER_NOTES_ID}`;
@@ -544,6 +543,13 @@ async function openClaimedReview(
     ));
     await page.ready('workbox');
     await page.until(boxHolds(id), 'the box holds ' + id);
+    // The step times read every history once; holds on a
+    // versions GET wait until they have.
+    await page.until(
+        `document.querySelector('[data-step-times="known"]')`
+        + ` !== null`,
+        'the step times',
+    );
     return id;
 }
 
@@ -589,33 +595,6 @@ Deno.test(
 );
 
 Deno.test(
-    'closing the box while a transition is in flight keeps'
-    + ' it closed',
-    async () => {
-        await withAdminPage(browser.get(), async (page, origin) => {
-            await openClaimedReview(page, origin);
-            await fillReviewerNotes(page);
-            await holdTransitions(page, async (hold) => {
-                // Back to Data Capture, which lists me: the
-                // answer would re-read and repaint the box.
-                await clickEdge(page, REVISION_EDGE_ID);
-                const revise = await hold.next();
-                await page.evaluate(
-                    `document.getElementById('work-order-close')`
-                    + `.scrollIntoView({ block: 'center' })`,
-                );
-                await page.click('#work-order-close');
-                await page.until(BOX_EMPTY, 'the box closed');
-                await hold.release(revise);
-                await untilToast(page, 'Transition complete');
-            });
-            assert(await page.evaluate<boolean>(CLOSED));
-            await stays(page, CLOSED, SETTLE_MS);
-        });
-    },
-);
-
-Deno.test(
     'after a transition to my step the old form is inert'
     + ' until the box reads again',
     async () => {
@@ -623,7 +602,7 @@ Deno.test(
             const id = await openClaimedReview(page, origin);
             await fillReviewerNotes(page);
             // The box's re-read starts with the versions GET;
-            // nothing else on the page asks for one.
+            // past openClaimedReview nothing else asks for one.
             await withHeldRequests(
                 page,
                 `*/work-orders/${id}/versions/*`,
@@ -637,7 +616,7 @@ Deno.test(
                         `[...document.querySelectorAll(`
                         + `'#work-order-box [data-edge-id],`
                         + ` #work-order-box [data-attribute-id],`
-                        + ` #work-order-claim-switch')]`
+                        + ` #work-order-claim-btn')]`
                         + `.every((c) => c.disabled)`,
                     ));
                     await hold.release(reread);
@@ -648,8 +627,8 @@ Deno.test(
                 + `'#work-order-header .badge-info')`
                 + `?.textContent.trim() === 'Data Capture'`
                 + ` && document.getElementById(`
-                + `'work-order-claim-switch')?.disabled === false`,
-                'the box at Data Capture, its switch live',
+                + `'work-order-claim-btn')?.disabled === false`,
+                'the box at Data Capture, its claim live',
             ));
         });
     },
@@ -687,7 +666,7 @@ Deno.test(
                 + `'#work-order-header .badge-info')`
                 + `?.textContent.trim() === 'Data Capture'`
                 + ` && document.getElementById(`
-                + `'work-order-claim-switch')?.disabled === false`,
+                + `'work-order-claim-btn')?.disabled === false`,
                 'Try Again recovers the box at Data Capture',
             ));
             assert(await page.evaluate<boolean>(boxHolds(id)));

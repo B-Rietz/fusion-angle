@@ -1,4 +1,8 @@
-import { assert, assertStrictEquals } from '@std/assert';
+import {
+    assert,
+    assertEquals,
+    assertStrictEquals,
+} from '@std/assert';
 import { buildMembers } from '../../api/mock-data/members.ts';
 import { STARK_ORGANIZATION } from
     '../../api/mock-data/seed-constants.ts';
@@ -24,6 +28,7 @@ import {
     ADMIN_EMAIL,
     SECOND_EMAIL,
     adminToken,
+    stays,
     useBrowser,
     withAdminPage,
     withHeldRequests,
@@ -139,6 +144,13 @@ async function openWorkbox(
         + `.length > 0`,
         'available cards',
     );
+    // The step times read every history once; holds on a
+    // versions GET wait until they have.
+    await page.until(
+        `document.querySelector('[data-step-times="known"]')`
+        + ` !== null`,
+        'the step times',
+    );
 }
 
 async function untilBoxHolds(
@@ -164,9 +176,9 @@ async function openRow(page: Page, id: string): Promise<void> {
     await untilBoxHolds(page, id);
 }
 
-function switchChecked(value: 'true' | 'false'): string {
-    return `document.getElementById('work-order-claim-switch')`
-        + `?.getAttribute('aria-checked') === '${value}'`;
+function claimOffers(action: 'claim' | 'release'): string {
+    return `document.getElementById('work-order-claim-btn')`
+        + `?.dataset.claim === '${action}'`;
 }
 
 function submitDisabled(disabled: boolean): string {
@@ -205,7 +217,7 @@ Deno.test(
                 + `.endsWith('/workbox/index.html')`,
             ));
             assert(await page.evaluate<boolean>(
-                switchChecked('false'),
+                claimOffers('claim'),
             ));
             // Opening inspects: it never claims.
             const opened = await workOrderOf(ctx, DATA_CAPTURE);
@@ -214,32 +226,161 @@ Deno.test(
     },
 );
 
+const FIRST_ROW = `document.querySelector(`
+    + `'#work-order-lists [data-work-order-card]')`
+    + `?.dataset.workOrderCard`;
+
+const OPEN_ROWS = `[...document.querySelectorAll(`
+    + `'[data-work-order-card][aria-current]')]`
+    + `.map(c => c.dataset.workOrderCard)`;
+
+const NOTHING_OPEN = `document.getElementById('work-order-box')`
+    + `.textContent.includes('No work order is open')`;
+
+function search(page: Page, text: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const box = document.getElementById(`
+        + `'workbox-search');`
+        + ` box.value = ${JSON.stringify(text)};`
+        + ` box.dispatchEvent(new Event('input',`
+        + ` { bubbles: true })); })()`,
+    );
+}
+
+async function untilRows(page: Page, count: number): Promise<void> {
+    await page.until(
+        `document.querySelectorAll(`
+        + `'#work-order-lists [data-work-order-card]')`
+        + `.length === ${count}`,
+        `${count} rows drawn`,
+    );
+}
+
+async function pressClaimedByMe(page: Page): Promise<void> {
+    await page.click('[data-workbox-pill="claimed"]');
+    await page.until(
+        `document.querySelector(`
+        + `'[data-workbox-pill="claimed"]')`
+        + `?.getAttribute('aria-pressed') === 'true'`,
+        'Claimed by Me pressed',
+    );
+}
+
 Deno.test(
-    'the close control empties the box and clears the id',
+    'arriving opens the first row and leaves the address',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await openWorkbox(page, origin);
-            await openRow(page, DATA_CAPTURE);
-            await page.click('#work-order-close');
-            assert(await page.until<boolean>(
-                `document.getElementById('work-order-box')`
-                + `.textContent.includes(`
-                + `'Select a work order to open it here')`,
-                'the empty box',
-            ));
-            assertStrictEquals(await addressId(page), null);
-            assert(await page.evaluate<boolean>(
-                `new URLSearchParams(location.search)`
-                + `.has('organization')`,
-            ));
-            assertStrictEquals(
-                await page.evaluate<number>(
-                    `document.querySelectorAll(`
-                    + `'[data-work-order-card][aria-current]')`
-                    + `.length`,
-                ),
-                0,
+            const first = await page.evaluate<string>(FIRST_ROW);
+            await untilBoxHolds(page, first);
+            assertEquals(
+                await page.evaluate<string[]>(OPEN_ROWS), [first],
             );
+            assertStrictEquals(await addressId(page), null);
+        });
+    },
+);
+
+Deno.test(
+    'a pill that takes the open row opens the first one'
+    + ' drawn',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const ctx = await adminContext(origin);
+            await putWorkOrderClaim(
+                ctx, await workOrderOf(ctx, DATA_CAPTURE),
+            );
+            await openWorkbox(page, origin);
+            const other = await page.evaluate<string>(
+                `document.querySelector(`
+                + `'#available-list [data-work-order-card]')`
+                + `.dataset.workOrderCard`,
+            );
+            await openRow(page, other);
+            await pressClaimedByMe(page);
+            await untilBoxHolds(page, DATA_CAPTURE);
+            assertEquals(
+                await page.evaluate<string[]>(OPEN_ROWS),
+                [DATA_CAPTURE],
+            );
+            assertStrictEquals(await addressId(page), null);
+        });
+    },
+);
+
+Deno.test(
+    'a search with no match empties the box until a row is'
+    + ' back',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openWorkbox(page, origin);
+            const first = await page.evaluate<string>(FIRST_ROW);
+            await search(page, 'no such work order');
+            await page.until(NOTHING_OPEN, 'the empty box');
+            await search(page, '');
+            await untilBoxHolds(page, first);
+        });
+    },
+);
+
+Deno.test(
+    'typed values keep their work order through a search',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const ctx = await adminContext(origin);
+            await putWorkOrderClaim(
+                ctx, await workOrderOf(ctx, DATA_CAPTURE),
+            );
+            await openWorkbox(page, origin);
+            await openRow(page, DATA_CAPTURE);
+            const input = `document.querySelector(`
+                + `'[data-attribute-id="${COMPANY_NAME_ID}"]')`;
+            await page.until(
+                `${input}?.disabled === false`, 'the field',
+            );
+            await page.evaluate(`${input}.value = 'Typed Co'`);
+            await search(page, 'no such work order');
+            await untilRows(page, 0);
+            await untilBoxHolds(page, DATA_CAPTURE);
+            assertStrictEquals(
+                await page.evaluate<string>(`${input}.value`),
+                'Typed Co',
+            );
+        });
+    },
+);
+
+Deno.test(
+    'releasing under Claimed by Me opens the next claim',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const ctx = await adminContext(origin);
+            await openWorkbox(page, origin);
+            const rows = await page.evaluate<string[]>(
+                `[...document.querySelectorAll(`
+                + `'#available-list [data-work-order-card]')]`
+                + `.slice(0, 2)`
+                + `.map(c => c.dataset.workOrderCard)`,
+            );
+            for (const id of rows) {
+                await putWorkOrderClaim(
+                    ctx, await workOrderOf(ctx, id),
+                );
+            }
+            await openWorkbox(page, origin);
+            await pressClaimedByMe(page);
+            await untilRows(page, 2);
+            const [released, next] = await page.evaluate<
+                [string, string]
+            >(FIRST_ROWS);
+            await openRow(page, released);
+            await page.click('#work-order-claim-btn');
+            await untilBoxHolds(page, next);
+            await untilRows(page, 1);
+            assert(await page.until<boolean>(
+                `document.activeElement?.id === 'work-order-box'`,
+                'the box focused',
+            ));
         });
     },
 );
@@ -263,7 +404,7 @@ Deno.test(
     },
 );
 
-Deno.test('the switch claims and releases', async () => {
+Deno.test('the claim button claims and releases', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         const ctx = await adminContext(origin);
         const admin = memberOf(ADMIN_EMAIL);
@@ -272,17 +413,17 @@ Deno.test('the switch claims and releases', async () => {
         assert(await page.evaluate<boolean>(
             submitDisabled(true),
         ));
-        await page.click('#work-order-claim-switch');
+        await page.click('#work-order-claim-btn');
         await page.waitFor(
             '#claimed-list ' + cardSelector(DATA_CAPTURE),
         );
         assert(await page.until<boolean>(
-            switchChecked('true')
+            claimOffers('release')
             + ` && document.getElementById('work-order-claim')`
             + `.textContent.includes(${
                 JSON.stringify('Claimed by ' + admin.name)
             })`,
-            'the switch on, named for the admin',
+            'Release, named for the admin',
         ));
         assert(await page.until<boolean>(
             submitDisabled(false), 'the transition enabled',
@@ -292,14 +433,14 @@ Deno.test('the switch claims and releases', async () => {
             isClaimedAndUnlapsed(claimed.claim)
             && claimed.claim.memberId === admin.id,
         );
-        await page.click('#work-order-claim-switch');
+        await page.click('#work-order-claim-btn');
         await page.waitFor(
             '#available-list ' + cardSelector(DATA_CAPTURE),
         );
         assert(await page.until<boolean>(
-            switchChecked('false') + ' && '
+            claimOffers('claim') + ' && '
             + submitDisabled(true),
-            'the switch off, the transition disabled',
+            'Claim, the transition disabled',
         ));
         const released = await workOrderOf(ctx, DATA_CAPTURE);
         assert(!isClaimedAndUnlapsed(released.claim));
@@ -307,7 +448,7 @@ Deno.test('the switch claims and releases', async () => {
 });
 
 Deno.test(
-    'a claim another member took leaves the switch off',
+    'a claim another member took leaves no button',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             const sarah = memberOf(SECOND_EMAIL);
@@ -325,7 +466,7 @@ Deno.test(
                 sarahCtx,
                 await workOrderOf(sarahCtx, DATA_CAPTURE),
             );
-            await page.click('#work-order-claim-switch');
+            await page.click('#work-order-claim-btn');
             assert(await page.until<boolean>(
                 `[...document.querySelectorAll('.toast')]`
                 + `.some(t => t.textContent.includes(`
@@ -338,8 +479,8 @@ Deno.test(
                     JSON.stringify('Claimed by ' + sarah.name)
                 }) === true`
                 + ` && document.getElementById(`
-                + `'work-order-claim-switch') === null`,
-                'the holder named, no switch',
+                + `'work-order-claim-btn') === null`,
+                'the holder named, no button',
             ));
             await page.until(
                 `document.querySelector(${
@@ -347,40 +488,41 @@ Deno.test(
                 }) === null`,
                 'the row gone from the admin\'s lists',
             );
+            await untilBoxHolds(page, DATA_CAPTURE);
         });
     },
 );
 
 Deno.test(
-    'on a phone opening scrolls to the box and closing'
-    + ' scrolls back',
+    'on a phone only the person\'s open scrolls to the box',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await page.setViewport(
                 PHONE_WIDTH, PHONE_HEIGHT, true,
             );
             await openWorkbox(page, origin);
-            const top = (id: string) => `document`
-                + `.getElementById('${id}')`
+            const first = await page.evaluate<string>(FIRST_ROW);
+            await untilBoxHolds(page, first);
+            const top = `document`
+                + `.getElementById('work-order-box')`
                 + `.getBoundingClientRect().top`;
+            assertStrictEquals(
+                await page.evaluate<number>('scrollY'), 0,
+            );
             assert(
                 await page.evaluate<boolean>(
-                    `${top('work-order-box')} >= innerHeight`,
+                    `${top} >= innerHeight`,
                 ),
                 'the box starts below the fold',
             );
-            await openRow(page, DATA_CAPTURE);
+            // The row is already open: the tap still shows it.
+            await openRow(page, first);
             assert(await page.until<boolean>(
-                `(() => { const t = ${top('work-order-box')};`
+                `(() => { const t = ${top};`
                 + ` return t >= 0 && t < innerHeight; })()`,
                 'the box in view',
             ));
-            await page.click('#work-order-close');
-            assert(await page.until<boolean>(
-                `(() => { const t = ${top('work-order-lists')};`
-                + ` return t >= 0 && t < innerHeight; })()`,
-                'the lists in view',
-            ));
+            assertStrictEquals(await addressId(page), first);
         });
     },
 );
@@ -391,10 +533,10 @@ Deno.test(
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await page.navigate(registryUrl(
-                origin.baseUrl, 'record-detail',
+                origin.baseUrl, 'records',
                 'id=' + SEED_RECORD_TYPE_ID,
             ));
-            await page.ready('record-detail');
+            await page.ready('records');
             await page.waitFor('.record-wo-link');
             const id = await page.evaluate<string>(
                 `document.querySelector('.record-wo-link')`
@@ -421,7 +563,7 @@ Deno.test(
 const LAPSE_MS = 30 * 24 * 60 * 60 * 1000;
 
 Deno.test(
-    'the switch releases a claim that lapsed on this clock',
+    'Release releases a claim that lapsed on this clock',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             const ctx = await adminContext(origin);
@@ -437,7 +579,7 @@ Deno.test(
                 '#claimed-list ' + cardSelector(DATA_CAPTURE),
             );
             assert(await page.until<boolean>(
-                switchChecked('true'), 'the switch on',
+                claimOffers('release'), 'Release offered',
             ));
             // Painted while the claim was live; the page's
             // clock now runs past its expiry, the server's
@@ -446,7 +588,7 @@ Deno.test(
                 const now = Date.now;
                 Date.now = () => now.call(Date) + ${LAPSE_MS};
             })()`);
-            await page.click('#work-order-claim-switch');
+            await page.click('#work-order-claim-btn');
             await page.waitFor(
                 '#available-list ' + cardSelector(DATA_CAPTURE),
             );
@@ -470,10 +612,8 @@ Deno.test(
             await page.ready('workbox');
             assert(await page.until<boolean>(
                 `document.querySelector(`
-                + `'#work-order-box [data-retry-btn]') !== null`
-                + ` && document.getElementById(`
-                + `'work-order-close') !== null`,
-                'the failed state, with Try Again and close',
+                + `'#work-order-box [data-retry-btn]') !== null`,
+                'the failed state, with Try Again',
             ));
             assertStrictEquals(await addressId(page), id);
         });
@@ -491,20 +631,8 @@ async function ringBells(page: Page): Promise<void> {
 
 const FOCUSED_ID = `document.activeElement?.id ?? ''`;
 
-Deno.test('closing the box hands focus to the box', async () => {
-    await withAdminPage(browser.get(), async (page, origin) => {
-        await openWorkbox(page, origin);
-        await openRow(page, DATA_CAPTURE);
-        await page.click('#work-order-close');
-        assert(await page.until<boolean>(
-            `${FOCUSED_ID} === 'work-order-box'`,
-            'the box focused',
-        ));
-    });
-});
-
 Deno.test(
-    'a refused claim hands focus back to the switch',
+    'a refused claim hands focus back to the button',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             const sarah = memberOf(SECOND_EMAIL);
@@ -519,7 +647,7 @@ Deno.test(
             // Sarah claims and releases after the box read:
             // the head it latches is stale, so its PUT
             // answers 412, and the re-read offers the
-            // switch again.
+            // button again.
             const held = await putWorkOrderClaim(
                 sarahCtx,
                 await workOrderOf(sarahCtx, DATA_CAPTURE),
@@ -527,10 +655,10 @@ Deno.test(
             await deleteWorkOrderClaim(sarahCtx, held);
             await page.evaluate(
                 `document.getElementById(`
-                + `'work-order-claim-switch')`
+                + `'work-order-claim-btn')`
                 + `.dataset.painted = 'before'`,
             );
-            await page.click('#work-order-claim-switch');
+            await page.click('#work-order-claim-btn');
             assert(await page.until<boolean>(
                 `[...document.querySelectorAll('.toast')]`
                 + `.some(t => t.textContent.includes(`
@@ -540,12 +668,12 @@ Deno.test(
             assert(await page.until<boolean>(
                 `(() => {
                     const s = document.getElementById(
-                        'work-order-claim-switch');
+                        'work-order-claim-btn');
                     return s !== null
                         && s.dataset.painted === undefined
                         && document.activeElement === s;
                 })()`,
-                'the re-read switch focused',
+                'the re-read button focused',
             ));
         });
     },
@@ -693,7 +821,8 @@ async function staleTheBoxHead(origin: Origin): Promise<void> {
 }
 
 // The box's re-reads of DATA_CAPTURE start with its
-// versions GET; nothing else on the page asks for one.
+// versions GET; past openWorkbox nothing else on the page
+// asks for one.
 function holdBoxReads(
     page: Page, fn: (hold: RequestHold) => Promise<void>,
 ): Promise<void> {
@@ -707,14 +836,14 @@ function holdBoxReads(
 
 Deno.test(
     'a refused claim whose re-read fails keeps focus on the'
-    + ' switch',
+    + ' button',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await openWorkbox(page, origin);
             await openRow(page, DATA_CAPTURE);
             await staleTheBoxHead(origin);
             await holdBoxReads(page, async (hold) => {
-                await page.click('#work-order-claim-switch');
+                await page.click('#work-order-claim-btn');
                 await hold.fail(await hold.next());
                 assert(await page.until<boolean>(
                     `[...document.querySelectorAll('.toast')]`
@@ -725,7 +854,7 @@ Deno.test(
             });
             assertStrictEquals(
                 await page.evaluate<string>(FOCUSED_ID),
-                'work-order-claim-switch',
+                'work-order-claim-btn',
             );
         });
     },
@@ -741,11 +870,11 @@ Deno.test(
             await staleTheBoxHead(origin);
             await page.evaluate(
                 `document.getElementById(`
-                + `'work-order-claim-switch')`
+                + `'work-order-claim-btn')`
                 + `.dataset.painted = 'before'`,
             );
             await holdBoxReads(page, async (hold) => {
-                await page.click('#work-order-claim-switch');
+                await page.click('#work-order-claim-btn');
                 const reread = await hold.next();
                 // Opening the row scrolled the search box
                 // off the top: a click there lands on
@@ -760,11 +889,11 @@ Deno.test(
             assert(await page.until<boolean>(
                 `(() => {
                     const s = document.getElementById(
-                        'work-order-claim-switch');
+                        'work-order-claim-btn');
                     return s !== null
                         && s.dataset.painted === undefined;
                 })()`,
-                'the re-read switch painted',
+                'the re-read button painted',
             ));
             assertStrictEquals(
                 await page.evaluate<string>(FOCUSED_ID),
@@ -785,7 +914,7 @@ Deno.test(
                 `*/work-orders/${DATA_CAPTURE}/claim`,
                 (request) => request.method === 'PUT',
                 async (hold) => {
-                    await page.click('#work-order-claim-switch');
+                    await page.click('#work-order-claim-btn');
                     const claim = await hold.next();
                     // Opening the row scrolled the search box
                     // off the top: a click there lands on
@@ -800,7 +929,7 @@ Deno.test(
                 },
             );
             assert(await page.until<boolean>(
-                switchChecked('true'), 'the switch on',
+                claimOffers('release'), 'Release offered',
             ));
             assertStrictEquals(
                 await page.evaluate<string>(FOCUSED_ID),
@@ -842,6 +971,311 @@ Deno.test(
             assert(await page.evaluate<boolean>(
                 `document.activeElement === ${retry}`,
             ));
+        });
+    },
+);
+
+const FIRST_ROWS = `[...document.querySelectorAll(`
+    + `'[data-work-order-card]')].slice(0, 2)`
+    + `.map(c => c.dataset.workOrderCard)`;
+
+function rowFocused(id: string): string {
+    return `document.activeElement?.closest(`
+        + `'[data-work-order-card]')`
+        + `?.dataset.workOrderCard === ${JSON.stringify(id)}`;
+}
+
+Deno.test('the arrow keys walk the rows and open them', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        const [first, second] = await page.evaluate<
+            [string, string]
+        >(FIRST_ROWS);
+        await openRow(page, first);
+        await page.key('ArrowDown');
+        await untilBoxHolds(page, second);
+        assert(await page.evaluate<boolean>(rowFocused(second)));
+        assertStrictEquals(await addressId(page), second);
+        await page.key('ArrowUp');
+        await untilBoxHolds(page, first);
+        // The top row is where up stops.
+        await page.key('ArrowUp');
+        assert(await page.evaluate<boolean>(rowFocused(first)));
+        assertStrictEquals(await addressId(page), first);
+    });
+});
+
+Deno.test('the arrow keys keep typed values', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        await openRow(page, DATA_CAPTURE);
+        await page.click('#work-order-claim-btn');
+        await page.until(
+            claimOffers('release') + ' && ' + submitDisabled(false),
+            'claimed',
+        );
+        const input = `document.querySelector(`
+            + `'[data-attribute-id="${COMPANY_NAME_ID}"]')`;
+        await page.evaluate(`${input}.value = 'Typed Co'`);
+        const link = JSON.stringify(
+            cardSelector(DATA_CAPTURE) + ' a[href]',
+        );
+        await page.evaluate(
+            `document.querySelector(${link}).focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(
+            `!(${rowFocused(DATA_CAPTURE)})`,
+        ));
+        assertStrictEquals(await addressId(page), DATA_CAPTURE);
+        assertStrictEquals(
+            await page.evaluate<string>(`${input}.value`),
+            'Typed Co',
+        );
+    });
+});
+
+// Data Capture's Industry, a select.
+const INDUSTRY_ID = 'QHzHnEAmqGSgiEfkXoWMTw';
+
+Deno.test('the arrow keys keep a picked option', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        await openRow(page, DATA_CAPTURE);
+        await page.click('#work-order-claim-btn');
+        await page.until(
+            claimOffers('release') + ' && ' + submitDisabled(false),
+            'claimed',
+        );
+        const select = `document.querySelector(`
+            + `'[data-attribute-id="${INDUSTRY_ID}"]')`;
+        // Any option but the one painted and the placeholder.
+        const picked = await page.evaluate<string>(
+            `(() => { const s = ${select};`
+            + ` s.value = [...s.options].find(`
+            + `(o) => !o.selected && o.value !== '').value;`
+            + ` return s.value; })()`,
+        );
+        const link = JSON.stringify(
+            cardSelector(DATA_CAPTURE) + ' a[href]',
+        );
+        await page.evaluate(
+            `document.querySelector(${link}).focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(
+            `!(${rowFocused(DATA_CAPTURE)})`,
+        ));
+        assertStrictEquals(await addressId(page), DATA_CAPTURE);
+        assertStrictEquals(
+            await page.evaluate<string>(`${select}.value`), picked,
+        );
+    });
+});
+
+// 12rem, the title's floor before the controls wrap.
+const TITLE_MIN_WIDTH = 192;
+
+Deno.test('on a phone a claim leaves the title its width', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.setViewport(PHONE_WIDTH, PHONE_HEIGHT, true);
+        await openWorkbox(page, origin);
+        await openRow(page, DATA_CAPTURE);
+        await page.click('#work-order-claim-btn');
+        await page.until(claimOffers('release'), 'claimed');
+        const width = await page.evaluate<number>(
+            `document.querySelector('.work-order-title')`
+            + `.getBoundingClientRect().width`,
+        );
+        assert(
+            width >= TITLE_MIN_WIDTH,
+            `the title is ${width}px wide`,
+        );
+    });
+});
+
+const SHOWN_PANEL = `[...document.querySelectorAll(`
+    + `'#work-order-box .tab-panel:not(.hidden)')]`
+    + `.map(p => p.id).join()`;
+
+function untilShown(page: Page, panel: string): Promise<unknown> {
+    return page.until(
+        `${SHOWN_PANEL} === ${JSON.stringify(panel)}`,
+        panel + ' shown',
+    );
+}
+
+Deno.test(
+    'the History tab keeps typed values and stays through'
+    + ' rows',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openWorkbox(page, origin);
+            await openRow(page, DATA_CAPTURE);
+            await page.click('#work-order-claim-btn');
+            const input = `document.querySelector(`
+                + `'[data-attribute-id="${COMPANY_NAME_ID}"]')`;
+            await page.until(
+                `${input}?.disabled === false`, 'the field',
+            );
+            await page.evaluate(`${input}.value = 'Typed Co'`);
+            await page.click('[data-tab="history"]');
+            await untilShown(page, 'tab-history');
+            await page.click('[data-tab="review"]');
+            await untilShown(page, 'tab-review');
+            assertStrictEquals(
+                await page.evaluate<string>(`${input}.value`),
+                'Typed Co',
+            );
+            await page.click('[data-tab="history"]');
+            const other = await page.evaluate<string>(
+                `[...document.querySelectorAll(`
+                + `'#available-list [data-work-order-card]')]`
+                + `[0].dataset.workOrderCard`,
+            );
+            await openRow(page, other);
+            await untilShown(page, 'tab-history');
+            // A repaint keeps the view and its focus.
+            await page.evaluate(
+                `(() => { const t = document.querySelector(`
+                + `'[data-tab="history"]'); t.focus();`
+                + ` t.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            assert(await page.until<boolean>(
+                `(() => { const t = document.querySelector(`
+                + `'[data-tab="history"]');`
+                + ` return t !== null`
+                + ` && t.dataset.painted === undefined`
+                + ` && document.activeElement === t; })()`,
+                'the repainted tab focused',
+            ));
+            await untilShown(page, 'tab-history');
+        });
+    },
+);
+
+// WCAG 2.x AA for normal-size text.
+const AA_CONTRAST = 4.5;
+const LEVELS = ['normal', 'warning', 'danger'];
+
+type Rgb = [number, number, number];
+type PaintedText = { what: string; text: Rgb; ground: Rgb };
+type PaintedRow = { fill: Rgb; texts: PaintedText[] };
+
+// Give the first row a level, then paint its fill, each
+// text's own ground over it, and each text's colour into a
+// 1x1 canvas and read them back as sRGB: the browser, not
+// this test, resolves the tokens and their alpha.
+function rowPaintedAt(level: string): string {
+    return `JSON.stringify((() => {
+        const row = document.querySelector(
+            '#work-order-lists [data-work-order-card]');
+        row.dataset.level = ${JSON.stringify(level)};
+        const ctx = document.createElement('canvas')
+            .getContext('2d');
+        const over = (...colours) => {
+            ctx.clearRect(0, 0, 1, 1);
+            for (const colour of colours) {
+                ctx.fillStyle = colour;
+                ctx.fillRect(0, 0, 1, 1);
+            }
+            return [...ctx.getImageData(0, 0, 1, 1).data]
+                .slice(0, 3);
+        };
+        const fill = getComputedStyle(row).backgroundColor;
+        return {
+            fill: over(fill),
+            texts: [...row.querySelectorAll(
+                'a, .inbox-age, .badge, .displayed-id',
+            )].map((el) => {
+                const style = getComputedStyle(el);
+                return {
+                    what: el.className,
+                    text: over(style.color),
+                    ground: over(fill, style.backgroundColor),
+                };
+            }),
+        };
+    })())`;
+}
+
+function luminance([r, g, b]: Rgb): number {
+    const [lr, lg, lb] = [r, g, b].map((channel) => {
+        const c = channel / 255;
+        return c <= 0.04045
+            ? c / 12.92
+            : ((c + 0.055) / 1.055) ** 2.4;
+    }) as Rgb;
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+    const [hi, lo] = [luminance(a), luminance(b)]
+        .sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+Deno.test('a row\'s text holds 4.5:1 at every level', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await openWorkbox(page, origin);
+        const fills: string[] = [];
+        for (const level of LEVELS) {
+            const painted = JSON.parse(
+                await page.evaluate<string>(rowPaintedAt(level)),
+            ) as PaintedRow;
+            fills.push(painted.fill.join());
+            // Title, age, state, and id.
+            assertStrictEquals(painted.texts.length, 4, level);
+            for (const { what, text, ground } of painted.texts) {
+                const ratio = contrast(text, ground);
+                assert(
+                    ratio >= AA_CONTRAST,
+                    `${what} at ${level}: ${ratio.toFixed(2)}:1`
+                    + ` (${text} on ${ground})`,
+                );
+            }
+        }
+        // Each level wears a fill of its own.
+        assertStrictEquals(new Set(fills).size, LEVELS.length);
+    });
+});
+
+const FIXED_DAYS_STAND = `document.querySelector(`
+    + `'[data-step-times]')?.dataset.stepTimes === 'unknown'`
+    + ` && document.querySelector(${JSON.stringify(
+        cardSelector(DATA_CAPTURE) + ' .inbox-age',
+    )})?.title`
+    + ` === 'Marked after 14 and 30 days without a move'`;
+
+const SETTLE_MS = 600;
+
+Deno.test(
+    'an unreadable history leaves rows marked by fixed days',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            // The address opens another work order, so the
+            // usual times alone read this one's history.
+            const other = (
+                await getWorkOrders(await adminContext(origin))
+            ).find((wo) => wo.id !== DATA_CAPTURE);
+            assert(other !== undefined);
+            await withHeldRequests(
+                page,
+                `*/work-orders/${DATA_CAPTURE}/versions/*`,
+                (request) => request.method === 'GET',
+                async (hold) => {
+                    await page.navigate(registryUrl(
+                        origin.baseUrl, 'workbox', 'id=' + other.id,
+                    ));
+                    await hold.fail(await hold.next());
+                    await page.ready('workbox');
+                    await page.until(
+                        FIXED_DAYS_STAND, 'the fixed days',
+                    );
+                    await stays(page, FIXED_DAYS_STAND, SETTLE_MS);
+                },
+            );
         });
     },
 );

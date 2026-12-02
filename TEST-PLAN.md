@@ -338,7 +338,7 @@ not repeat the note in every case.
   the bearer is memory-only. Witness the pair once,
   in this order: a claimed-by-me work order open in
   the box (a live create birth-claims, binds, and
-  opens it there; or turn the claim switch on first),
+  opens it there; or press Claim first),
   fill, arm the read, click `submit`. One attempt.
   Append WB16's line after WB15's, out of document
   order, holding the witnessed read until then; a
@@ -422,7 +422,7 @@ not repeat the note in every case.
 - WB11: from a claimed-by-me work order open in the
   box (a live create on Customer Onboarding
   birth-claims, binds a fresh instance, and opens it
-  there; or turn the claim switch on first), fill,
+  there; or press Claim first), fill,
   submit. Opening inspects; bind is gone. Layer 2 pin
   tests/browser/workbox-transition.test.ts
   'fill and submit moves the box to my next work
@@ -552,27 +552,27 @@ limit that note already names.
 | AA. Data Entry Workflow | 46 |
 | B. Entry Pages | 30 |
 | C. Core: Dashboard | 9 |
-| D. Core: Ideas Workflow | 39 |
-| E. Core: Projects | 12 |
-| F. Tools | 73 |
-| F2. Workbox | 39 |
+| D. Core: Ideas Workflow | 42 |
+| E. Core: Projects | 16 |
+| F. Tools | 75 |
+| F2. Workbox | 44 |
 | FS. Flow Statistics | 9 |
 | G. Admin Pages | 41 |
 | H. Reference & System | 2 |
 | I. Cross-Cutting Concerns | 24 |
 | K. Objectives & Scoring | 30 |
-| R. Records | 26 |
+| R. Records | 30 |
 | J. Teardown | 3 |
 | SV. Server (Deno + Postgres) | 9 |
-| **Total** | **402** |
+| **Total** | **420** |
 
 A3 **is** SV1 — counted once, in A. The explorer
-skips SV1. F is 73 (F1–F75 less F4–F6 and F41–F44,
+skips SV1. F is 75 (F1–F77 less F4–F6 and F41–F44,
 plus F37a, F37b, F38a, F38b, F57a).
 
 ### Combined Totals (CLI + Browser)
 
-The per-section table above counts 402 distinct
+The per-section table above counts 420 distinct
 TEST-PLAN cases (A3 is SV1; not counted twice). The
 CLI count is what the most recent `./bin/test` (AT2)
 printed: the summary line of each of its two passes,
@@ -732,16 +732,16 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
 - [ ] **A1** Run `./bin/build` from a clean working directory. PASS: exits 0, prints no errors, creates `~/Desktop/fusion-angle-${SHA}.zip`.
   Pin: exploratory — the exit code and the ZIP
        file appearing on disk
-- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 28 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `records/detail.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 28.
-  The 28 are the `PAGE_REGISTRY` HTML files; do
-  **not** count root `index.html` inside the 28
+- [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 25 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `identities/index.html`, `identities/detail.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 25.
+  The 25 are the `PAGE_REGISTRY` HTML files; do
+  **not** count root `index.html` inside the 25
   (it stays the separate "plus root `index.html`");
   do **not** count the samples under
   `api-documentation/samples/`.
-  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 28
+  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 25
        HTML page files including the api-documentation
        index'; exploratory — that a real `./bin/build` run
-       actually emits those 28 files (the eight named
+       actually emits those 25 files (the seven named
        above included) into `site/`, the 18
        directories, the `fusion-angle` executable,
        the hashed `site/assets/app.<hash>.js` and
@@ -1016,7 +1016,7 @@ the second organization.
   Pin: exploratory — the live list render (no test
        pins a single named idea's presence on the
        rendered list)
-- [ ] **AA13** On that idea's detail page, click
+- [ ] **AA13** With that idea open on the Ideas page, click
   "Edit". Verify title and text fields (problem,
   solution, outcome) are editable. Change the Proposed
   Solution text, click "Save". PASS: toast confirms
@@ -1048,8 +1048,8 @@ the second organization.
   Tracking System) and two are still `active`
   (Predictive Maintenance System, Smart Inventory
   Optimization) — do not submit the four already in
-  review. Navigate to Predictive Maintenance System's
-  idea detail (status: active). Click "Submit for
+  review. Open Predictive Maintenance System
+  (status: active). Click "Submit for
   Review". PASS: status changes to "In Review", button
   disappears.
   Pin: tests/presenter-idea.test.ts
@@ -1063,7 +1063,7 @@ the second organization.
        button click and disappearance
 - [ ] **AA16** Smart Inventory Optimization, Stark's
   other `active` idea, is seeded with an empty Expected
-  Outcome, so it is `incomplete`: its detail page shows
+  Outcome, so it is `incomplete`: its panel shows
   an "Incomplete" pill next to the Active badge and
   renders no Submit for Review button yet (Edit is
   still present). Click "Edit", fill in Expected
@@ -1113,8 +1113,8 @@ the second organization.
   existing project name — unlike AI-Powered Customer
   Segmentation, Predictive Maintenance System, or Smart
   Inventory Optimization, which are already seeded
-  project titles too). PASS: navigates to idea detail
-  with Send Back / Approve buttons in the header next
+  project titles too). PASS: it opens in the panel
+  with Send Back / Approve buttons in its header next
   to Edit.
   Pin: exploratory — the live header action buttons on
        an in_review idea
@@ -1181,8 +1181,8 @@ the second organization.
   expenses" and "Increase incomes" read scored. Drag
   the remaining two sliders. PASS: Create Project
   enables now that every objective is scored; click it
-  — PASS: navigates to project detail for the new
-  project (the baselines commit atomically with project
+  — PASS: the Projects page opens with the new
+  project in its panel (the baselines commit atomically with project
   creation).
   Pin: tests/presenter-idea.test.ts
        'IdeaConversionPresenter enables Create once
@@ -1199,7 +1199,7 @@ the second organization.
        atomically with project creation" clause);
        exploratory — the live pending/scored styling
        contrast, the drag, and the navigation to
-       project detail
+       the new project
 - [ ] **AA23** On the newly converted project (state
   `submitted`), click "Edit". Change Status to
   `under_review` and change the description, click
@@ -1913,14 +1913,18 @@ the second organization.
        on the dashboard as the seeded admin';
        exploratory — the header and main content
        area rendering
-- [ ] **C2** Sidebar shows flat navigation
-  links in this order: Dashboard,
-  Organization, Ideas, Projects, Records,
-  Flows, Workbox, Members, Identities, Billing,
-  API, Design System. PASS: all 12 links
-  present, in order, and styled. Source of
+- [ ] **C2** Sidebar shows navigation links
+  under five headings, in this order: Strategy
+  (Dashboard, Organization), Pipeline (Ideas,
+  Projects), Operations (Flows, Records,
+  Workbox), Account (Members, Identities,
+  Billing), Developer (API, Design System).
+  PASS: all 5 headings and 12 links present, in
+  order, and styled; collapsed, the headings
+  hide and a rule separates the groups. Source of
   truth: `PAGE_REGISTRY` (entries with
-  `inSidebarNav: true`) in
+  `inSidebarNav: true`, and their `navGroup`) and
+  `NAV_GROUPS` in
   `web-app/app/page-registry.ts`.
   (Teams, People, Roles, Crews, Company,
   Activity Feed, and Profile sidebar entries
@@ -1929,8 +1933,11 @@ the second organization.
   member chip (the old header greeting that also
   linked to it has been removed); humans and AIs
   both live on the Members page.)
-  Pin: exploratory — the rendered order and
-       styling of the 12 links
+  Pin: tests/nav-items.test.ts 'sidebar links sit
+       under their headings in order';
+       tests/browser/sidebar.test.ts 'collapsed, the
+       headings hide and a rule parts the groups';
+       exploratory — the rendered styling
 - [ ] **C2a** Open API from the sidebar. PASS: the
   view-as switch (Everyone chosen), the search box, the
   Start here card, and the elevation SVG in
@@ -2189,22 +2196,30 @@ covering the D20–D24 run between them.
        the badge always renders); exploratory — the
        live rendering across whichever ideas are
        `active` when the explorer reaches this case
-- [ ] **D3** Click an idea row/title. PASS: navigates
-  to `ideas/detail.html?ideaId=<id>` (idea-detail)
-  with the correct `ideaId` parameter.
-  Pin: tests/presenter-idea.test.ts
-       'IdeaPresenter.buildCard renders the title,
-       state badge, and card data attributes' (decides
-       the card's `data-idea-card` id attribute the
-       click handler reads); exploratory — the live
-       click and navigation
+- [ ] **D3** On arrival the first card's idea is open
+  in the panel beside the list. Click another idea's
+  card. PASS: its idea opens in the panel, the page
+  stays on `ideas/index.html`, the address gains
+  `?id=<id>`, and only that card carries
+  `aria-current="true"`. A click on the title, or
+  Enter with the title focused, opens it the same
+  way. A Cmd/Ctrl-click on the title opens it in a
+  new tab instead.
+  Pin: tests/browser/ideas.test.ts 'the ideas page
+       opens the first idea beside the list'; 'a
+       card click opens its idea in the panel and
+       names it in the address'; 'a card's title
+       opens its idea in place, by click and by
+       Enter' (decides neither follows the link, and
+       focus stays on the title); 'a modified click
+       on a card's title is left to the link'
+       (decides the page leaves that click to the
+       browser); exploratory — the new tab
 - [ ] **D4** "New Idea" or "Create Idea" button is
   visible. PASS: clicking it navigates to
   `ideas/create.html`.
   Pin: exploratory — the live button and navigation
-       (no CLI or browser test exercises
-       `web-app/ideas/index.ts`'s page-level click
-       handler)
+       (no CLI or browser test clicks the button)
 
 ### Idea Create Form (`ideas/create.html`)
 
@@ -2265,19 +2280,22 @@ covering the D20–D24 run between them.
 - [ ] **D8** Click "Submit Idea". This creates a new,
   `active` Stark idea — D18 submits it for review.
   PASS: navigates to `ideas/index.html`, where the
-  new idea now appears on the list.
+  new idea now appears on the list, open in the
+  panel.
   Pin: tests/adapters-ideas.test.ts
        'postIdeaCreation persists via GET and records
        the initial state event' (decides the create
        call the click handler makes persists the idea
        and its opening state event — the data-layer
-       reason it can appear on the list); exploratory
-       — the live click, navigation, and the idea's
-       appearance in the rendered list (the created
-       idea's `active` state is a production-source
-       fact, `web-app/ideas/create.ts:164`, not
-       something this test's own 'active' literal can
-       decide)
+       reason it can appear on the list);
+       tests/browser/idea-create.test.ts 'a created
+       idea opens beside the ideas list' (decides the
+       click, the navigation, and the new idea open in
+       the panel, named in the address, its card
+       current); exploratory — the created idea's
+       `active` state (a production-source fact,
+       `web-app/ideas/create.ts:54`, not something the
+       adapter test's own 'active' literal can decide)
 (No manual browser case for a create whose write
 fails — the walk cannot fail a request on demand.
 tests/browser/idea-create.test.ts is the coverage: a
@@ -2292,20 +2310,25 @@ its submission was not recorded.)
        (no CLI or browser test exercises this page's
        click handler)
 
-### Idea Detail (`ideas/detail.html?ideaId=<id>`)
+### Idea Panel (`ideas/index.html?id=<id>`)
+
+The open idea sits beside the list on `ideas/`; below
+1024px it stacks under the list. `ideas/detail.html` is
+gone.
 
 - [ ] **D10** Navigate to
-  `ideas/detail.html?ideaId=<id>` (a real identifier
-  from the Ideas list). PASS: page loads with idea
-  title, status badge, and "Submitted by [name] @
-  [date/time]" in the header.
+  `ideas/index.html?id=<id>` (a real identifier
+  from the Ideas list). PASS: the panel opens that
+  idea, with its title, status badge, and
+  "Submitted by [name] @ [date/time]" in its
+  header.
   Pin: tests/adapters-ideas.test.ts 'getIdea finds
        submission for one idea' (decides the
        submitter name and timestamp the header line
        reads from); tests/browser/idea-incomplete.test.ts
        'saving an incomplete idea records its creator'
        (decides the live "Submitted by … @ …" header
-       renders on the detail page); exploratory — the
+       renders in the panel); exploratory — the
        header's layout beside the title and status
        badge
 - [ ] **D11** Page displays one card: Problem & Solution (Problem Statement,
@@ -2337,22 +2360,27 @@ its submission was not recorded.)
        field lands in the write payload the Save
        button builds); tests/adapters-ideas.test.ts
        'putIdea persists changes' (decides the write
-       persists via a fresh read); exploratory — the
-       live toast and the return to view mode
+       persists via a fresh read);
+       tests/browser/ideas.test.ts 'a save returns the
+       panel to reading and reads its idea once'
+       (decides the return to view mode with the saved
+       title, and that the save's change notice starts
+       the one read of the saved idea); exploratory —
+       the live toast
 
 (No manual browser case for an idea whose submission
 was never recorded — a create that lost its second
 write. The seed holds none and the walk cannot lose a
 write on demand. tests/browser/idea-incomplete.test.ts
 is the coverage: such an idea lists with the
-Incomplete pill, its detail page opens with "No
+Incomplete pill, its panel opens with "No
 submission recorded" and no Submit for Review button,
 and Edit → Save records the submission naming the
 idea's creator and creation time, read from its first
 version, whoever saves it — tests/adapters-ideas.test.ts
 'putIdeaGenesisSubmission records the creator'.)
 
-### Idea Detail — Edit & Actions
+### Idea Panel — Edit & Actions
 
 - [ ] **D14** Click "Edit", then "Cancel". PASS: returns to view mode with original data unchanged.
   Pin: exploratory — the live edit/cancel toggle
@@ -2360,19 +2388,18 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        calling any write adapter; no CLI or browser
        test exercises the page's click handler)
 - [ ] **D15** For an idea in "in_review"
-  status: clicking the card navigates to
-  `ideas/detail.html` with Send Back /
-  Approve buttons in the header next to Edit.
+  status: clicking the card opens it in the
+  panel with Send Back / Approve buttons in its
+  header next to Edit.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
        is true for `in_review`, the gate the header
        actions slot renders Send Back / Approve
-       from); exploratory — the live click,
-       navigation, and the rendered button pair
-       itself
+       from); exploratory — the live click and
+       the rendered button pair itself
 - [ ] **D16** Convert is on the list card
-  (`data-idea-convert`) and on detail
+  (`data-idea-convert`) and in the panel
   (`#idea-convert-btn`). Select Wayne
   Enterprises in the header's stat strip
   `.org-switcher` (G36) and open Automated
@@ -2380,7 +2407,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   Wayne's `approved` idea — Wayne is untouched
   by AA, so this is still its only convertible
   idea. PASS: both Convert controls are
-  visible; one click (list or detail) navigates
+  visible; one click (card or panel) navigates
   to `ideas/convert.html`. That click does
   **not** promote (D24 does). Then select Stark
   Industries in `.org-switcher` before D17–D19 —
@@ -2395,51 +2422,54 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'a confirmed switch persists, then enters from
        the root' (decides a switch persists the chosen
        organization, then lands on `/`); exploratory — the live
-       org-switcher navigation and the detail-page
+       org-switcher navigation and the panel's
        Convert button
 - [ ] **D17** Navigate to
-  `ideas/detail.html?ideaId=999` (non-existent).
-  PASS: page handles gracefully — shows error state,
-  no unhandled JS exception.
-  Pin: tests/api.test.ts 'GET
-       organizations/:id/ideas/:id throws on
-       missing' (decides the underlying fetch this
-       page makes rejects for a nonexistent id);
-       tests/loading-states.test.ts 'a rejecting
+  `ideas/index.html?id=999` (not on the list).
+  PASS: the page loads with the first card's idea
+  open; no error state, no unhandled JS exception.
+  A listed idea whose read fails shows the panel's
+  error state with a "Try Again" button.
+  Pin: tests/loading-states.test.ts 'a rejecting
        fetch renders the error state and calls
        neither hook' (decides the shared `loadInto`
-       helper this page's `init()` calls — see
-       `web-app/ideas/detail.ts`'s `fetch: () =>
+       helper the panel's `openIdea` calls — see
+       `web-app/ideas/idea-panel.ts`'s `fetch: () =>
        getIdea(...)` — shows an error state with a
-       "Try Again" retry control and fires neither
-       hook when its fetch rejects); exploratory —
-       the live rendering of that error state on this
-       specific page
+       "Try Again" retry control when its fetch
+       rejects); tests/browser/ideas.test.ts 'an
+       address naming no listed idea opens the first
+       card' (decides the unlisted id) and 'an idea
+       whose read fails offers Try Again in the panel'
+       (decides the panel's error state beside a
+       whole list, and that Try Again opens the idea)
 - [ ] **D38** Create an idea titled "Archive me"
   from `ideas/create.html` and open it, so the
   visible list ends where it began. Click
   "Archive", then "Cancel"; click "Archive" again
   and confirm. PASS: Cancel leaves the idea
   untouched; the confirm toasts "Idea archived",
-  lands on the ideas list, and "Archive me" is
-  not on it. Archive shows only for an `active`,
+  "Archive me" leaves the list, and the panel opens
+  the first card's idea. Archive shows only for an
+  `active`,
   `sent_back`, or `approved` idea.
   Pin: tests/browser/idea-archive.test.ts
        'archiving an idea takes it off the ideas
        list' (decides the button, the dialog, the
-       confirm, the list without the idea, and the
-       stored `archived` state);
+       confirm, the list without the idea, the first
+       idea opening, and the stored `archived`
+       state);
        tests/presenter-idea.test.ts
        'IdeaPresenter.canArchive offers archive to
        active, sent-back, and approved ideas only';
        exploratory — Cancel and the toast
 
-### Idea Detail — Submit for Review
+### Idea Panel — Submit for Review
 
 - [ ] **D18** Navigate to the idea created in D8 —
   still `active` (nothing between D8 and here
   changes its lifecycle state). PASS: "Submit for
-  Review" button is visible in the header area.
+  Review" button is visible in the panel's header.
   Pin: tests/presenter-idea.test.ts
        'Idea.canBeSubmittedForReview gates on both
        lifecycle and readiness' (decides an
@@ -2447,11 +2477,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        every other state/readiness combination does
        not); exploratory — the live button placement
 - [ ] **D19** Click "Submit for Review". PASS:
-  toast "Submitted for review", navigates to
-  the ideas list, and the idea's status badge
-  there now reads "In Review". The toast is
-  still visible on the ideas list after
-  navigation (it survives `navigateTo`).
+  toast "Submitted for review"; the idea stays
+  open, and its status badge in the panel and on
+  its card now reads "In Review".
   Pin: tests/adapters-ideas.test.ts
        'postIdeaStateChange records a state event
        without changing non-lifecycle entity fields
@@ -2469,7 +2497,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        the live toast text and the badge update on
        the list
 
-### Idea Detail — Sent Back Re-Submit
+### Idea Panel — Sent Back Re-Submit
 
 - [ ] **D20** Navigate to an idea with status
   "sent_back" (after a reviewer sends it
@@ -2488,9 +2516,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        placement
 - [ ] **D21** Click "Edit", modify a field,
   click "Save". PASS: idea updates. Click
-  "Submit for Review". PASS: navigates to
-  the ideas list with the idea now "In
-  Review". Stay on Wayne for D22.
+  "Submit for Review". PASS: the idea stays
+  open, now "In Review". Stay on Wayne for
+  D22.
   Pin: tests/presenter-idea.test.ts
        'ideaPatchFromDraft maps camelCase draft to
        snake_case entity columns';
@@ -2501,7 +2529,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        without changing non-lifecycle entity fields
        on GET' (decides the Submit for Review
        transition); exploratory — the live toasts
-       and navigation
+       and repaint
 
 ### Idea Convert (`ideas/convert.html`)
 
@@ -2582,8 +2610,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   5/5 on Wayne), click "Create Project" —
   this is the Automated Report Generation
   conversion D16 opened and D22–D23 filled
-  out. PASS: navigates to project detail page
-  for the newly created project. The source
+  out. PASS: the Projects page opens with the
+  newly created project in its panel. The source
   idea's lifecycle state becomes `promoted`
   (list badge label **Promoted**, not
   "Approved") — convert is a promotion, not a
@@ -2600,7 +2628,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        every field and baseline is set' (decides the
        button enables only once every field and
        baseline is set); exploratory — the live
-       navigation to project detail and the
+       navigation to the new project and the
        Promoted-not-Approved badge label
 
 ### Idea Status Filtering (`ideas/index.html`)
@@ -2670,24 +2698,24 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        toggles off, the filter); exploratory — the
        live badge-highlight switch
 
-### Idea Detail — Approval Actions
+### Idea Panel — Approval Actions
 
 - [ ] **D29** Navigate to
-  `ideas/detail.html?ideaId=<id>` for an in_review
+  `ideas/index.html?id=<id>` for an in_review
   idea (entity ids are identifiers, not sequential
   integers — copy a real id from the Ideas list).
-  PASS: page loads with idea details and Send Back /
-  Approve buttons in the header next to Edit.
+  PASS: the panel opens the idea with Send Back /
+  Approve buttons in its header next to Edit.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
        is true for `in_review`); exploratory — the
        live page load and the rendered button pair
-- [ ] **D30** Click "Approve". PASS: success toast,
-  navigates to ideas list, idea status is now
-  "approved". The success toast (`Idea approved
-  successfully`) is visible on the list the same
-  way. This is a Stark `approved` idea distinct
+- [ ] **D30** Click "Approve". PASS: success toast
+  (`Idea approved successfully`); the idea stays
+  open, its status is now "approved", and Convert
+  shows in the panel and on its card. This is a
+  Stark `approved` idea distinct
   from Wayne's D16/D24 Convert subject and from
   Sustainability Dashboard for Operations
   (AA20's leftover).
@@ -2696,30 +2724,23 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        without changing non-lifecycle entity fields
        on GET' (decides the in_review→approved
        transition lands and every other field
-       survives it); tests/toast-pending.test.ts
-       'showToast writes a pending session payload'
-       and 'replayPendingToast restores the toast
-       once' (together decide the write-then-replay-
-       once mechanism the toast's list-page survival
-       depends on — the second test's own fixture
-       even reuses this case's exact string, "Idea
-       approved successfully", but that only proves
-       the mechanism replays whatever string it is
-       given, not that production still emits this
-       one — that stays exploratory); exploratory —
-       the live toast text and navigation
+       survives it); tests/browser/ideas.test.ts
+       'approving keeps the idea open in its new
+       state' (decides the idea stays open, with
+       Convert in the panel and on its card);
+       exploratory — the live toast text
 - [ ] **D31** Click "Send Back" on a DIFFERENT
   in_review idea than D30's — D30 already moved its
   idea to `approved`, and Send Back needs
   `in_review`. PASS: confirm dialog opens. Confirm.
-  PASS: idea status changes to "sent_back", navigates
-  to ideas list.
+  PASS: idea status changes to "sent_back"; the idea
+  stays open.
   Pin: tests/adapters-ideas.test.ts
        'postIdeaStateChange records a state event
        without changing non-lifecycle entity fields
        on GET' (decides the transition lands);
        exploratory — the live confirm dialog
-- [ ] **D32** Navigate to idea detail for a non-in_review idea. PASS: no Send Back / Approve buttons are shown.
+- [ ] **D32** Open a non-in_review idea. PASS: no Send Back / Approve buttons are shown.
   Pin: tests/presenter-idea.test.ts
        'IdeaPresenter state predicates reflect the
        wrapped idea state' (decides `isReviewable()`
@@ -2752,10 +2773,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        all view' (decides the list still renders one
        card per remaining idea); exploratory — the
        live round trip through create and convert
-- [ ] **D34** Navigate from ideas list → idea convert → back button. PASS: navigates to ideas list.
-  Pin: exploratory — the live back-button navigation
-       (`#convert-back-to-ideas`'s click handler
-       carries no CLI or browser test)
+- [ ] **D34** Navigate from ideas list → idea convert → back button. PASS: navigates to ideas list, with that idea open.
+  Pin: tests/browser/ideas.test.ts 'the convert
+       page's back button reopens the list on its
+       idea'
 - [ ] **D35** Navigate to
   `ideas/convert.html?ideaId=999` (non-existent).
   PASS: page handles gracefully — shows empty/error
@@ -2813,6 +2834,42 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        exploratory — the live drop-indicator line's
        visual flip
 
+### Ideas List — Beside the Open Idea
+
+- [ ] **D39** At 1024px or wider, open an idea with
+  long fields and scroll the panel. PASS: the idea's
+  title, status, and buttons stay at the top of the
+  panel while the fields scroll under them; the list
+  scrolls with the page. Below 1024px the panel sits
+  under the list and its header sticks under the top
+  bar; on a phone a card click scrolls to the panel.
+  Pin: tests/browser/ideas.test.ts 'the open idea
+       sits beside the list from 1024px and under it
+       below'; 'the open idea's heading stays in view
+       while its fields scroll' (decides the panel
+       scrolls on its own under a heading that stays);
+       'under the list the open idea's heading sticks
+       below the page's header' (at 1023px and on a
+       phone); 'on a phone a card click scrolls to the
+       panel'; exploratory — the list scrolling with
+       the page
+- [ ] **D40** Click "Edit" on the open idea, then
+  click another card. PASS: an info toast reads "Save
+  or cancel your changes first"; the form, its typed
+  values, the address, and the highlighted card stay
+  as they were. A write from another tab while the
+  form is open repaints the list and leaves the form
+  as typed.
+  Pin: tests/browser/ideas.test.ts 'an open edit
+       form keeps its idea when another card is
+       clicked' and 'another tab's write leaves an
+       open edit form as typed'
+- [ ] **D41** With an idea open, click a status
+  filter badge that hides its card. PASS: the list
+  narrows; the open idea stays open in the panel.
+  Pin: tests/browser/ideas.test.ts 'a filter that
+       hides the open card keeps its idea open'
+
 ---
 
 ## E. Core: Projects
@@ -2838,12 +2895,26 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'filteredSortedList renders all when the
        filter is all'; exploratory — the live badge
        click and its visual active state
-- [ ] **E3** Click a project row. PASS: navigates to `projects/detail.html?projectId=<id>`.
-  Pin: exploratory — the live click and navigation
+- [ ] **E3** Click a project card. PASS: the panel
+  beside the list holds that project, its card is the one
+  outlined (`aria-current="true"`), the address gains
+  `?id=<id>` beside `organization=`, and the page does not
+  navigate. Reload. PASS: the same project opens.
+  Cmd/Ctrl-click a card's title. PASS: a new tab opens the
+  Projects page on it.
+  Pin: tests/browser/projects.test.ts 'picking a project
+       fills the panel and names it in the address';
+       tests/project-address.test.ts 'naming a project
+       keeps the other parameters';
+       tests/presenter-projects-organization.test.ts
+       'ProjectPresenter.buildCard links its title to the
+       Projects page naming the project' (decides the link
+       a modified click follows); exploratory — the
+       modified click's new tab
 
-### Project Detail (`projects/detail.html?projectId=<id>`)
+### The open project (`projects/?id=<id>`)
 
-- [ ] **E4** Page loads with project summary
+- [ ] **E4** The panel shows a project summary
   card (description, dates, progress bar) and
   baseline vs. current metrics. PASS: all cards
   render with data. Baseline/current metrics
@@ -2854,10 +2925,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        sections'; exploratory — the dates and
        progress bar rendering, and the em-dash rule
        for the Time, Cost, and Impact metrics
-- [ ] **E5** Sidebar shows the Flows section
+- [ ] **E5** The panel shows the Flows section
   (Team card has been retired with the team
-  data model). PASS: no Team card on the
-  project sidebar.
+  data model). PASS: no Team card in
+  the panel.
   Pin: exploratory — the absence of a Team card
 - [ ] **E6** Flows section shows linked flows with
   node/edge counts. For approved projects, a "New
@@ -2865,7 +2936,10 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   projects, an info badge "Approve to add flows"
   appears instead and empty state reads "Flow
   creation limited to approved projects only".
-  PASS: correct UI for project status.
+  PASS: correct UI for project status. Click a
+  linked flow, then the designer's Back. PASS: the
+  Projects page opens with that project in its
+  panel.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter offers a New Flow
        button for approved projects and a gating
@@ -2873,6 +2947,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter renders a flow card
        with the flow name and node/edge counts';
+       tests/browser/projects.test.ts 'the flow
+       designer goes back to the project it left';
        exploratory — the zero-flows empty-state
        copy actually painting
 - [ ] **E7** On an approved project, click "New
@@ -2887,21 +2963,25 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        exploratory — the dialog's fields and the
        live navigation to the flow designer
 
-### Project Detail — Edit Mode
+### The open project — Edit Mode
 
-- [ ] **E8** Click "Edit" button on project detail. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
+- [ ] **E8** Click the open project's "Edit" button. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailEditPresenter renders an
        editable title input, state select and
-       Save/Cancel actions'; exploratory — the live
-       click swapping read mode for edit mode
+       Save/Cancel actions';
+       tests/browser/projects.test.ts 'an open edit form
+       keeps its project' (decides the live click swaps
+       read mode for the form)
 - [ ] **E9** Modify a field, click "Save". PASS: project saves successfully, returns to view mode with updated data.
   Pin: tests/adapters-projects.test.ts 'putProject
        updates an existing project';
        tests/projects-detail-reduce.test.ts
        'reduceProjectSave lands in read mode with
        the fresh description and Edit, not Save';
-       exploratory — the live click-Save interaction
+       tests/browser/projects.test.ts 'saving in the panel
+       renames the card' (decides the live click-Save
+       round trip)
 - [ ] **E10** Click "Edit", then "Cancel". PASS: returns to view mode with original data unchanged.
   Pin: exploratory — the live click-Cancel
        interaction restoring the original data
@@ -2911,8 +2991,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   `.hidden` class (`display: none` from
   utilities.css), not the HTML `hidden`
   attribute. The inner `.action-bar` keeps
-  `display:flex`. The objectives section and
-  flows sidebar stay visible in edit mode.
+  `display:flex`. The objectives and Flows
+  sections stay visible in edit mode.
   Pin: exploratory — the action-bar buttons hiding
        on Edit and reappearing on Cancel
 
@@ -2931,6 +3011,90 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        put'; exploratory — the drop indicator's
        appearance and the card visually following
        the pointer mid-drag
+
+### Projects — One page
+
+- [ ] **E12** Navigate to `projects/`. PASS: the first
+  listed card's project is open beside the list, its card
+  outlined, and the address names none. Navigate to
+  `projects/?id=nothing`. PASS: the first card opens.
+  Press a status filter that hides the open project.
+  PASS: the list narrows and the panel keeps its project.
+  Read the cards at 1024 wide. PASS: each title shows
+  whole, wrapping rather than ending in an ellipsis.
+  Pin: tests/browser/projects.test.ts 'the projects page
+       opens the first card beside the list';
+       tests/browser/projects.test.ts 'an id that is not
+       listed opens the first card';
+       tests/browser/projects.test.ts 'the list shows each
+       project title whole'; tests/browser/projects.test.ts
+       'a filter that hides the open project leaves it
+       open'
+- [ ] **E13 — An open form keeps its project.** Press
+  Edit, type in the title, then click another card. PASS:
+  a toast reads "Save or cancel your changes first" and
+  the form keeps the typed value. Change a project in
+  another tab. PASS: the list repaints and the form
+  stays. Press Cancel. PASS: the panel shows the project
+  as it now reads. Save an edited title. PASS: the panel
+  and its card take it.
+  Pin: tests/browser/projects.test.ts 'an open edit form
+       keeps its project'; tests/browser/projects.test.ts
+       'a change elsewhere leaves the edit form open';
+       tests/browser/projects.test.ts 'saving in the panel
+       renames the card'; tests/browser/projects.test.ts
+       'scores saved in the panel repaint it in place';
+       tests/browser/projects.test.ts 'Cancel shows what
+       another tab saved meanwhile'
+- [ ] **E14 — Heading and widths.** At 1280×600 scroll
+  the panel. PASS: the project's title, state, and buttons
+  stay put. At 1280, 1024, 900, and 320 pixels wide,
+  reading and editing, nothing scrolls sideways; below
+  1024 the list sits above the project, and on a phone
+  picking a card scrolls to the project. Below 640 wide,
+  and from 768 to 1279 wide with the sidebar expanded or
+  collapsed, the open project stacks its metrics, its
+  dates, and each objective row's name, gauge, and slider;
+  at 1280 wide they sit side by side.
+  Pin: tests/browser/projects.test.ts 'the project
+       heading stays while the panel scrolls';
+       tests/browser/projects.test.ts 'the projects page
+       fits a 900px viewport'; tests/browser/projects.test.ts
+       'the list sits beside the project from 1024 wide,
+       above it below'; tests/browser/projects.test.ts 'on
+       a phone, picking a card scrolls to its project';
+       tests/browser/projects.test.ts 'a narrow panel
+       stacks each objective row';
+       tests/browser/projects.test.ts 'beside the list and
+       the expanded sidebar at 1264 wide, a narrow panel
+       stacks its parts'; tests/browser/projects.test.ts
+       'beside the list and the collapsed sidebar at 1072
+       wide, a narrow panel stacks its parts';
+       tests/browser/projects.test.ts 'on a 560px phone the
+       panel stacks its parts'; tests/browser/projects.test.ts
+       'at 1280 wide the panel sets its parts side by side'
+- [ ] **E15 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open project move one
+  card at a time and stop at either end. Move an objective
+  slider without saving, focus a card, and press an arrow.
+  PASS: focus moves, and the panel and the slider stay.
+  The same holds while the edit form is open; on a phone
+  the arrows move focus only, and Enter opens the focused
+  card. Focus a card's reorder handle and press Down.
+  PASS: the card moves one slot and the open project
+  stays. With focus on a card, change a project in another
+  tab. PASS: the list repaints and focus stays on that
+  card.
+  Pin: tests/browser/projects.test.ts 'the arrow keys
+       walk the cards and open them';
+       tests/browser/projects.test.ts 'the arrow keys keep
+       an unsaved slider'; tests/browser/projects.test.ts
+       'the arrow keys keep an open form';
+       tests/browser/projects.test.ts 'on a phone the arrow
+       keys move focus and Enter opens';
+       tests/browser/projects.test.ts 'the reorder handle
+       keeps its arrow keys'; tests/browser/projects.test.ts
+       'a repaint keeps focus on its card'
 
 ---
 
@@ -2955,12 +3119,14 @@ rather than looking for the reminders here.
 ### Flow List (`flows/`)
 
 - [ ] **F1** Navigate to `flows/`. PASS: the page lists
-  flow cards, each with the flow name, a project-name
+  flow cards beside the open flow (above it below
+  1024px), each with the flow name, a project-name
   badge, and state/transition counts. At least the four
   seeded Stark flows appear — Customer Onboarding, Fusion
   Angle Flow, Lead-to-Close, and Layout Test: Proposal
   Review Cycle — plus whatever AA26 and E7 minted earlier
-  in the walk.
+  in the walk. An organization with no flows reads "No
+  Flows Yet" across the row, with no panel beside it.
   Pin: tests/presenter-misc.test.ts 'FlowPresenter
        renders the flow name and a data-flow-card hook';
        tests/presenter-misc.test.ts 'FlowPresenter shows
@@ -2974,21 +3140,81 @@ rather than looking for the reminders here.
        'getFlowsWithProjectNames includes node and edge
        counts in the summary' (decides the counts the
        card renders are the flow's own node and edge
-       counts); exploratory — the live card list
+       counts); tests/browser/flows.test.ts 'the list
+       stands beside the open flow from 1024px and above
+       it below that'; tests/browser/flows.test.ts 'with
+       no flows the empty state takes the row and no
+       panel shows'; exploratory — the live card list
 - [ ] **F2** Flow-list search. RETIRED / N/A: `flows/` has
   no search input (never shipped on the list page). Do not
   assert a filter control. PASS vacuously; re-open only if
   a flow-list search UI is added later.
   Pin: exploratory — confirming the list page renders no
        search input
-- [ ] **F3** Click a flow card. PASS: navigates
-  to `flows/detail.html?flowId=<id>`.
-  Pin: tests/presenter-misc.test.ts 'FlowPresenter
-       renders the flow name and a data-flow-card hook'
-       (decides the card carries the
-       `data-flow-card="<id>"` hook the list's click
-       handler reads); exploratory — the live click and
-       the resulting URL
+- [ ] **F3** Click a flow card. PASS: the flow opens in
+  the panel beside the list, the card is outlined, and the
+  address reads `flows/index.html?id=<id>`; the page does
+  not change. Cmd-click the card's title. PASS: it opens in
+  a new tab on the same address. Click "Open in designer".
+  PASS: navigates to `flows/detail.html?flowId=<id>`. Back
+  on the list, click the panel's "Statistics". PASS:
+  navigates to `flows/stats.html?flowId=<id>`. On a phone,
+  click a card. PASS: the page scrolls to the open flow.
+  Pin: tests/browser/flows.test.ts 'a card click opens its
+       flow in the panel and names it in the address';
+       tests/presenter-flow-panel.test.ts 'a flow card's
+       title links to the Flows page naming the flow';
+       tests/browser/flows.test.ts 'the address names the
+       flow the panel opens, drawn read-only with its
+       readiness' (decides the designer link);
+       tests/browser/flows.test.ts 'the panel's Statistics
+       button opens the flow's statistics';
+       tests/browser/flows.test.ts 'on a phone a card
+       click scrolls to the open flow'; exploratory — the
+       modified click
+- [ ] **F76 — The open flow.** Navigate to `flows/`. PASS:
+  the first card's flow opens beside the list. Its name,
+  a readiness badge, the project, the counts, the bound
+  record (or "No record bound"), Statistics and Open in
+  designer stay in view while the rest scrolls. On Layout
+  Test the badge reads "15 states need attention" and a
+  line names them after "No members:"; Lead-to-Close reads
+  "Record: Customer Profile". Below, the flow is drawn
+  read-only in the designer's colours, its hazard glyphs
+  in the designer's red and yellow, without ports, and
+  nothing in it takes Tab focus. Navigate to
+  `flows/index.html?id=<id>` with another flow's id.
+  PASS: that flow opens; an id that names no listed flow
+  opens the first. Open a designer and press its
+  back arrow (from the Flows page, not a project). PASS:
+  the list reopens on that flow. Rename the open flow in
+  a designer in another tab. PASS: the list and the panel
+  take the new name without a reload. A read of the open
+  flow that fails shows "Something went wrong" in the
+  panel, and Try Again reads it again.
+  Pin: tests/browser/flows.test.ts 'the flows page opens
+       the first flow beside the list';
+       tests/browser/flows.test.ts 'the address names the
+       flow the panel opens, drawn read-only with its
+       readiness'; tests/browser/flows.test.ts 'the
+       designer's back button reopens the list on its
+       flow'; tests/presenter-flow-panel.test.ts 'a flow
+       that is not ready counts its states and names them
+       by problem, in the flow's order';
+       tests/flow-address.test.ts 'opening names the flow
+       beside the organization';
+       tests/browser/flows.test.ts 'the open flow's heading
+       stays in view while the rest scrolls';
+       tests/browser/flows.test.ts 'the panel names the
+       record its flow is bound to';
+       tests/browser/flows.test.ts 'the drawing wears the
+       designer's hazard tones';
+       tests/browser/flows.test.ts 'an address naming no
+       listed flow opens the first one';
+       tests/browser/flows.test.ts 'a flow whose record
+       names cannot be read says so, and Try Again reads
+       them'; exploratory — the other tab's rename, and
+       the painted look at each width
 
 ### Flow Designer (`flows/detail.html?flowId=...`)
 
@@ -4525,6 +4751,28 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        a camera op, never an auto-layout); exploratory —
        the `getBBox` measurement itself and the painted
        margins
+- [ ] **F77 — Node focus.** Open Layout Test and hover
+  Deep Review. PASS: Deep Review, Triage and the four
+  panels stay bright with the five transitions between
+  them; every other state and transition fades, the
+  Create state's transition among them. Move off the
+  states. PASS: everything returns. Click Deep Review,
+  then move the pointer off the canvas. PASS: the fade
+  stays while it is the one state selected. Tab to a
+  state. PASS: the fade follows keyboard focus.
+  Pin: tests/browser/flows.test.ts 'hovering a state in
+       the designer fades what it does not touch';
+       tests/browser/flows.test.ts 'a focused state fades
+       every other state and transition, the Create
+       state's among them'; tests/browser/flows.test.ts 'a
+       lone selected state keeps the fade once the pointer
+       leaves the canvas'; tests/browser/flows.test.ts
+       'the fade follows keyboard focus';
+       tests/flow-focus.test.ts 'a focused state lights
+       itself, its transitions in and out, and the states
+       at their other ends'; tests/flow-focus.test.ts 'the
+       pointer wins, then keyboard focus, then a lone
+       selected state'; exploratory — the fade's easing
 
 ---
 
@@ -4554,8 +4802,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   orders" holds "Claimed by Me", "Archived by Me", a
   thin divider, then one pill per flow by name. The left
   box lists "Work Orders claimed by me" above "Work
-  Orders available to me"; the right box reads "Work
-  Order" and "Select a work order to open it here".
+  Orders available to me"; the right box holds the
+  first row's work order.
   There is no Active / Archived by Me segmented control.
   The user-facing word is the past participle Archived,
   never Archive.
@@ -4565,8 +4813,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-pills.test.ts 'the pills
        run Claimed by Me, Archived by Me, a divider, then
        flows by name';
-       tests/presenter-workbox-detail.test.ts 'an
-       unopened box says how to open a work order';
+       tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
        tests/browser/workbox-transition.test.ts 'the
        workbox shows the pills and the claimed list above
        the available list'
@@ -4585,8 +4833,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   is dimmed; the left box holds one list, "Work Orders
   archived by me", most recently archived first, in
   place of the other two. Press it again. PASS: both
-  lists return and no pill is dimmed. The right box
-  does not change.
+  lists return and no pill is dimmed. The right box moves
+  only if the pill takes its row away (WB35).
   Pin: tests/presenter-workbox-inbox.test.ts 'Archived
        by Me draws one list in place of the two';
        tests/workbox-inbox.test.ts 'this member's archive
@@ -4687,8 +4935,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   the right box at the first post-start state ("Data
   Capture") without leaving the page: the address gains
   `?id=<id>`, the label `Work order <id>` is in the box's
-  header, and the claim switch is on, "Claimed by
-  <you>" — a create birth-claims.
+  header, and the claim place reads "Claimed by <you>"
+  beside "Release" — a create birth-claims.
   Pin: tests/adapters-work-orders.test.ts
        'postWorkOrderCreation seeds work order, flow
        link, and three state events in one call' (decides
@@ -4698,7 +4946,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        submit moves the box to my next work (WB11)'
        (creates through the page and finds the new work
        order in the box and the address); exploratory —
-       the switch's live label
+       the claim place's live label
 - [ ] **WB5a** Click the Data Capture → Review `submit`
   edge to select it, then click the Delete (trash)
   toolbar button — F28's own gesture. Reload Workbox and
@@ -4729,11 +4977,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 
 - [ ] **WB6** Open a work order. PASS: the right box
   shows a title row — the flow name, then at its right
-  end the claim place and an icon-only close control
-  named "Close work order" — then the work order id
+  end the claim place — then the work order id
   badge, the current state badge, and attributes
   rendered from the current node's attribute
-  references. There is no back button.
+  references. There is no close or back button.
   Pin: tests/presenter-workbox-detail.test.ts
        'WorkboxDetailPresenter exposes id and flow name
        from the work order';
@@ -4742,7 +4989,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        and buildPage renders a labeled input per required
        attribute with a marker';
        tests/presenter-workbox-detail.test.ts 'the box has
-       a close control and no back button'; exploratory —
+       no close or back control'; exploratory —
        the live state badge
 - [ ] **WB7** Attribute types render correctly: text
   inputs, selects, number inputs, date inputs,
@@ -4775,28 +5022,41 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-detail.test.ts 'buildPage
        unclaimed shows disabled fields with values and
        disabled transitions'
-- [ ] **WB9** No Release button. Turning the claim switch
-  off releases (WB13).
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases'
-- [ ] **WB10** A collapsible History section shows all
-  transitions with from/to state names, user name, and
-  relative timestamp.
+- [ ] **WB9** One claim button, "Claim" or "Release".
+  Pressing "Release" releases (WB13).
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases'
+- [ ] **WB10** Open a work order. PASS: below the badges
+  are "Review" and "History" tabs, Review showing the
+  attributes and transitions (an archived work order
+  reads "This work order is complete"). Press History.
+  PASS: all transitions with from/to state names, user
+  name, and relative timestamp. Type a value, look at
+  History, and come back. PASS: the value is still there.
+  Open another row. PASS: the same tab shows. A newly
+  created work order shows Review. Left and Right move
+  between the tabs.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        shows a single Created -> Triage history row for a
        freshly created work order';
        tests/presenter-workbox-detail.test.ts 'buildPage
        history lists transitions newest first with their
-       attribute values'; exploratory — the collapsible
-       interaction and the relative-timestamp formatting
-       live
+       attribute values';
+       tests/presenter-workbox-detail.test.ts 'the box
+       shows one of its two views';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
+       tests/browser/workbox-box.test.ts 'the History tab
+       keeps typed values and stays through rows';
+       exploratory — the relative-timestamp formatting, a
+       new work order's tab, and the Left and Right keys
 - [ ] **WB10a — No bind chrome.** Open a work order on a
   flow that has a record-type join. PASS: there is no
   "Bind instance" button, no bind-instance dialog, and
   no bind-prompt title. A bound instance may still show
   an Instance badge that identifies the record; the
-  badge is a link (`?instance=<id>`) to the record
-  type's detail, which opens with that instance's row
+  badge is a link (`?instance=<id>`) to its record on
+  the Records page, which opens with that instance's row
   scrolled into view.
   Pin: tests/presenter-workbox-detail.test.ts
        'buildPage claimed-by-me enables fields and omits
@@ -4809,29 +5069,25 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   Open an unclaimed (or lapsed) work order that has
   instance values. PASS: attribute inputs are disabled
   and still show those values; transition buttons are
-  shown and disabled; the claim switch is off, labelled
-  "Claim". To work it, turn the switch on.
+  shown and disabled; the claim button reads "Claim".
+  To work it, press it.
   Pin: tests/presenter-workbox-detail.test.ts
        'buildPage unclaimed shows disabled fields with
        values and disabled transitions';
        tests/presenter-workbox-detail.test.ts 'an
-       unclaimed work order offers the claim switch off'
-- [ ] **WB27 — Open, close, and the address.** Click an
+       unclaimed work order offers Claim'
+- [ ] **WB27 — Open and the address.** Click an
   available row. PASS: its work order fills the right
   box, the row is outlined (`aria-current="true"`), the
   address gains `?id=<id>` beside `organization=`, and
-  the page does not navigate. Press "Close work order".
-  PASS: the box returns to "Select a work order to open
-  it here", the outline goes, and `id` leaves the
-  address. Reload with `?id=<id>`. PASS: that work order
-  opens. Cmd/Ctrl-click a row's title. PASS: a new tab
-  opens `workbox/index.html?id=<id>` with it open. From
-  Customer Profile's record detail, click a work order
+  the page does not navigate. Reload with `?id=<id>`.
+  PASS: that work order opens. Cmd/Ctrl-click a row's
+  title. PASS: a new tab opens
+  `workbox/index.html?id=<id>` with it open. From
+  Customer Profile on the Records page, click a work order
   link. PASS: the workbox opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
-       tests/browser/workbox-box.test.ts 'the close
-       control empties the box and clears the id';
        tests/browser/workbox-box.test.ts 'loading the page
        with an id opens that work order';
        tests/browser/workbox-box.test.ts 'the Records
@@ -4841,29 +5097,65 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        tests/presenter-workbox-inbox.test.ts 'a row's
        title links to the workbox with its id';
        exploratory — the modified click's new tab
+- [ ] **WB35 — One row stays open.** Navigate to
+  `workbox/`. PASS: the first row's work order is open
+  and outlined, and the address names none. Open an
+  available row, then press "Claimed by Me" while holding
+  a claim. PASS: the box moves to the first claim. Search
+  for text nothing matches. PASS: the box reads "No work
+  order is open"; clear the search and a row opens. Under
+  "Claimed by Me" press "Release". PASS: the next claim
+  opens. Claim a work order, type a value, and search it
+  away. PASS: the box keeps it and the value. Open a row,
+  and let another member claim it. PASS: the box keeps it
+  and names them.
+  Pin: tests/browser/workbox-box.test.ts 'arriving opens
+       the first row and leaves the address';
+       tests/browser/workbox-box.test.ts 'a pill that takes
+       the open row opens the first one drawn';
+       tests/browser/workbox-box.test.ts 'a search with no
+       match empties the box until a row is back';
+       tests/browser/workbox-box.test.ts 'releasing under
+       Claimed by Me opens the next claim';
+       tests/browser/workbox-box.test.ts 'typed values keep
+       their work order through a search';
+       tests/browser/workbox-box.test.ts 'a claim another
+       member took leaves no button';
+       tests/workbox-next.test.ts 'the first drawn row that
+       opens is the box's';
+       tests/workbox-next.test.ts 'a first row that was
+       sent on is passed over'
 - [ ] **WB28 — The claim place.** Open, in turn, an
   unclaimed work order, one I claim, one another member
-  claims, and an archived one. PASS: a switch, off,
-  labelled "Claim"; the same switch, on, labelled
-  "Claimed by <me>"; the words "Claimed by <them>" and
-  no switch; nothing. A lapsed claim reads as no claim.
+  claims, and an archived one. PASS: a "Claim" button;
+  the words "Claimed by <me>" and a "Release" button;
+  the words "Claimed by <them>" and no button; nothing.
+  A lapsed claim reads as no claim.
   Pin: tests/presenter-workbox-detail.test.ts 'an
-       unclaimed work order offers the claim switch off';
+       unclaimed work order offers Claim';
        tests/presenter-workbox-detail.test.ts 'my claim
-       shows the switch on with my name';
+       shows my name and Release';
        tests/presenter-workbox-detail.test.ts 'another
-       member's claim names them with no switch';
+       member's claim names them with no button';
        tests/presenter-workbox-detail.test.ts 'an archived
        work order has no claim place'
 - [ ] **WB29 — Phones.** At 375×800, open a row. PASS:
   the page scrolls the box into view below the mobile
-  header. Close it. PASS: the page scrolls back to the
-  lists. At 1280×800 with a long list, scroll the
-  lists. PASS: the open work order stays in view.
-  Pin: tests/browser/workbox-box.test.ts 'on a phone
-       opening scrolls to the box and closing scrolls
-       back'; exploratory — the sticky box at desktop
-       width
+  header; arriving, before any tap, it stays at the top.
+  Submit the only row drawn on to a step that is not
+  yours (WB30 c). PASS: the box empties and the page
+  returns to the lists.
+  At 1280×800 with a long list, scroll the
+  lists. PASS: the open work order stays in view. At
+  375×800 claim the open work order. PASS: the flow name
+  keeps its line, the claim controls below it.
+  Pin: tests/browser/workbox-box.test.ts 'on a phone only
+       the person's open scrolls to the box';
+       tests/browser/workbox-box.test.ts 'on a phone a
+       claim leaves the title its width'; exploratory —
+       the sticky box at desktop width, and the return to
+       the lists (the emptied page is too short to scroll,
+       so no test can tell the return from the clamp)
 
 ### Workbox — Transitions
 
@@ -4892,10 +5184,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   one work order, then submit a Data Capture one. PASS:
   the box opens the topmost claimed work order. (c)
   Press "Claimed by Me" while holding one claim, and
-  submit it. PASS: the box closes — no available list is
+  submit it. PASS: the box empties — no available list is
   drawn to fall back to. (d) Search for one work order's
   id and submit it. PASS: it shows in available-to-me,
-  and the box closes rather than reopen it. The roster
+  and the box empties rather than reopen it. The roster
   decides only where the box goes: the lists still show
   every unclaimed work order (TODO.md item 11a).
   Pin: tests/workbox-next.test.ts 'a step whose roster
@@ -4966,31 +5258,32 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        exploratory — the live network-log read itself
 - [ ] **WB12** Click a work order row. PASS: the box
   opens it and the page does not PUT
-  `work-orders/:id/claim`; the switch stays off.
+  `work-orders/:id/claim`; the button still reads
+  "Claim".
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id'
        (decides the head is still unclaimed after
        opening)
-- [ ] **WB13** On a claimed-by-me work order, turn the
-  claim switch off. PASS: DELETE `work-orders/:id/claim`
-  (200); the switch is disabled while the DELETE is in
-  flight and goes off only when it answers; the row
+- [ ] **WB13** On a claimed-by-me work order, press
+  "Release". PASS: DELETE `work-orders/:id/claim`
+  (200); the button is disabled while the DELETE is in
+  flight and reads "Claim" only when it answers; the row
   moves to available-to-me; the form and the transition
   buttons disable.
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases';
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases';
        tests/adapters-work-orders.test.ts
        'deleteWorkOrderClaim DELETEs claim and derives
        claim_released'
 - [ ] **WB13a — Claim → release → reclaim.** Open an
-  available row and turn the switch on (claim), off
-  (release), and on again (reclaim). PASS: the message
+  available row and press "Claim", "Release", and
+  "Claim" again. PASS: the message
   plane carries `claimed` → `claim_released` →
   `claimed`. On a seeded work order, its first claim
   records `claim_expired` for its creator's lapsed
   birth claim, then `claimed`.
-  Pin: tests/browser/workbox-box.test.ts 'the switch
-       claims and releases';
+  Pin: tests/browser/workbox-box.test.ts 'the claim
+       button claims and releases';
        tests/api-work-order-claim.test.ts 'a released
        claim allows a fresh claim';
        tests/mock-data-pairs.test.ts 'claiming a seeded
@@ -5019,12 +5312,12 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        invariant, not a single assertion)
 - [ ] **WB19a — Two-tab 412 in the box.**
   Subject: the same bound Active WO from WB11–WB13,
-  claimed by the switch (or already claimed-by-me). Drive
+  claimed by "Claim" (or already claimed-by-me). Drive
   before WB14. If the WO is already archived,
   DEFERRED on WB14 — not FAIL. Open it in the box
   in two tabs.
-  In tab 2, open the bound record's detail. The
-  Instances section sits below the fold at
+  In tab 2, open the bound record on the Records page.
+  The Instances section sits below the fold at
   1280×800 — `scrollIntoView` the row's
   `[data-action="edit-instance"]` (`block:
   "center"`), then click it. Do not click the
@@ -5053,20 +5346,20 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   WB11–WB13. Drive before WB14. If the WO is already
   archived, DEFERRED on WB14 — not FAIL. With a bound
   WO open in the box, PATCH the same
-  instance from the record detail UI (save) so the
+  instance from the Records page (save) so the
   head advances; then attempt a value-bearing
   transition in the stale box. PASS: same 412
   recovery shape as WB19a. Conversely, after a successful
   **value-bearing** transition (set/clear + If-Match —
   Review fills Reviewer Notes), a stale instance Save on
-  record detail 412s and recovers — drive the converse as
-  a plain instance Save from record detail, never as a WO
+  the Records page 412s and recovers — drive the converse
+  as a plain instance Save from that page, never as a WO
   transition: Review has two outgoing edges, and its
   `approve` edge archives the WO — exactly the transition
   WB14 still needs to drive later (value-bearing, with
   Reviewer Notes), so do not pre-empt it here. Open the
-  instance Edit form on record detail BEFORE the
-  transition and keep it open: a record detail in reading
+  instance Edit form on the Records page BEFORE the
+  transition and keep it open: a record panel in reading
   state reloads on the data broadcast, and an Edit opened
   after the transition reads the fresh head, so that Save
   is 200 — not a FAIL. A **pure move** (no set/clear,
@@ -5084,7 +5377,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        'pure move does not advance instance etag; held
        If-Match PATCH is 200';
        tests/presenter-record-instances.test.ts 'edit form
-       surfaces 412 conflict notice' (record detail's own
+       surfaces 412 conflict notice' (the record panel's own
        conflict-notice render); exploratory — the live
        re-present and warning toast in the workbox's box
        specifically
@@ -5095,7 +5388,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   have scored lines in the checkpoint: this case
   archives their subject. If either has no line yet,
   drive it now, then come back. If the work order is
-  not claimed-by-me, first turn its claim switch on
+  not claimed-by-me, first press "Claim"
   (WB13a): without a live claim its transition buttons
   are disabled (WB10b). Transition it to the completion
   (Archive) node (its `isArchive` is true) — on Review
@@ -5111,11 +5404,14 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        the box's move
 - [ ] **WB15** Press "Archived by Me" and click a
   completed row. PASS: the box shows the read-only view
-  — its badges and history, no attributes, transition
-  buttons, or claim place.
+  — its badges, "This work order is complete" under
+  Review, and its history under History; no attributes,
+  transition buttons, or claim place.
   Pin: tests/presenter-workbox-detail.test.ts 'buildPage
        on a complete work order hides the attributes
        card, transition buttons, and release button';
+       tests/presenter-workbox-detail.test.ts 'a complete
+       work order's Review view says so';
        tests/presenter-workbox-detail.test.ts 'an archived
        work order has no claim place'; exploratory — the
        live read-only render
@@ -5137,28 +5433,28 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   box as two members in two cookie jars: Tony Stark in
   the walk's tab, and Sarah Chen in a second jar minted
   as SV6 does (Driving notes, SV6/SV7/SV10). In Tony's
-  tab, turn the switch on. Opening inspects. In
-  Sarah's, still showing the switch off, turn it on.
+  tab, press "Claim". Opening inspects. In Sarah's,
+  still offering "Claim", press it.
   PASS: Sarah's claim is refused — her box latched the
   head from before Tony's claim, so `PUT
   work-orders/:id/claim` answers 412 — a toast carries
-  "Failed to claim work order", her switch never shows
-  on, and her box re-reads to the holder's name with no
-  switch: "Claimed by Member without PII" for Sarah, who
+  "Failed to claim work order", her box never offers
+  "Release", and it re-reads to the holder's name with
+  no button: "Claimed by Member without PII" for Sarah, who
   may not read Tony's personal details (an organization
   admin's box reads "Claimed by Tony Stark"); the row is
   in neither of her lists.
   (A claim the server refuses with 409 `work order is
   already claimed` toasts "Someone else holds that work
   order"; a box that read after Tony's claim shows no
-  switch to try.) This work order's version chain
+  button to try.) This work order's version chain
   carries one live `'claimed'` event, Tony's (a stale
   prior claim is superseded by a `'claim_expired'`
   event, never overwritten in place). Inspect via
   derived `GET work-orders/:id/versions/` (oldest
   first; claim events carry `field_values: []`). Two
-  tabs of one jar are one member: the second opens the
-  holder's switch on and appends no claim (WB23's claim
+  tabs of one jar are one member: the second opens on
+  the holder's "Release" and appends no claim (WB23's claim
   half).
   Pin: tests/api-work-order-claim.test.ts 'a live claim by
        another member is a 409';
@@ -5174,7 +5470,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
        specific live drive is unlikely to trigger an
        actual expiry);
        tests/browser/workbox-box.test.ts 'a claim another
-       member took leaves the switch off'; exploratory —
+       member took leaves no button'; exploratory —
        Sarah's live toast and lists
 
 ### Workbox — Personal inbox
@@ -5223,8 +5519,8 @@ all-see-all as the default.
        further required parameter
 - [ ] **WB23** Open the holder's work order in the box in
   two tabs of one cookie jar. PASS: the second tab shows
-  the holder's switch on and the form editable, and
-  appends no claim. Release is the switch, not
+  the holder's "Release" and the form editable, and
+  appends no claim. Release is the claim button, not
   `#unclaim-btn`.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id'
@@ -5233,6 +5529,101 @@ all-see-all as the default.
        order box has no bind or unclaim chrome';
        tests/api-work-order-release.test.ts 'a release
        with no live claim answers the head'
+- [ ] **WB34 — Waiting legend.** Navigate to
+  `workbox/`. PASS: above the lists one legend shows a
+  red swatch, "Much slower than usual", an amber swatch,
+  "Slower than usual", in the same tints as the waiting
+  rows, on one line at 1280×800; hovering it says rows
+  are compared with each step's usual time over the last
+  90 days, and that a step with under 10 visits uses 14
+  and 30 days; the lists have no group headings and the
+  rows keep their oldest-first order. Type in the search
+  box. PASS: the legend stays and the matches keep their
+  best-match order.
+  Pin: tests/presenter-workbox-inbox.test.ts 'one legend
+       above the lists explains the row tints';
+       tests/presenter-workbox-inbox.test.ts 'the legend
+       stays when no row is waiting';
+       tests/presenter-workbox-inbox.test.ts 'a search
+       keeps its order under the legend'; exploratory —
+       the painted swatches
+- [ ] **WB33 — Arrow keys.** Open a row, then press
+  Down and Up. PASS: focus and the open work order move
+  one row at a time through the lists as drawn, and stop
+  at either end. Type into a claimed work order's field,
+  or pick an option in one, focus its row, and press
+  Down. PASS: focus moves, the box keeps the work order
+  and the typed or picked value, and Enter opens the
+  focused row. At 375×800 the arrows move focus only.
+  Pin: tests/browser/workbox-box.test.ts 'the arrow keys
+       walk the rows and open them';
+       tests/browser/workbox-box.test.ts 'the arrow keys
+       keep typed values';
+       tests/browser/workbox-box.test.ts 'the arrow keys
+       keep a picked option'; exploratory — Enter and the
+       phone width
+- [ ] **WB32 — The queue.** At 1280×800, read the
+  lists. PASS: each list's heading starts with a dot in
+  the list's tone and ends with how many rows it draws;
+  each row has a left edge in that tone, the flow name
+  with the age at its right, and the state badge beside
+  the work order id below; the lists' column is narrower
+  than the work order box.
+  Pin: tests/presenter-workbox-inbox.test.ts 'a heading
+       counts the rows it draws'; exploratory — the
+       painted tones and column widths
+- [ ] **WB31 — Waiting rows.** Navigate to
+  `workbox/` and wait for the lists to settle. PASS: an
+  open row whose step has 10 or more visits in the last
+  90 days is tinted in the warning tone once it has
+  waited longer than that step's mean time plus one
+  standard deviation, and in the error tone past two;
+  hovering its age shows "Usual time at <step>: <time>".
+  A row whose step has fewer visits is tinted from 14 and
+  30 days instead, and its age's tooltip says there is
+  too little history to compare. Each tinted row's age is
+  bold in the same tone, and a screen reader hears
+  "Slower than usual" or "Much slower than usual". Rows
+  under "Archived by Me" are never tinted, nor is a row
+  with no move on record. Where a history cannot be
+  read, every row is tinted from 14 and 30 days, and its
+  age's tooltip reads "Marked after 14 and 30 days
+  without a move".
+  Pin: tests/presenter-workbox-inbox.test.ts 'a row is
+       slower than usual past one standard deviation over
+       its step's mean and much slower past two';
+       tests/presenter-workbox-inbox.test.ts 'a row with
+       history is compared with its step's usual time, and
+       says so';
+       tests/presenter-workbox-inbox.test.ts 'a step with
+       under 10 visits falls back to fixed days and says
+       why';
+       tests/presenter-workbox-inbox.test.ts 'with too
+       little history a row waits from 14 days and is late
+       from 30';
+       tests/presenter-workbox-inbox.test.ts 'a stalled
+       open row is marked and a completed one is not';
+       tests/presenter-workbox-inbox.test.ts 'a row with no
+       move on record is not marked';
+       tests/presenter-workbox-inbox.test.ts 'before step
+       times land a row is marked by fixed days';
+       tests/workbox-step-times.test.ts 'a step's usual
+       time is the mean and spread of its visits';
+       tests/workbox-step-times.test.ts 'a step nobody has
+       visited has no usual time';
+       tests/workbox-step-times.test.ts 'visits older than
+       the stats window do not count';
+       tests/workbox-step-times.test.ts 'usual times read
+       one history for each work order in the named steps'
+       flows, and none beyond';
+       tests/workbox-step-times.test.ts 'one unreadable
+       history fails the usual times';
+       tests/browser/workbox-box.test.ts 'an unreadable
+       history leaves rows marked by fixed days';
+       tests/browser/workbox-box.test.ts 'a row's text
+       holds 4.5:1 at every level' (decides each level
+       wears a fill of its own and every text on it holds
+       4.5:1); exploratory — the hues of the painted tints
 
 ---
 
@@ -5241,7 +5632,7 @@ all-see-all as the default.
 **Mock-data blast radius:** the mock seed adds ~38 work
 orders to "Customer Onboarding" and ~6 to a second flow,
 plus their flow-work-order join rows and transition
-chains — Workbox cases (WB1–WB30) and dashboard counts
+chains — Workbox cases (WB1–WB35) and dashboard counts
 elsewhere in the walk are lower bounds, not equalities,
 because of this.
 
@@ -5431,11 +5822,15 @@ FSM, unlike `flows/detail`).
 - [ ] **G9** Navigate to `organization/index.html`. PASS:
   page wears the standard sidebar + top-bar layout. Shows
   the page header "Organization" with an Edit button, then
-  an Overview card holding the org identity (read-only
-  Organization Name and Domain) above a four-cell stat grid
+  an Overview strip holding the org identity (read-only
+  Organization Name and Domain) beside four stat cells
   (Active People, Projects, Ideas, Next Billing — no health
-  badge), then the Objectives box, then the Usage Overview
-  card with progress bars. There is no separate General
+  badge). At 1024px and wider the Objectives box then sits
+  in a left column beside the Usage Overview card and the
+  Sent invitations card, and the two columns end on the
+  same line; narrower, the three stack in that order.
+  Active objective rows carry Edit and Archive as icon
+  buttons. There is no separate General
   Information card — the read-only Name/Domain live in the
   Overview card and Edit lives in the page header — and no
   longer a Security & Administration card; Members and
@@ -5443,7 +5838,15 @@ FSM, unlike `flows/detail`).
   values are placeholders — verify the page renders
   without error; numeric accuracy arrives when wired to
   live tables.)
-  Pin: tests/presenter-projects-organization.test.ts
+  Pin: tests/browser/organization-layout.test.ts
+       'the Organization columns end on the same line'
+       (decides the two columns at 1280px);
+       tests/browser/organization-layout.test.ts 'the
+       Organization cards stack on a narrow screen';
+       tests/presenter-organization-objectives.test.ts
+       'edit and archive are icon buttons named for their
+       row';
+       tests/presenter-projects-organization.test.ts
        'OrganizationPresenter.buildPage renders the org
        name, domain, and an Edit action' (decides the
        Overview card's Name/Domain and the header Edit
@@ -6771,6 +7174,9 @@ layout.
   Pin: tests/command-palette-search.test.ts
        'matchedSearchItems groups in category order'
        (decides the list a typed term's answer paints);
+       tests/command-palette-search.test.ts
+       'projectToSearchItem opens the Projects page on its
+       project' (decides where a project result leads);
        exploratory — the live open, the typed search,
        and the result-click navigation
 - [ ] **I18** Press `Escape`. PASS: command palette closes.
@@ -7073,7 +7479,7 @@ document order with the rest of this section.
        'empty state when no objectives'; exploratory —
        the live wipe/bootstrap/restore ceremony
 
-### K9–K18 — Project detail: inline scoring + Approve
+### K9–K18 — The open project: inline scoring + Approve
 
 The Score and Log-measurement MODALS are retired.
 Baseline and actual scores are edited INLINE in
@@ -7480,7 +7886,7 @@ K30 only describes.
        (decides the presenter places each score under the
        name correct for its own timestamp, GIVEN a
        resolver — the production resolver is inline,
-       unexported glue in web-app/projects/detail.ts and
+       unexported glue in web-app/projects/project-panel.ts and
        carries no test of its own);
        tests/presenter-project-score-history.test.ts
        'revision event row shows the new objective
@@ -7508,7 +7914,9 @@ K30 only describes.
 - [ ] **R1** Sidebar shows a Records entry; click navigates
   to `records/`. PASS: under the active org (Stark, org 1)
   the list renders Customer Profile; Project Brief is
-  seeded under org 2 and is correctly hidden here.
+  seeded under org 2 and is correctly hidden here. The
+  first listed record is open in the panel beside the
+  list, its card outlined (`aria-current="true"`).
   Pin: exploratory — the sidebar entry, the live
        navigation, and the org-scoped list contents
 - [ ] **R2** Click "Add Record" (desktop) / "New Record"
@@ -7516,12 +7924,12 @@ K30 only describes.
   (`records/create.html`) with Name and Description
   fields (not a dialog). Type values, click "Create Record".
   PASS: new Record appears at the bottom of the list and the
-  app navigates to its detail page.
+  app opens it on the Records page.
   Pin: tests/adapters-records.test.ts 'postRecordChange
        create writes the row and the initial state
        event'; tests/adapters-refresh-mutex.test.ts 'a
        boot refresh asked for Stark keeps Stark when a
-       Wayne tab broadcasts' (decides the detail page
+       Wayne tab broadcasts' (decides the Records page
        boots in the organization the create wrote
        under, even when a same-jar tab in another
        organization refreshes during the navigation);
@@ -7530,8 +7938,9 @@ K30 only describes.
        exchanges it back to Stark'; exploratory — the
        create page's fields, the live navigation, and
        the new card's position at the bottom of the
-       list
-- [ ] **R3** Open Customer Profile detail. PASS: read mode
+       list; tests/browser/records.test.ts 'creating a
+       record opens it'
+- [ ] **R3** Open Customer Profile. PASS: read mode
   shows name + description + attribute table sorted by
   sort_order + Bound flows (Customer Onboarding, Lead-to-
   Close) + Work orders using this Record list.
@@ -7616,7 +8025,9 @@ K30 only describes.
   Pin: tests/adapters-records.test.ts 'postRecordChange
        edit replaces removed attributes with new ones';
        tests/adapters-records.test.ts 'putRecord
-       overwrites an existing row'; exploratory — the
+       overwrites an existing row';
+       tests/browser/records.test.ts 'saving in the panel
+       renames the card'; exploratory — the
        live return to read mode and the rendered
        constraint summaries
 - [ ] **R10a** Save a Record edit and watch the toast.
@@ -7721,8 +8132,8 @@ K30 only describes.
        with one collectable input per option';
        exploratory — the live selection and the
        transition that records the value
-- [ ] **R15** Open the R2-created Record's detail
-  page — never Customer Profile (R16–R20 read it).
+- [ ] **R15** Open the R2-created Record — never
+  Customer Profile (R16–R20 read it).
   Click Archive; confirm in the house dialog
   (`data-dialog-open="confirm-archive"`). PASS: a
   "Record archived" toast appears, the header badge
@@ -7736,10 +8147,12 @@ K30 only describes.
        Archived'; tests/adapters-records.test.ts
        'postRecordStateChange records a new event
        without changing non-lifecycle entity fields
-       on GET'; exploratory — the toast, the
-       records/ card and chip rendering, and the
-       chip's live toggle
-- [ ] **R16** Open Customer Profile detail. PASS: an
+       on GET'; tests/browser/records.test.ts 'a record
+       is archived from the panel' (the toast, the badge,
+       and the button gone); exploratory — the records/
+       card and chip rendering, and the chip's live
+       toggle
+- [ ] **R16** Open Customer Profile. PASS: an
   Instances section lists at least one
   instance (id + readable values) and a "New instance"
   control. The genesis Company Name is "Acme Corp";
@@ -7804,8 +8217,10 @@ K30 only describes.
   (spent id).
   Pin: tests/adapters-record-instances.test.ts 'instance
        create → list → patch → 412 → retry → delete →
-       history'; exploratory — the live confirm dialog
-       and the list's removal
+       history'; tests/browser/records.test.ts 'an
+       instance is saved and deleted in the panel';
+       exploratory — the live confirm dialog and the
+       list's removal
 - [ ] **R21** ACL projection (member vs admin). The New
   instance form's per-attribute access
   (`data-access="writable"` / `"readonly"` / omitted)
@@ -7874,6 +8289,95 @@ K30 only describes.
        form surfaces 412 conflict notice';
        exploratory — the two live tabs, the re-GET
        repaint, and the toast
+
+- [ ] **R23 — One page.** Click another record's card.
+  PASS: the panel holds that record, its card is the one
+  outlined, the address gains `?id=<id>` beside
+  `organization=`, and the page does not navigate. Reload.
+  PASS: the same record opens. Cmd/Ctrl-click a card's
+  title. PASS: a new tab opens the Records page on it.
+  Arrive by a work order's Instance badge
+  (`?id=<id>&instance=<id>`) and click another card.
+  PASS: `instance` leaves the address.
+  Load `?id=` naming no record. PASS: the panel reads
+  "Something went wrong" with Try Again, the list stays,
+  and no card is outlined.
+  With no record, "No Records Yet" has the page's width
+  and there is no panel; Stark is never empty on this
+  seed, so the pin alone decides that.
+  Pin: tests/browser/records.test.ts 'the records page
+       opens the first record beside the list';
+       tests/browser/records.test.ts 'picking a record
+       fills the panel and names it in the address';
+       tests/record-address.test.ts 'naming a record keeps
+       the other parameters'; tests/record-address.test.ts
+       'naming another record drops the linked instance';
+       tests/browser/records.test.ts 'with no records the
+       empty state takes the page';
+       tests/browser/records.test.ts 'a card's title links
+       to the Records page with its id' (decides where the
+       link leads); tests/browser/records.test.ts 'an
+       unknown record id fails in the panel beside the
+       list'; exploratory — the modified click's new tab
+- [ ] **R24 — An open form keeps its record.** Press
+  Edit, then click another record's card. PASS: a toast
+  reads "Save or cancel your changes first" and the form
+  stays with its typed values. Cancel, then click the
+  card. PASS: it opens. The same holds while an instance
+  is being edited. A record picked while New instance is
+  still writing opens with no failure toast; the walk
+  cannot hold that write open, so its pin alone decides
+  it.
+  Pin: tests/browser/records.test.ts 'an open record form
+       keeps its record'; tests/browser/records.test.ts
+       'after switching records one press adds one
+       attribute'; tests/browser/records.test.ts 'an open
+       instance form keeps its record';
+       tests/browser/records.test.ts 'picking a record
+       while an instance is created reports no failure';
+       exploratory — the pick after Cancel
+- [ ] **R25 — Heading and widths.** At 1280×500 scroll
+  the panel. PASS: the record's name, state, and buttons
+  stay put. At 1024, 900, and 320 pixels wide, reading
+  and editing, nothing scrolls sideways; below 1024 the
+  list sits above the record, and on a phone picking a
+  card scrolls to the record.
+  Press Edit with the sidebar collapsed at 1152 wide, and
+  on a phone. PASS: each attribute's editor stacks its
+  fields two to a row. Collapsed at 900 and 1440 wide,
+  PASS: each editor lies on one row. With the sidebar
+  open it stacks at every width.
+  Pin: tests/browser/records.test.ts 'the record heading
+       stays while the panel scrolls';
+       tests/browser/records.test.ts 'the records page
+       fits a 1024px viewport', 'the records page fits a
+       900px viewport', and 'the records page fits a 320px
+       viewport'; tests/browser/records.test.ts 'on a
+       phone picking a card scrolls to its record';
+       tests/browser/records.test.ts 'an attribute's
+       editor stacks in a narrow panel beside the list',
+       'an attribute's editor stacks on a phone', 'an
+       attribute's editor keeps one row in a wide panel'
+       (1440 wide), and 'with the sidebar open an
+       attribute's editor stacks in a wide panel' (1440
+       wide); exploratory — the list above the record
+       below 1024, and the editor at 900 collapsed
+
+- [ ] **R26 — Arrow keys.** Click a card, then press
+  Down and Up. PASS: focus and the open record move one
+  card at a time and stop at either end. Press Edit,
+  focus a card, and press Down. PASS: focus moves and the
+  form stays. On a phone the arrows move focus only, and
+  Enter opens the focused card.
+  Focus a card's reorder handle and press Down. PASS: the
+  card moves down one slot and the open record stays.
+  Pin: tests/browser/records.test.ts 'the arrow keys walk
+       the cards and open them';
+       tests/browser/records.test.ts 'the arrow keys leave
+       an open form alone'; tests/browser/records.test.ts
+       'the arrow keys on a reorder handle move its card
+       and open nothing'; tests/browser/records.test.ts
+       'on a phone the arrow keys move focus only'
 
 ## J. Teardown
 
@@ -8049,16 +8553,19 @@ applies here.
   both on `ideas/`. Create an idea in tab A. PASS:
   tab B's list gains the card without a reload
   (BroadcastChannel `fusion-angle:data`).
-  Pin: exploratory — the mock seed's ideas list is
-       never empty, so this walks
-       `onIdeasLoaded`'s populated-list subscription
-       (`web-app/ideas/index.ts`'s direct
-       `subscribeIdeaChanges` call), not the
-       empty-list re-init branch
+  Pin: tests/browser/ideas.test.ts 'another tab's
+       write leaves an open edit form as typed'
+       (decides a populated list gains the new card
+       on that bell — `onIdeasLoaded`'s populated-list
+       subscription, `web-app/ideas/index.ts`'s direct
+       `subscribeIdeaChanges` call; the test posts
+       the bell itself);
        tests/ideas-empty-subscribe.test.ts 'an empty
        initial ideas load still subscribes to
-       cross-tab changes' decides; neither branch's
-       test covers the other
+       cross-tab changes' (decides the empty-list
+       re-init branch; neither branch's test covers
+       the other); exploratory — a second tab's own
+       create ringing the bell
 - [ ] **SV9** In tab A, click Sign out. In tab B,
   navigate (sidebar click or reload). PASS: tab B
   lands on `auth` — logout cleared the shared
@@ -8140,16 +8647,16 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | AA | 46 | | | | | |
 | B | 30 | | | | | |
 | C | 9 | | | | | |
-| D | 39 | | | | | |
-| E | 12 | | | | | |
-| F | 73 | | | | | |
-| F2 | 39 | | | | | |
+| D | 42 | | | | | |
+| E | 16 | | | | | |
+| F | 75 | | | | | |
+| F2 | 44 | | | | | |
 | FS | 9 | | | | | |
 | G | 41 | | | | | |
 | H | 2 | | | | | |
 | I | 24 | | | | | |
 | K | 29 (skip K8) | | | | | |
-| R | 26 | | | | | |
+| R | 30 | | | | | |
 | SV | 9 (A3=SV1) | | | | | |
 | K8 | 1 | | | | | |
 | J | 3 | | | | | |

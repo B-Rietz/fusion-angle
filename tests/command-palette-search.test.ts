@@ -395,6 +395,19 @@ Deno.test(
 );
 
 Deno.test(
+    'projectToSearchItem opens the Projects page on its project',
+    () => {
+        const out = projectToSearchItem(
+            buildProject('pnXmXrxOWayANgDLdCjuBw', 'My Project'),
+        );
+        assertStrictEquals(
+            out.href,
+            '../projects/index.html?id=pnXmXrxOWayANgDLdCjuBw',
+        );
+    },
+);
+
+Deno.test(
     'humanMemberToSearchItem builds correct shape',
     () => {
         const out = humanMemberToSearchItem(

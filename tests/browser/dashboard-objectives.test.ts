@@ -31,10 +31,10 @@ Deno.test(
                 page.contextId,
             );
             await other.navigate(registryUrl(
-                origin.baseUrl, 'project-detail',
-                'projectId=' + CUSTOMER_SEGMENTATION,
+                origin.baseUrl, 'projects',
+                'id=' + CUSTOMER_SEGMENTATION,
             ));
-            await other.ready('project-detail');
+            await other.ready('projects');
             await other.waitFor(
                 `${SLIDER}.actual-slider:not([disabled])`,
             );

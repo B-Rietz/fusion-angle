@@ -365,6 +365,8 @@ Deno.test(
         assertStrictEquals(a.avgSeconds,    7200);
         assertStrictEquals(a.medianSeconds, 5400);
         assertStrictEquals(a.p90Seconds,    12240);
+        // sd: sqrt((3600² + 3600² + 0 + 7200²) / 4) ≈ 4409
+        assertStrictEquals(a.sdSeconds,     4409);
     },
 );
 
@@ -956,5 +958,6 @@ Deno.test(
         );
         assertStrictEquals(byId.get('a')!.avgSeconds, 10800);
         assertStrictEquals(byId.get('b')!.avgSeconds, null);
+        assertStrictEquals(byId.get('b')!.sdSeconds, null);
     },
 );
