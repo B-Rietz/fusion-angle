@@ -154,12 +154,12 @@ step waits, and nothing runs after a failure:
    `--wait` has no bound. It must end `live`; a
    `*_failed`, `canceled`, or `deactivated` deploy exits
    1 naming it, and the bound exits 1 naming it as maybe
-   still running. That a cron service's deploy ends
-   `live`, and the list's shape, are not yet measured;
-   the 0i runbook
+   still running. A cron service's deploy ends `live`,
+   and the list is an array of bare rows, each with its
+   `id`, `status`, and `commit.id`: measured at the
+   cutover
    (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
-   `## Runbook`) reads the status from the owner
-   service's creation deploy before anything changes.
+   `## The cutover`).
 6. The wipe job on OWNER.
 7. The seed job on OWNER. Its log must carry a line
    holding `"root":"/migrations/0000-root"` (the
@@ -337,11 +337,11 @@ job's start command maps `RENDER_GIT_COMMIT` as the
 `bin/postgres-lib`), single-quoted so the operator's
 shell never expands it, and Render expands it inside
 the job. Render sets `RENDER_GIT_COMMIT` in a web
-service's one-off job (measured); in a cron service's
-it is not yet measured, and the first step of the 0i
-runbook (`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
-`## Runbook`) measures it with a `printenv RENDER_GIT_COMMIT` job
-before anything changes. Without it the verb refuses
+service's one-off job and in a cron service's: both
+measured, the second by a `printenv RENDER_GIT_COMMIT`
+job at the cutover
+(`docs/superpowers/specs/ledger-wipe-reseed-design.md`,
+`## The cutover`). Without it the verb refuses
 the empty or unexpanded `FA_GIT_SHA` before it
 connects.
 

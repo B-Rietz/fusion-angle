@@ -1,10 +1,10 @@
 # Wipe and reseed every live database onto the ledger
 
 - Date: 2026-11-21
-- Status: design settled by the 0i coordinator and the
+- Status: run on 2026-12-02 at `763236b35` (The
+  cutover). Design settled by the 0i coordinator and the
   master session, with the operator's answers relayed;
-  what still needs the operator is under the last
-  heading
+  item 3 under Open for the operator stays open
 - Worktree: `.worktrees/ledger-wipe-reseed`, branch
   `ledger-wipe-reseed` (AGENTS.md § Worktrees)
 - Base: `master` at `7257da0eb`; executes rebased onto
@@ -67,8 +67,9 @@ deploy goes live and the old instance stopped 60
 seconds later, with 30 more to exit (Decision 6, the
 host probes).
 
-Not measured, each failing safe before any data
-changes:
+Not measured when the design settled, each failing safe
+before any data changes; The cutover records what each
+read:
 
 - What `--auto-deploy=true` sets, On Commit or After CI
   Checks Pass. Runbook step 3 runs `./bin/deploy --render
@@ -820,8 +821,12 @@ recorded seam (0f decision 14).
      dashboard Events (or `render deploys list <OWNER
      id> -o json`). It must read `live`: every OWNER
      deploy the commands make must end exactly that.
-   - Run one dashboard one-off job on it with the
-     command `printenv RENDER_GIT_COMMIT`, exactly that:
+   - Run one one-off job on it, `render jobs create
+     <OWNER id> --start-command 'printenv
+     RENDER_GIT_COMMIT' --confirm -o json`: the
+     dashboard lists a service's one-off jobs and
+     creates none (render.com/docs/one-off-jobs). The
+     command is exactly that:
      a bare `printenv` writes every secret on the
      service to the job's log. Its log must show 40
      lowercase hex, the commit it built: every owner
@@ -1057,8 +1062,9 @@ off, the last line names `./bin/deploy --render TOKEN
 ### After the deploy
 
 - WEB → Environment, **Save only**: delete
-  `POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, `PORT`,
-  `TRUSTED_PROXY_HOPS`.
+  `POSTGRES_URL`, `JWT_HMAC_SIGNING_KEY`, and
+  `TRUSTED_PROXY_HOPS`. WEB holds no `PORT` to delete:
+  Render supplies that one to a web service itself.
 - Revoke `TOKEN` at the printed link.
 
 ## Oracle verification
@@ -1428,3 +1434,61 @@ naming its commit, and took it down when stopped. The
 product is the walked one plus master's product changes
 and that rename. The Render rehearsal and the walks ran
 on the chain before the rebase, under the old name.
+
+## The cutover
+
+The operator ran the Runbook on 2026-12-02, with the
+master session reading Render through the CLI
+(v2.40.0) and holding no token. SHA was
+`763236b35f716b87e8cdade20d08a4ad9989f4b0`, `master`
+after step 4's merges. Where the Runbook names the
+`ledger-cutover` worktree, the run used
+`walk-remediation`, the unit that carried the chain and
+the fixes below; both are merged, and their worktrees
+are gone.
+
+What each unmeasured fact read:
+
+- `--auto-deploy=true` sets On Commit: both services
+  read back `commit` after `on`, and `off` after `off`.
+- A cron service's deploy ends `live`. `deploys list -o
+  json` is an array of bare rows, each with `id`,
+  `status`, `trigger`, `commit.id`, `createdAt`, and
+  `finishedAt`.
+- `RENDER_GIT_COMMIT` is set in a cron service's one-off
+  job: step 1's `printenv` job printed the commit OWNER
+  was built from.
+- The host step against Render's own login committed in
+  one job, printing its fourteen lines. The master
+  rehearsed it first at SHA under the `FA_POSTGRES_*_URL`
+  names, in a local Postgres 18.7 container shaped as
+  Facts describes, and it passed.
+
+What the run changed in the commands:
+
+- Step 3's `on` first exited 1, `auto-deploy missing
+  from the read-back`: `render services update -o json`
+  answers the service under `data`. The reader takes the
+  envelope now.
+- Render refuses a cron job a deploy by commit, so OWNER
+  deploys its latest commit and its live deploy must
+  name SHA (Decision 6).
+- The deploy wiped, seeded, and brought WEB live at
+  SHA, then exited 1 at its `/status` probe: the host
+  still answered from the build before. Production
+  served SHA when read again, so the operator ran the
+  code-only `./bin/deploy --render TOKEN --commit SHA`
+  and `--auto-deploy on`, both exit 0, in place of the
+  rerun that entry names. The probe waits for `/status`
+  to name SHA now (Decision 6, the host probes).
+- `./bin/deploy --local` stalled on a terminal, where
+  Deno asked whether the wipe might read `PGPASSFILE`.
+  The binary and the scripts' Postgres programs refuse
+  an unlisted read without asking now.
+
+After the deploy the operator deleted WEB's three old
+variables with "Save, rebuild, and deploy", and the new
+instance went live without them; a sign-in from the
+seed worked; and the API key was revoked. The passwords
+minted at step 1 stand: rotating one after the first
+seed is still the open item 3.
