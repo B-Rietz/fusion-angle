@@ -57,7 +57,15 @@ commit on the service's connected branch"). Without
 `--commit` it is accepted, and both its answer and the
 deploy's `deploys list` row name the commit as
 `commit.id`. `render services update -o json` answers
-the service under `data` (Decision 15).
+the service under `data` (Decision 15). A WEB deploy
+that reads `live` does not yet own the route:
+`/status` on the apex named the build before just
+after the deploy read `live`, and SHA when read again
+four minutes later. Render's deploy documentation
+(render.com/docs/deploys) has the route move as the
+deploy goes live and the old instance stopped 60
+seconds later, with 30 more to exit (Decision 6, the
+host probes).
 
 Not measured, each failing safe before any data
 changes:
@@ -427,11 +435,13 @@ owner drops every object in it.
       through the same function.
    7. `render deploys create WEB --commit SHA`, then the
       deploy wait.
-   8. The host probes, one function both paths call: the
-      pages and the 401 `--commit` probed before, the
-      `www.` redirects, and `/status` on both apexes,
-      which must answer 200 and name SHA as its
-      `git-sha`.
+   8. The host probes, one function both paths call:
+      `/status` on both apexes first, which must answer
+      200 and name SHA as its `git-sha`, read up to 24
+      times, 5 s apart, since a host may answer from the
+      old instance for a while after the deploy goes
+      live (Facts); then the pages and the 401 `--commit`
+      probed before, and the `www.` redirects.
    9. Auto-deploy **on** on WEB and OWNER, only after
       the probes pass.
    10. The API-key revocation line.

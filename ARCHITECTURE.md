@@ -162,10 +162,16 @@ step waits, and nothing runs after a failure:
    5 s apart (`JOB_LOG_READS`, `JOB_LOG_POLL_SEC` in
    `bin/postgres-lib`), until the mark arrives.
 8. WEB deployed at SHA, through the same deploy wait.
-9. The probes: the pages 200 and `/api/organizations`
-   401 on both apexes, then `/status` 200 on both
-   naming SHA as its `git-sha`, then both `www.` hosts
-   301 to their apex.
+9. The probes: `/status` 200 on both apexes naming SHA
+   as its `git-sha`, then the pages 200 and
+   `/api/organizations` 401 on both, then both `www.`
+   hosts 301 to their apex. Render stops a web
+   service's old instance some 60 s after its deploy
+   goes live, and a host may answer from it until then,
+   so each `/status` is read up to 24 times, 5 s apart
+   (`STATUS_READS`, `STATUS_POLL_SEC` in `bin/deploy`),
+   until it names SHA; the probes after it are then of
+   this build.
 10. Auto-deploy on, on WEB then OWNER.
 11. The line naming where to revoke the API key.
 
