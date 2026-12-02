@@ -1,0 +1,101 @@
+/* List and detail: a list beside the item it opens. */
+
+/* Under the list until the page's breakpoint: lg, or md on a
+    page that says so. Each page names its list's track in
+    --list-detail-list-track. */
+.list-detail {
+    --list-detail-header: var(--height-top-header);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+}
+
+/* The phone's fixed header takes the top header's place. */
+@media (max-width: 767px) {
+    .list-detail {
+        --list-detail-header: var(--height-mobile-header);
+    }
+}
+
+/* A pick scrolls to a panel under its list, and closing one
+    scrolls back to the list: the margin lands either below
+    the page's header. */
+.list-detail-list,
+.list-detail-panel {
+    scroll-margin-top:
+        calc(var(--list-detail-header) + var(--space-2));
+}
+
+/* The card whose item the panel holds. */
+.list-detail-list [aria-current="true"] {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: -2px;
+}
+
+/* The item's name, state, and buttons stay in view while the
+    rest of it scrolls. Under the list the page scrolls, so
+    the heading sticks below the page's header. */
+.list-detail-head {
+    position: sticky;
+    top: var(--list-detail-header);
+    z-index: 1;
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-3);
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+/* Beside the list: the list's track, then the panel's. The
+    panel stays under the top header and scrolls on its own
+    when its item is taller than the window, so the heading
+    sticks to the panel's own top. A media query cannot read
+    a custom property, so these rules stand under each
+    breakpoint a page may choose. */
+@media (min-width: 1024px) {
+    .list-detail {
+        grid-template-columns:
+            minmax(0, var(--list-detail-list-track)) minmax(0, 1fr);
+    }
+
+    .list-detail-panel {
+        position: sticky;
+        top: calc(var(--height-top-header) + var(--space-8));
+        align-self: start;
+        max-height: calc(
+            100vh - var(--height-top-header) - 2 * var(--space-8)
+        );
+        overflow-y: auto;
+    }
+
+    .list-detail-head {
+        top: 0;
+        padding-top: 0;
+    }
+}
+
+@media (min-width: 768px) {
+    .list-detail-from-md {
+        grid-template-columns:
+            minmax(0, var(--list-detail-list-track)) minmax(0, 1fr);
+    }
+
+    .list-detail-from-md > .list-detail-panel {
+        position: sticky;
+        top: calc(var(--height-top-header) + var(--space-8));
+        align-self: start;
+        max-height: calc(
+            100vh - var(--height-top-header) - 2 * var(--space-8)
+        );
+        overflow-y: auto;
+    }
+
+    .list-detail-from-md .list-detail-head {
+        top: 0;
+        padding-top: 0;
+    }
+}
+
+/* No item, no panel: the list's empty state keeps the row. */
+.list-detail:has(> .list-detail-panel.hidden) {
+    grid-template-columns: minmax(0, 1fr);
+}

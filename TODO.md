@@ -507,7 +507,7 @@ Off the critical path; each with its oracle.
   concatenation (`'approval-send-back' + '-feedback'`),
   so a grep for the whole id finds not even the render,
   and `grep -rn "\-feedback'"` finds no read: the confirm path
-  (`web-app/ideas/idea-panel.ts:303-320` → `transitionIdea`
+  (`web-app/ideas/idea-panel.ts:307-324` → `transitionIdea`
   → `postIdeaStateChange`) has no feedback parameter, so
   whatever a reviewer types is thrown away. No
   TEST-PLAN case claims the feedback survives. Oracle: a
@@ -670,9 +670,9 @@ Off the critical path; each with its oracle.
   flow save's per-attempt read and `postFlowUndo`'s
   read-on-412 are the model; and a held-item miss also
   says nothing: a drop's handler returns when the item
-  it held is gone (`web-app/ideas/index.ts:149`,
-  `web-app/records/index.ts:175`,
-  `web-app/projects/index.ts:191`,
+  it held is gone (`web-app/ideas/index.ts:248`,
+  `web-app/records/index.ts:176`,
+  `web-app/projects/index.ts:196`,
   `web-app/organization/index.ts:240`), as do the
   objective
   reactivate and archive clicks
@@ -821,8 +821,8 @@ Off the critical path; each with its oracle.
   it, and the jumped-to row from its siblings
 - A failed first load skips the `?instance=` scroll.
   `openRecord` scrolls once, after its `load`
-  (`web-app/records/record-panel.ts:139-142`); when that
-  load fails, the Try Again render (`retry` at `:251`) draws
+  (`web-app/records/record-panel.ts:138-141`); when that
+  load fails, the Try Again render (`retry` at `:250`) draws
   the rows and nothing scrolls to the linked one.
   Oracle: a Layer 2 test fails the first instances read,
   clicks Try Again, and finds the linked row in view
@@ -898,7 +898,7 @@ Off the critical path; each with its oracle.
   before
 - The Workbox GETs one history for every work order to
   color its rows. Once the first lists paint,
-  `loadStepTimes` (`web-app/workbox/index.ts:368`) asks
+  `loadStepTimes` (`web-app/workbox/index.ts:380`) asks
   `getStepTimes` (`web-app/app/workbox-step-times.ts:58`)
   for each step's usual time, and that issues one
   `work-orders/:id/versions/` GET for every work order
@@ -912,9 +912,9 @@ Off the critical path; each with its oracle.
   only the tint. Flow Statistics GETs the same way
   (`web-app/app/flow-stats.ts:60`), on a page opened
   far less often. The answer is held in a module-level
-  `stepTimes` (`web-app/workbox/index.ts:126`) that no
+  `stepTimes` (`web-app/workbox/index.ts:132`) that no
   change notice refreshes, and only the first lists
-  paint asks for it (`:360`), so a first lists GET that
+  paint asks for it (`:372`), so a first lists GET that
   fails or is superseded leaves the rows on the fixed
   days for the life of the page. Bounding it wants its
   own design: GETs bounded to the stats window, or one
@@ -1281,7 +1281,7 @@ Off the critical path; each with its oracle.
   modal fails to open with an error toast instead of
   rendering —
   `client/objectives.ts:268`, `:302` (the revision's
-  `nowUtc()`), `web-app/projects/project-panel.ts:868-931`,
+  `nowUtc()`), `web-app/projects/project-panel.ts:873-936`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
 - `subscribeOnce` guarantees "never two" live subscriptions,
@@ -1304,7 +1304,7 @@ Off the critical path; each with its oracle.
   the ideas list `init` on a document that has no
   `#ideas-list`. `subscribeOnce`
   (`client/channels.ts:219-223`) calls `init`
-  (`web-app/ideas/index.ts:47`), `$required` throws,
+  (`web-app/ideas/index.ts:68`), `$required` throws,
   and `handlePageLoadError` logs `page failed to init`
   with `Required element not found: #ideas-list`
   (`web-app/app/page-loader.ts:50`), as post-test
@@ -1534,18 +1534,18 @@ Off the critical path; each with its oracle.
 - The walk's stop path still has gaps a FAIL can
   slip through. J2's DEFERRED branch says the master
   tears the stack down "out of band"
-  (`TEST-PLAN.md:7555`) and names no method, so the
+  (`TEST-PLAN.md:8521`) and names no method, so the
   master may reach for the `kill` the walk bans; name
   `docker compose down` for the walk's project. K8's
-  already-exited branch scores J1 FAIL (`:6742`) and
+  already-exited branch scores J1 FAIL (`:7583`) and
   leaves K8's own score unstated; mark it DEFERRED.
-  J1 blames "a detached launch (A3)" (`:7545`), but a
+  J1 blames "a detached launch (A3)" (`:8511`), but a
   detached K8 restore fails the same way; name both.
-  J1's EPERM sentence is circular (`:7546`, "FAIL if
+  J1's EPERM sentence is circular (`:8512`, "FAIL if
   the harness stop itself fails"); say a sandbox
   EPERM that fails the harness stop is FAIL. J1's
   output "ends with `Terminated: 15`, then" the
-  `Removed` lines (`:7542`); say it shows the one and
+  `Removed` lines (`:8509`); say it shows the one and
   ends with the other. Oracle: a walk scores J1 and
   J2 from the text alone, with no `kill` in the
   master's transcript.
@@ -2263,7 +2263,7 @@ Off the critical path; each with its oracle.
     (`web-app/app/presenters/record-detail.ts:120`) —
     Layer 1, zero tests; it builds the
     id-plus-readable-values projection
-    `records/record-panel.ts:192` reads for R16's Instances
+    `records/record-panel.ts:191` reads for R16's Instances
     list
   - The exact conflict-notice text (R17, R19) — Layer 1,
     importing `INSTANCE_CONFLICT_NOTICE` in
@@ -2735,7 +2735,7 @@ Off the critical path; each with its oracle.
   (`web-app/app/presenters/ai-member-detail.ts:22`,
   `presenters/member.ts:25`) read the provider-model
   catalog (`api/provider-models.ts`); and the record
-  panel (`web-app/records/record-panel.ts:61`) derives
+  panel (`web-app/records/record-panel.ts:62`) derives
   claim roles (`api/authorization.ts`) — the two `api/`
   modules the page graph reaches today. The catalog and
   the claim-role derivation are both sides' and belong
@@ -3758,8 +3758,8 @@ Off the critical path; each with its oracle.
   "New instance" on the Records page sends the creating
   PATCH (`putRecordInstance`) on the click
   (`handleNewInstance`,
-  `web-app/records/record-panel.ts:567-601`), and Cancel
-  only returns to reading (`:478-480`), so a cancelled
+  `web-app/records/record-panel.ts:578-612`), and Cancel
+  only returns to reading (`:489-491`), so a cancelled
   instance stays stored, written without the person
   asking to keep it. Mint the id on the click and send
   the creating PATCH on the first Save; TEST-PLAN R17
@@ -3899,7 +3899,7 @@ Off the critical path; each with its oracle.
   owner keeps 0.3 and deletes this bullet, or a
   `.input:focus-visible` rule carries 0.3 and
   `.input:focus` 0.2.
-- DESIGN-SYSTEM.md:170 names the cascade's builder
+- DESIGN-SYSTEM.md:308 names the cascade's builder
   `./build`; the script is `./bin/build`. Oracle:
   `grep -n '\./build' DESIGN-SYSTEM.md` is empty.
 - Three dark-only changes no screenshot compared: the

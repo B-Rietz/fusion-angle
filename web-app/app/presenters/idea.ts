@@ -159,7 +159,7 @@ function buildShell(
 <div class="idea-detail-host">
     <div class="entity">
         <div class="${
-            'idea-panel-head flex flex-wrap items-start'
+            'list-detail-head flex flex-wrap items-start'
             + ' justify-between gap-4 mb-6'
         }">
             <div class="idea-title-slot min-w-0">

@@ -136,6 +136,61 @@ is a `.btn.btn-sm` named for what pressing it does:
 check icon and a `.btn-outline` "Release". While its
 write is in flight it is disabled.
 
+**List and detail.** Five pages show a list beside the
+item it opens: the Workbox, Records, Flows, Ideas, and
+Projects. `components-list-detail.css` holds the layout
+once: `.list-detail` is the two sides, `.list-detail-list`
+the list, `.list-detail-panel` the panel, and
+`.list-detail-head` the panel's sticky heading. A page
+declares one value in its `pages-X.css`, its list's track,
+as `--list-detail-list-track`: `min(24rem, 38%)` on
+Records, Flows, and Ideas, `min(26rem, 40%)` on Projects,
+and `min(27.5rem, 40%)` on the Workbox. The panel sits
+under the list until `lg`, or until `md` where the page
+adds `.list-detail-from-md`, as the Workbox does. Beside
+the list the panel is sticky under the top header and
+scrolls on its own; under the list the page scrolls, and
+the heading sticks below the page's header. A hidden
+panel leaves the list the whole row. The header heights
+are `--height-top-header` and `--height-mobile-header`
+in `tokens.css`.
+
+`CardPicker` (`web-app/app/card-picker.ts`) is the list's
+behaviour, bound to a page by its list, its panel, the
+attribute a card names its id in, the open id, what a
+pick does, and whether the panel holds input. The card
+whose item the panel holds carries `aria-current="true"`.
+A click picks a card; a modified click on its title
+follows the link, and a button in the card keeps its own
+click. Up and Down walk the cards, stop at either end,
+and open each one, except where the panel holds input or
+sits under the list: there only focus moves, and Enter
+opens. The reorder handle keeps its own arrow keys.
+Whether the panel is under the list is asked of the
+layout (`isUnder`), never of a breakpoint named again in
+script, and a pick then scrolls to the panel. A repaint
+never drops focus to `<body>`: a card that held focus
+hands it to its item's card (`repaintCards`), and a panel
+that loses the control holding focus takes it itself
+(`repaintPanel`), so each panel carries `tabindex="-1"`.
+The address names the open item through `itemAddress`
+(`web-app/app/item-address.ts`).
+
+Pin: tests/card-picker.test.ts 'a panel that starts where
+its list does is under it'; tests/item-address.test.ts
+'opening names the item beside the organization';
+tests/browser/ideas.test.ts 'the arrow keys walk the cards
+and open them', 'under the list the arrow keys move focus
+only', 'under the list a card click scrolls to the panel',
+'a repaint that takes the focused control leaves focus on
+the panel', and 'a list repaint keeps focus on its card';
+tests/browser/flows.test.ts 'the arrow keys walk the cards
+and open them'; tests/browser/records.test.ts 'the arrow
+keys on a reorder handle move its card and open nothing';
+tests/browser/workbox-box.test.ts 'the arrow keys walk the
+rows and open them' and 'a bell's repaint leaves focus in
+the box'.
+
 When groups exist, use native `<optgroup label>` —
 introducing case: AI-member model picker
 `buildModelOptgroups`. Org switcher: sidebar footer

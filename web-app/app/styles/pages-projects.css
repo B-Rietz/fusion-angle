@@ -1,14 +1,8 @@
 /* Projects: the list beside the open project. */
 
-.projects-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-}
-
-[data-project-card][aria-current="true"] {
-    outline: 2px solid hsl(var(--primary));
-    outline-offset: -2px;
+/* The list's track beside the open project. */
+.list-detail {
+    --list-detail-list-track: min(26rem, 40%);
 }
 
 /* A narrow card wraps its title, cutting only a word
@@ -24,20 +18,9 @@
     text-overflow: ellipsis;
 }
 
-/* The project's title, state, and buttons stay in view
-    while the rest scrolls. */
-.project-panel-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding-bottom: var(--space-3);
-    background: hsl(var(--background));
-    border-bottom: 1px solid hsl(var(--border));
-}
-
 /* The title, and its input while editing, take the width
     the buttons leave. */
-.project-panel-head .project-title-slot {
+.list-detail-head .project-title-slot {
     flex: 1 1 16rem;
     min-width: 0;
 }
@@ -45,43 +28,6 @@
 #project-edit-title {
     flex: 1 1 14rem;
     min-width: 0;
-}
-
-/* Wide enough for both sides: the panel stays under
-    layout.css's 4rem sticky .top-header and scrolls on its
-    own when a project is taller than the window. */
-@media (min-width: 1024px) {
-    .projects-columns {
-        grid-template-columns:
-            minmax(0, min(26rem, 40%)) minmax(0, 1fr);
-    }
-
-    .project-panel {
-        position: sticky;
-        top: calc(4rem + var(--space-8));
-        align-self: start;
-        max-height: calc(100vh - 4rem - 2 * var(--space-8));
-        overflow-y: auto;
-    }
-}
-
-/* Stacked, the page scrolls: the heading sticks under the
-    top header, 4rem, or the phone's 3.5rem. */
-@media (max-width: 1023px) {
-    .project-panel-head {
-        top: 4rem;
-        padding-top: var(--space-2);
-    }
-}
-
-@media (max-width: 767px) {
-    .project-panel-head {
-        top: 3.5rem;
-    }
-
-    .project-panel {
-        scroll-margin-top: calc(3.5rem + var(--space-2));
-    }
 }
 
 .action-bar {
@@ -198,8 +144,8 @@
     sidebar to 864px, and beside the list to 1267px. Below
     the row's own rule, which this one would otherwise lose to. */
 @media (max-width: 639px), (min-width: 768px) and (max-width: 1279px) {
-    .project-panel .score-grid,
-    .project-panel .project-summary-slot .grid-cols-2 {
+    .list-detail-panel .score-grid,
+    .list-detail-panel .project-summary-slot .grid-cols-2 {
         grid-template-columns: 1fr;
     }
 

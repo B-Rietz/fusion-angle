@@ -78,8 +78,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
-    /* layout.css's sticky .top-header, from md up. */
-    --api-doc-top-header: 4rem;
 }
 
 /* A shell line keeps its breaks and scrolls inside its
@@ -225,9 +223,9 @@
 
     .api-doc-sample {
         position: sticky;
-        top: calc(var(--api-doc-top-header) + var(--space-4));
+        top: calc(var(--height-top-header) + var(--space-4));
         max-height: calc(
-            100vh - var(--api-doc-top-header) - var(--space-8)
+            100vh - var(--height-top-header) - var(--space-8)
         );
         overflow-y: auto;
     }

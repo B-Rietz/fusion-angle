@@ -112,6 +112,8 @@ Deno.test(
             addEventListener: () => {},
         };
         const doc = {
+            // Nothing holds focus when the list repaints.
+            activeElement: null,
             addEventListener: () => {},
             createElement: () => ({
                 className: '',

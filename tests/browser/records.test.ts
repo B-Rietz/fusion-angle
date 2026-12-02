@@ -189,7 +189,7 @@ Deno.test(
             await page.setViewport(1280, 500, false);
             await openRecords(page, origin);
             const headTop = `document.querySelector(`
-                + `'.record-panel-head')`
+                + `'.list-detail-head')`
                 + `.getBoundingClientRect().top`;
             await page.evaluate(
                 `document.getElementById('record-panel')`
@@ -405,7 +405,7 @@ Deno.test('a record is archived from the panel', async () => {
             `document.querySelector('#record-archive-btn')`
             + ` === null`
             + ` && document.querySelector(`
-            + `'.record-panel-head .badge')`
+            + `'.list-detail-head .badge')`
             + `?.textContent.trim() === 'Archived'`,
             'the panel reads Archived',
         );
@@ -512,7 +512,7 @@ async () => {
         );
         assertStrictEquals(
             await page.evaluate<number>(width('#records-list')),
-            await page.evaluate<number>(width('.records-columns')),
+            await page.evaluate<number>(width('.list-detail')),
         );
     });
 });
@@ -656,10 +656,68 @@ async () => {
     });
 });
 
+// Between md and lg the panel sits under the list, beside
+// the sidebar.
+const UNDER_WIDTH = 900;
+const UNDER_HEIGHT = 600;
+// layout.css's .top-header: 4rem at a 16px root.
+const TOP_HEADER_PX = 64;
+
+Deno.test('under the list picking a card scrolls to its record',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        let last = '';
+        for (const [at, name] of FOLD_FILLING_NAMES.entries()) {
+            last = await recordNamed(
+                origin, name, 1_000_000 + at,
+            );
+        }
+        await page.setViewport(UNDER_WIDTH, UNDER_HEIGHT, false);
+        await openRecords(page, origin);
+        assert(
+            await page.evaluate<boolean>(
+                `${PANEL_TOP} >= innerHeight`,
+            ),
+            'the panel starts below the fold',
+        );
+        await press(page, card(last));
+        await untilPanelNames(page, 'Shape Four');
+        // In view, and clear of the sticky top header.
+        assert(await page.until<boolean>(
+            `(() => { const t = ${PANEL_TOP};`
+            + ` return t >= ${TOP_HEADER_PX}`
+            + ` && t < innerHeight; })()`,
+            'the panel in view under the header',
+        ));
+    });
+});
+
+Deno.test('under the list the arrow keys move focus only',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const second = await secondRecord(origin);
+        await page.setViewport(UNDER_WIDTH, UNDER_HEIGHT, false);
+        await openRecords(page, origin);
+        await page.evaluate(
+            `document.querySelector('${card(SEED_RECORD_TYPE_ID)}`
+            + ` a[href]').focus()`,
+        );
+        await page.key('ArrowDown');
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+        assertStrictEquals(await addressId(page), null);
+        assertStrictEquals(
+            await page.evaluate<string>(PANEL_NAME),
+            'Customer Profile',
+        );
+        await page.key('Enter');
+        await untilPanelNames(page, SECOND_NAME);
+    });
+});
+
 const SM = 640;
 const PANEL_WIDTH = width('#record-panel');
 const COLUMN_TRACKS = `getComputedStyle(document.querySelector(`
-    + `'.records-columns')).gridTemplateColumns.split(' ').length`;
+    + `'.list-detail')).gridTemplateColumns.split(' ').length`;
 const EDIT_ROW_TRACKS = `getComputedStyle(document.querySelector(`
     + `'.record-attribute-edit-row')).gridTemplateColumns`
     + `.split(' ').length`;
@@ -749,3 +807,98 @@ Deno.test(
         });
     },
 );
+
+// Another tab's write, as this tab hears it.
+async function ringBells(page: Page): Promise<void> {
+    await page.evaluate(`(() => {
+        const bus = new BroadcastChannel('fusion-angle:data');
+        bus.postMessage({ kind: 'full' });
+        bus.close();
+    })()`);
+}
+
+const FOCUS_ON_PANEL = `document.activeElement`
+    + ` === document.getElementById('record-panel')`;
+
+// Focus a control in the panel as Tab would, then press it.
+function pressFocused(page: Page, id: string): Promise<unknown> {
+    return page.evaluate(
+        `(() => { const b = document.getElementById(`
+        + `${JSON.stringify(id)}); b.focus(); b.click(); })()`,
+    );
+}
+
+Deno.test(
+    'a repaint that takes the focused control leaves focus on'
+    + ' the panel',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openRecords(page, origin);
+            // Edit gives way to the form, and Cancel to Edit.
+            await pressFocused(page, 'record-edit-btn');
+            await page.waitFor('#record-edit-name');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Edit',
+            );
+            await pressFocused(page, 'record-cancel-btn');
+            await page.waitFor('#record-edit-btn');
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after Cancel',
+            );
+            // Another tab's write reads the open item again.
+            await page.evaluate(
+                `(() => { const b = document.getElementById(`
+                + `'record-edit-btn'); b.focus();`
+                + ` b.dataset.painted = 'before'; })()`,
+            );
+            await ringBells(page);
+            await page.until(
+                `(() => { const b = document.getElementById(`
+                + `'record-edit-btn'); return b !== null`
+                + ` && b.dataset.painted === undefined; })()`,
+                'the panel repainted',
+            );
+            assert(
+                await page.evaluate<boolean>(FOCUS_ON_PANEL),
+                'after the bell',
+            );
+        });
+    },
+);
+
+Deno.test('a list repaint keeps focus on its card', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const second = await secondRecord(origin);
+        await openRecords(page, origin);
+        await page.evaluate(
+            `document.querySelector('[data-record-card="${second}"]`
+            + ` a[href]').focus();`
+            + `document.querySelector('[data-record-card]')`
+            + `.dataset.painted = 'before'`,
+        );
+        await ringBells(page);
+        await page.until(
+            `document.querySelector(`
+            + `'[data-record-card][data-painted]') === null`,
+            'the list repainted',
+        );
+        assert(await page.evaluate<boolean>(cardFocused(second)));
+    });
+});
+
+Deno.test('the open record loads under its panel\'s name',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await page.navigate(registryUrl(origin.baseUrl, 'records'));
+        await page.ready('records');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `performance.getEntriesByName(`
+                + `'fetch:record-panel-content', 'measure').length`,
+            ),
+            1,
+        );
+    });
+});

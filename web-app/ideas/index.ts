@@ -1,5 +1,5 @@
 import {
-    $, $$, $required, getRequiredAttribute,
+    $, $required, getRequiredAttribute,
     populateIcons,
 } from '../app/dom.ts';
 import { createPageAbort } from '../app/page-lifecycle.ts';
@@ -19,10 +19,11 @@ import {
     iconPlus, iconLightbulb,
 } from '../app/icons.ts';
 import { navigateTo } from '../app/navigation.ts';
-import { showToast } from '../app/toast.ts';
 import { getHref, putAddress } from
     '../app/adapters/location.ts';
-import { ideaAddress } from '../app/idea-address.ts';
+import { itemAddress } from '../app/item-address.ts';
+import { CardPicker, repaintPanel } from
+    '../app/card-picker.ts';
 import {
     initIdeaPanel,
     openIdea,
@@ -62,9 +63,7 @@ let ideaState: IdeaListState | null = null;
 let listEl: HTMLElement | null = null;
 let badgesEl: HTMLElement | null = null;
 let panelEl: HTMLElement | null = null;
-
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
-const EDITING_NOTICE = 'Save or cancel your changes first';
+let picker: CardPicker | null = null;
 
 export async function init(
     params?: Record<string, string>,
@@ -208,6 +207,20 @@ function onIdeasLoaded(
     panelEl = panel;
     panel.classList.remove('hidden');
     initIdeaPanel(panel, signal);
+    const cards: CardPicker = new CardPicker({
+        list: teamListEl,
+        panel,
+        cardAttribute: 'data-idea-card',
+        openId: openIdeaId,
+        holdsInput: ideaIsEditing,
+        pick: (id) => {
+            cards.pickBeside(
+                id, ideaIsEditing,
+                (picked) => void openIdea(picked),
+            );
+        },
+    }, signal);
+    picker = cards;
 
     rerenderIdeas();
     fillSubmissions(ideas);
@@ -218,7 +231,7 @@ function onIdeasLoaded(
         );
     }
     listEl.addEventListener(
-        'click', onCardClick,
+        'click', onConvertClick,
         { signal },
     );
 
@@ -256,10 +269,10 @@ function onIdeasLoaded(
     const named = params?.id;
     const id = named !== undefined && isListed(ideas, named)
         ? named
-        : firstCardId();
+        : cards.firstId();
     if (id === null) return Promise.resolve();
     const opened = openIdea(id);
-    markOpenIdea();
+    cards.markOpen();
     return opened;
 }
 
@@ -267,19 +280,11 @@ function isListed(ideas: readonly Idea[], id: string): boolean {
     return ideas.some(idea => idea.idForLink() === id);
 }
 
-function firstCardId(): string | null {
-    if (!listEl) return null;
-    const card = $('[data-idea-card]', listEl);
-    return card === null
-        ? null
-        : getRequiredAttribute(card, 'data-idea-card');
-}
-
 // A write here or in another tab: list again, then read the
 // open idea again. An idea that has left the list, archived,
 // gives way to the first card, unless its form is open.
 async function refresh(): Promise<void> {
-    if (!ideaState || !listEl) return;
+    if (!ideaState || !listEl || !picker) return;
     const updated = await getIdeas(
         sessionContext(),
     );
@@ -294,40 +299,28 @@ async function refresh(): Promise<void> {
         return;
     }
     if (ideaIsEditing()) return;
-    const first = firstCardId();
+    const first = picker.firstId();
     if (first === null) {
-        panelEl?.replaceChildren();
+        const panel = panelEl;
+        if (panel) repaintPanel(panel, () => panel.replaceChildren());
         return;
     }
-    putAddress(ideaAddress(getHref(), first));
+    putAddress(itemAddress(getHref(), first));
     const opened = openIdea(first);
-    markOpenIdea();
+    picker.markOpen();
     await opened;
 }
 
 function rerenderIdeas(): void {
-    if (!ideaState || !listEl) return;
+    if (!ideaState || !listEl || !picker) return;
     const presenter =
         new IdeaListPresenter(ideaState);
     if (badgesEl) {
         presenter.renderBadges(badgesEl);
     }
-    presenter.renderList(listEl);
-    markOpenIdea();
-}
-
-// The card whose idea the panel holds carries aria-current;
-// no other card does.
-function markOpenIdea(): void {
-    if (!listEl) return;
-    const openId = openIdeaId();
-    for (const card of $$('[data-idea-card]', listEl)) {
-        if (card.getAttribute('data-idea-card') === openId) {
-            card.setAttribute('aria-current', 'true');
-        } else {
-            card.removeAttribute('aria-current');
-        }
-    }
+    const list = listEl;
+    picker.repaintCards(() => presenter.renderList(list));
+    picker.markOpen();
 }
 
 // A filter narrows the list only: the open idea stays open.
@@ -350,55 +343,20 @@ function onBadgeClick(e: MouseEvent): void {
     rerenderIdeas();
 }
 
-// A plain click on a card opens its idea in the panel; a
-// modified click on its title follows the link, as any link
-// does. The card's Convert button goes to conversion.
-function onCardClick(e: MouseEvent): void {
+// The card's Convert button goes to conversion.
+function onConvertClick(e: MouseEvent): void {
     if (
         !(e.target instanceof Element)
     ) return;
-    // The reorder handle is not navigation.
-    if (e.target.closest('.drag-handle')) return;
     const convertBtn = e.target
         .closest<HTMLElement>(
             '[data-idea-convert]',
         );
-    if (convertBtn) {
-        navigateTo('idea-convert', {
-            ideaId: getRequiredAttribute(
-                convertBtn,
-                'data-idea-convert',
-            ),
-        });
-        return;
-    }
-    const card = e.target.closest<HTMLElement>(
-        '[data-idea-card]',
-    );
-    if (!card) return;
-    if (e.target.closest('a[href]') && isModifiedClick(e)) {
-        return;
-    }
-    e.preventDefault();
-    selectIdea(getRequiredAttribute(card, 'data-idea-card'));
-}
-
-// An open form is never dropped by picking another idea.
-function selectIdea(id: string): void {
-    if (id !== openIdeaId()) {
-        if (ideaIsEditing()) {
-            showToast(EDITING_NOTICE, 'info');
-            return;
-        }
-        void openIdea(id);
-        putAddress(ideaAddress(getHref(), id));
-        markOpenIdea();
-    }
-    if (matchMedia(MOBILE_MEDIA_QUERY).matches) {
-        panelEl?.scrollIntoView({ block: 'start' });
-    }
-}
-
-function isModifiedClick(e: MouseEvent): boolean {
-    return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+    if (!convertBtn) return;
+    navigateTo('idea-convert', {
+        ideaId: getRequiredAttribute(
+            convertBtn,
+            'data-idea-convert',
+        ),
+    });
 }
