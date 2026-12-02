@@ -53,7 +53,9 @@ async function runTest(
         args,
         signal: AbortSignal.timeout(4000),
         env: {
-            FA_POSTGRES_URL: '',
+            FA_POSTGRES_ROOT_URL: '',
+            FA_POSTGRES_OWNER_URL: '',
+            FA_POSTGRES_API_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             GIT_DIR: '/dev/null',
             FA_SHA_RESULT_CACHE_ROOT: '/dev/null',

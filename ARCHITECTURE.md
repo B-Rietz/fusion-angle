@@ -35,7 +35,7 @@ Postgres is the store. The page talks
 `fetch`.
 
 Required env, never logged and never
-defaulted: `FA_POSTGRES_URL`,
+defaulted: `FA_POSTGRES_API_URL`,
 `FA_JWT_HMAC_SIGNING_KEY`, `FA_PORT`. Optional
 `FA_TRUSTED_PROXY_HOPS`. Body over 1 MiB is 413
 (`server/http-server.ts`
@@ -43,7 +43,8 @@ defaulted: `FA_POSTGRES_URL`,
 seeds nor applies DDL and takes no further
 argv; `seed` and `wipe` are the other two
 verbs of the same binary (wrappers:
-`bin/postgres-seed`, `bin/postgres-wipe`).
+`bin/postgres-seed`, `bin/postgres-wipe`),
+and read `FA_POSTGRES_OWNER_URL`.
 Wipe is `DROP SCHEMA public CASCADE`,
 recreate `public` as `fa_owner`'s. Boot
 refuses a legacy table (`pairs`, `requests`,
@@ -88,12 +89,12 @@ Docker Command `true`, schedule `0 0 1 1 *`, the
 smallest cron plan, Auto-Deploy Off in the creation
 form (the one command turns it on with WEB after the
 probes pass, step 10). Its environment
-holds one database credential, `FA_POSTGRES_URL`, the
-internal URL of an `fa_owner` member's login, and no
-signing key and no port; for the host step's one job
+holds one database credential, `FA_POSTGRES_OWNER_URL`,
+the internal URL of an `fa_owner` member's login, and
+no signing key and no port; for the host step's one job
 it also holds, then loses, two more (Ledger roles).
 WEB's database credential is an `fa_api` login's
-`FA_POSTGRES_URL`; the old `POSTGRES_URL`, which holds
+`FA_POSTGRES_API_URL`; the old `POSTGRES_URL`, which holds
 the host login `fusion_angle`'s password, stays on WEB
 only until SHA is live, and the operator then deletes
 it. No job ever runs on WEB: the wipe, the seed, and
@@ -386,9 +387,9 @@ so the job never asks a registry, and holds no `$` and
 no secret.
 The job reads three variables of OWNER:
 `FA_POSTGRES_HOST_URL`, Render's internal URL for
-`fusion_angle`; `FA_POSTGRES_URL`, the owner login's;
-and `FA_POSTGRES_API_URL`, WEB's `FA_POSTGRES_URL`
-value. The first and last are on OWNER for this job
+`fusion_angle`; `FA_POSTGRES_OWNER_URL`, the owner
+login's; and `FA_POSTGRES_API_URL`, the same name and
+value as WEB's. The first and last are on OWNER for this job
 alone, and the operator deletes them after it. The
 owner and api logins' names and passwords come from
 their URLs; a name must match `^fa_[a-z0-9_]+$` in at
@@ -522,7 +523,7 @@ the gate, `projectClaimRolesForOrganization`
 `ROUTE_POLICY`'s `/` rows grant that role every verb,
 and the identity fence confines it to co-members. It
 reaches no other organization's documents. The
-**operator** is whoever holds `FA_POSTGRES_URL` and
+**operator** is whoever holds `FA_POSTGRES_OWNER_URL` and
 `FA_JWT_HMAC_SIGNING_KEY` and runs `./bin/deploy`, the seed,
 and the wipe. The operator is not an identity, holds
 no token, and never acts over HTTP. Organizations come

@@ -88,12 +88,10 @@ async () => {
     }
 });
 
-// Each child is handed the URL it needs; none inherits one,
-// and the root's URL stays with ./bin/test postgres.
-Deno.test('mint_compose_env exports no inheritable URL',
+// The root's URL stays with ./bin/test postgres.
+Deno.test('mint_compose_env exports no root URL',
 async () => {
     const env = await mintedEnvironment();
-    assertEquals(env.get('FA_POSTGRES_URL'), undefined);
     assertEquals(env.get('FA_POSTGRES_ROOT_URL'), undefined);
 });
 

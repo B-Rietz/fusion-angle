@@ -155,7 +155,7 @@ Deno.test('the generator may read only its own key', () => {
         script.match(/--allow-env\S*/g),
         ['--allow-env=FA_JWT_HMAC_SIGNING_KEY'],
     );
-    assertEquals(/(FA_)?POSTGRES_URL/.test(script), false);
+    assertEquals(/POSTGRES_\w*URL/.test(script), false);
     assertEquals(
         script.includes('generate-api-documentation-main.ts'),
         true,

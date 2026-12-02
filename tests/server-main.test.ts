@@ -79,7 +79,7 @@ async () => {
     assertMatch(result.text, /no arguments/i);
 });
 
-// A boot fault whose raw message carries FA_POSTGRES_URL
+// A boot fault whose raw message carries FA_POSTGRES_API_URL
 // whole: postgres.js parses the URL with `new URL`, and
 // the TypeError names the string it was handed. The child
 // runs ./build's generated entry shape, so this pins the
@@ -110,7 +110,7 @@ function headLog(sha: string, subject: string): string {
     return sha + ' 1795240408 ' + subject + '\n';
 }
 
-Deno.test('a failed serve boot redacts FA_POSTGRES_URL',
+Deno.test('a failed serve boot redacts FA_POSTGRES_API_URL',
 async () => {
     // signal only bounds the async output() — the sync
     // outputSync() ignores it and blocks regardless.
@@ -122,7 +122,7 @@ async () => {
         ],
         signal: AbortSignal.timeout(60_000),
         env: {
-            FA_POSTGRES_URL: LEAKY_URL,
+            FA_POSTGRES_API_URL: LEAKY_URL,
             FA_JWT_HMAC_SIGNING_KEY: 'k',
             FA_PORT: '8099',
             FA_GIT_SHA: TEST_GIT_SHA,
@@ -186,7 +186,7 @@ async function verbAlone(
 }
 
 const LISTEN_ENV = {
-    FA_POSTGRES_URL: LEAKY_URL,
+    FA_POSTGRES_API_URL: LEAKY_URL,
     FA_JWT_HMAC_SIGNING_KEY: 'k',
     FA_PORT: '8099',
 };
@@ -216,7 +216,7 @@ async () => {
 Deno.test('seed without FA_GIT_SHA refuses', async () => {
     assertRefused(
         await verbAlone(DISPATCH_PROGRAM, ['seed', '--mock-data'], {
-            FA_POSTGRES_URL: LEAKY_URL,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL,
         }),
         'missing required env FA_GIT_SHA',
     );
@@ -225,7 +225,7 @@ Deno.test('seed without FA_GIT_SHA refuses', async () => {
 Deno.test('wipe without FA_GIT_SHA refuses', async () => {
     assertRefused(
         await verbAlone(DISPATCH_PROGRAM, ['wipe'], {
-            FA_POSTGRES_URL: LEAKY_URL,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL,
         }),
         'missing required env FA_GIT_SHA',
     );
@@ -242,10 +242,10 @@ async () => {
             ...LISTEN_ENV, FA_GIT_SHA: malformed,
         }),
         verbAlone(DISPATCH_PROGRAM, ['seed', '--mock-data'], {
-            FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: malformed,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: malformed,
         }),
         verbAlone(DISPATCH_PROGRAM, ['wipe'], {
-            FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: malformed,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: malformed,
         }),
     ]);
     for (const run of runs) {
@@ -256,7 +256,7 @@ async () => {
 
 Deno.test('seed and wipe failures name the build', async () => {
     const env = {
-        FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
+        FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
     };
     const [seed, wipe] = await Promise.all([
         verbAlone(DISPATCH_PROGRAM, ['seed', '--mock-data'], env),
@@ -339,7 +339,7 @@ Deno.test('seed from a build that is not FA_GIT_SHA refuses',
 async () => {
     assertNotTheBuild(await verbAlone(
         OTHER_BUILD_PROGRAM, ['seed', '--mock-data'], {
-            FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
         },
     ));
 });
@@ -357,7 +357,7 @@ Deno.test('wipe from a build that is not FA_GIT_SHA refuses',
 async () => {
     assertNotTheBuild(await verbAlone(
         OTHER_BUILD_PROGRAM, ['wipe'], {
-            FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
+            FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
         },
     ));
 });
@@ -367,7 +367,7 @@ async () => {
 Deno.test('a build whose subject breaks the line is proven',
 async () => {
     const env = {
-        FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
+        FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
     };
     const built = (subject: string): string =>
         builtProgram(headLog(OTHER_BUILD_SHA, subject));
@@ -388,7 +388,7 @@ Deno.test('a build whose log names no commit runs no verb',
 async () => {
     const broken = builtProgram(OTHER_BUILD_SHA + '\n');
     const env = {
-        FA_POSTGRES_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
+        FA_POSTGRES_OWNER_URL: LEAKY_URL, FA_GIT_SHA: TEST_GIT_SHA,
     };
     const runs = await Promise.all([
         childAlone(broken, ['seed', '--mock-data'], env),

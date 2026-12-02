@@ -598,7 +598,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 // root and for the timer's ledger
                 // (tests/sha-result-cache-isolation.test.ts).
                 env: {
-                    FA_POSTGRES_URL: ownerOnSeed,
+                    FA_POSTGRES_OWNER_URL: ownerOnSeed,
                     FA_GIT_SHA: TEST_GIT_SHA,
                     FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
                     FA_TOOL_DURATIONS_PATH: '/dev/null',
@@ -813,7 +813,7 @@ if (OWNER_URL === undefined || OWNER_URL === ''
                 script, ...args,
             ],
             env: {
-                FA_POSTGRES_URL: postgresUrl,
+                FA_POSTGRES_OWNER_URL: postgresUrl,
                 FA_GIT_SHA: TEST_GIT_SHA,
                 FA_SHA_RESULT_CACHE_ROOT: '/dev/null',
                 FA_TOOL_DURATIONS_PATH: '/dev/null',

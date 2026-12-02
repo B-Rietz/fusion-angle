@@ -6,7 +6,7 @@ usage() {
 Usage: ./bin/serve dir/ port
   dir/   Bundle directory (trailing / required)
   port   FA_PORT (required; no default)
-  Requires FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY.
+  Requires FA_POSTGRES_API_URL and FA_JWT_HMAC_SIGNING_KEY.
   Requires dir/FA_GIT_SHA, the record ./bin/build writes.
 USAGE
 }
@@ -35,8 +35,8 @@ case "$DIR" in
         ;;
 esac
 
-if [ -z "${FA_POSTGRES_URL:-}" ]; then
-    echo "Error: missing required env FA_POSTGRES_URL" >&2
+if [ -z "${FA_POSTGRES_API_URL:-}" ]; then
+    echo "Error: missing required env FA_POSTGRES_API_URL" >&2
     exit 1
 fi
 if [ -z "${FA_JWT_HMAC_SIGNING_KEY:-}" ]; then

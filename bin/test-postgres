@@ -34,11 +34,10 @@ postgres_suite() {
 
     docker compose up -d --wait postgres
 
-    # FA_POSTGRES_URL is the owner's, so the seed runs as it.
     # The seed's sign-ins name a database torn down on exit.
-    FA_POSTGRES_URL="$FA_POSTGRES_OWNER_URL" deno run --frozen \
+    deno run --frozen \
         --allow-net \
-        --allow-env=FA_POSTGRES_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
+        --allow-env=FA_POSTGRES_OWNER_URL,PGPORT,PGSSL,PGSSLNEGOTIATION,\
 PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,\
 PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,\
 PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,\

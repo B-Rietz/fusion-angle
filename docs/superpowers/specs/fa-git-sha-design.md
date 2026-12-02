@@ -6,11 +6,12 @@ after 0e (`fa-prefix`) and 0f (`ledger-fence`) land.
 Today's names below are the ones in the code. This
 spec's own lines use 0e's planned names
 (`docs/superpowers/specs/fa-prefix-design.md` on
-`fa-prefix`, decision 1): `FA_POSTGRES_URL`, `FA_PORT`,
+`fa-prefix`, decision 1): `FA_PORT`,
 `FA_GIT_COMMIT_LOG` (today `GIT_COMMIT_LOG`), and
 `FA_COMMIT_LOG_BASE64` (today
-`FUSION_COMMIT_LOG_BASE64`). Where 0e lands other
-names, the landed names win. Trust the quoted text over
+`FUSION_COMMIT_LOG_BASE64`); and, for a database URL,
+the two names of `ledger-fence-design.md`, decision 12.
+Where 0e lands other names, the landed names win. Trust the quoted text over
 the number.
 
 ## Intent
@@ -109,7 +110,7 @@ order settled each one.
    already reads its other required env: serve in
    `boot` (beside `readListenEnv`), seed and wipe in
    `seedMain` and `wipeMain` (beside their
-   `FA_POSTGRES_URL` read). The verbs are serve, seed,
+   `FA_POSTGRES_OWNER_URL` read). The verbs are serve, seed,
    and wipe; 0f added no others (it folded migrate into
    seed, and has no check verb).
    - Informational flags answer without it: `--help`,
@@ -135,7 +136,8 @@ order settled each one.
    malformed value refuses with
    `FA_GIT_SHA must be 40 lowercase hex`.
    - Each refusal goes out on the verb's existing error
-     line and returns 1, as a missing `FA_POSTGRES_URL`
+     line and returns 1, as a missing
+     `FA_POSTGRES_API_URL` or `FA_POSTGRES_OWNER_URL`
      does. For serve, that is `{at, level:'error',
      message}` from `server/boot.ts:168-179`. For seed
      and wipe, it is their JSON error line.
@@ -352,8 +354,9 @@ order settled each one.
       and exits 1. Nothing is defaulted. An ambient
       `FA_GIT_SHA` is overwritten, never read: the
       record is the build's own word, as
-      `mint_compose_env` never reads an ambient
-      `FA_POSTGRES_URL`. Serve's proof (decision 3)
+      `mint_compose_env` replaces an ambient
+      `FA_POSTGRES_OWNER_URL` or `FA_POSTGRES_API_URL`.
+      Serve's proof (decision 3)
       still checks the record against the embedded log.
     - In-process listeners in tests pass a resolved
       commit, so they need no environment.
@@ -381,7 +384,7 @@ order settled each one.
 - A run of any verb without `FA_GIT_SHA`, or with a
   value that is not 40 lowercase hex, refuses. It
   writes one error line and exits 1, before any
-  connection, as a boot without `FA_POSTGRES_URL`
+  connection, as a boot without `FA_POSTGRES_API_URL`
   does. Informational flags are the exception and
   answer.
 - A compiled binary whose embedded head is not
@@ -423,7 +426,8 @@ order settled each one.
 - Reading the variable anywhere but `readGitSha`, called
   once per process by the verb, or reading it per
   request.
-- Logging `FA_POSTGRES_URL` or the JWT key on the new
+- Logging `FA_POSTGRES_API_URL`,
+  `FA_POSTGRES_OWNER_URL`, or the JWT key on the new
   refusal paths. The boot error line keeps its
   redaction (`tests/server-main.test.ts:68`).
 - An inline script or inline style to carry the sha.

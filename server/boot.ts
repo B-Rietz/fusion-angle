@@ -64,7 +64,7 @@ export type EnvReader =
 export function readListenEnv(
     read: EnvReader,
 ): ListenEnv {
-    const postgresUrl = requiredEnvBy('FA_POSTGRES_URL', read);
+    const postgresUrl = requiredEnvBy('FA_POSTGRES_API_URL', read);
     const jwtHmacSigningKey = requiredEnvBy(
         'FA_JWT_HMAC_SIGNING_KEY', read,
     );
@@ -214,7 +214,7 @@ async function runServe(
 }
 
 // bootErrorMessage collapses anything off the allowlist to
-// 'boot failed', so FA_POSTGRES_URL cannot ride a raw
+// 'boot failed', so FA_POSTGRES_API_URL cannot ride a raw
 // message into the logs. The fault's code rides only a
 // masked failure: a safe message already says what went
 // wrong.

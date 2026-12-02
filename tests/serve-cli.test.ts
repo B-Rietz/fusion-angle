@@ -41,7 +41,7 @@ async function runServe(
     extraEnv: Record<string, string> = {},
 ): Promise<ServeResult> {
     const stamp = join(scratchDirectory(), 'called');
-    // FA_POSTGRES_URL and FA_JWT_HMAC_SIGNING_KEY are blanked
+    // FA_POSTGRES_API_URL and FA_JWT_HMAC_SIGNING_KEY are blanked
     // deliberately: ./bin/test exports the latter ambiently,
     // and a merge (unlike Node's env-replace) would
     // otherwise leak it through.
@@ -52,7 +52,7 @@ async function runServe(
         signal: AbortSignal.timeout(4000),
         env: {
             PATH: pathWithDockerStub(stamp),
-            FA_POSTGRES_URL: '',
+            FA_POSTGRES_API_URL: '',
             FA_JWT_HMAC_SIGNING_KEY: '',
             ...extraEnv,
         },
@@ -99,16 +99,16 @@ Deno.test('serve --help exits 0', async () => {
     assertMatch(result.stdout, /Usage: \.\/bin\/serve/);
 });
 
-Deno.test('serve missing FA_POSTGRES_URL exits 1',
+Deno.test('serve missing FA_POSTGRES_API_URL exits 1',
 async () => {
     const result = await runServe(['bundle/', '8080']);
     assertStrictEquals(result.status, 1);
-    assertMatch(result.stderr, /FA_POSTGRES_URL/);
+    assertMatch(result.stderr, /FA_POSTGRES_API_URL/);
 });
 
 Deno.test('serve missing JWT exits 1', async () => {
     const result = await runServe(['bundle/', '8080'], {
-        FA_POSTGRES_URL: 'postgres://fa_root@127.0.0.1/x',
+        FA_POSTGRES_API_URL: 'postgres://fa_root@127.0.0.1/x',
     });
     assertStrictEquals(result.status, 1);
     assertMatch(
@@ -128,7 +128,7 @@ Deno.test('serve does not invoke ./build', () => {
 // Both secrets are set, so serve reaches its build
 // record; neither names a real database or key.
 const SECRETS = {
-    FA_POSTGRES_URL: 'postgres://fa_api@127.0.0.1/x',
+    FA_POSTGRES_API_URL: 'postgres://fa_api@127.0.0.1/x',
     FA_JWT_HMAC_SIGNING_KEY: 'serve-cli-signing-key',
 };
 
