@@ -8,13 +8,13 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [20](https://github.com/tmornini/fusion-angle/pull/20) | Add CC0 1.0 license | tmornini | 38 d | Needs Tom: review |
-| [97](https://github.com/tmornini/fusion-angle/pull/97) | [UI/UX] Search ideas and link the web addresses in them | B-Rietz | 1 d | Needs Tom: review |
+| [20](https://github.com/tmornini/fusion-angle/pull/20) | Add CC0 1.0 license | tmornini | 39 d | Needs Tom: review |
+| [97](https://github.com/tmornini/fusion-angle/pull/97) | [UI/UX] Search ideas and link the web addresses in them | B-Rietz | 2 d | Needs Tom: review |
 | [98](https://github.com/tmornini/fusion-angle/pull/98) | [UI/UX] Combine pull requests 89–96 and share one list and detail | tmornini | 1 d | Needs Tom: review |
 | [99](https://github.com/tmornini/fusion-angle/pull/99) | [UI/UX] Line up the record's attribute editor at every width | B-Rietz | 1 d | Needs Tom: review |
-| [100](https://github.com/tmornini/fusion-angle/pull/100) | [Fix] Bind the record editor once, not on every render | B-Rietz | 1 d | Needs Tom: review |
 | [101](https://github.com/tmornini/fusion-angle/pull/101) | [Proposal] List an MCP server over the API | B-Rietz | 1 d | Needs Tom: review |
 | [102](https://github.com/tmornini/fusion-angle/pull/102) | [UI/UX] Filter the Workbox by type with one select | B-Rietz | 1 d | Needs Tom: review |
+| [103](https://github.com/tmornini/fusion-angle/pull/103) | [Proposal] MCP expansion: the tools an agent needs to work | B-Rietz | 0 d | Needs the author: draft |
 
 ## Deploy
 
