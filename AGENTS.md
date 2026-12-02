@@ -690,7 +690,7 @@ the import, not the algorithm: credentials written since the
 scrypt cutover read `$scrypt$ln=17,r=8,p=1$…`, so scrypt
 verification must outlive the swap. Older `$pbkdf2-sha256$`
 secrets still exist and rehash on login
-(`api/authentication.ts:1544`). `shared/password-hash.ts`
+(`api/authentication.ts:1808`). `shared/password-hash.ts`
 dispatches on the PHC algo-id, so a second algorithm can take
 new passwords without touching the old ones.
 
@@ -702,13 +702,13 @@ grep -rnE "['\"]node:|\bprocess\b" web-app/app/*.ts \
     server/ api/ shared/
 ```
 
-Fourteen lines. One is the `node:crypto` import above. Two are
+Fifteen lines. One is the `node:crypto` import above. Two are
 `api/access-token.ts:31` and `:35`, where the Node-compat
 `process` global is typed and then read through optional
 chaining (`runtime.process?.env?.[…]`) — a real reader that
 the narrower `process\.` pattern silently clears, leaving a
-one-line false all-clear. The remaining eleven are the English
-word: ten in comments, one in the page keyword string
+one-line false all-clear. The remaining twelve are the English
+word: eleven in comments, one in the page keyword string
 `'flow, process,'` at `web-app/app/page-registry.ts:194`.
 
 Dropping the quote anchor adds nine more non-specifier hits:
