@@ -81,9 +81,9 @@ export class HumanMemberRowPresenter {
                 }">
                     <a href="${
                         buildPageUrl(
-                            'member-detail',
+                            'members',
                             {
-                                memberId: this
+                                id: this
                                     .#member
                                     .idForLink(),
                             },
@@ -155,9 +155,9 @@ export class AIMemberRowPresenter {
                 }">
                     <a href="${
                         buildPageUrl(
-                            'member-detail',
+                            'members',
                             {
-                                memberId: this
+                                id: this
                                     .#member
                                     .idForLink(),
                             },
@@ -224,9 +224,9 @@ export class ServiceMemberRowPresenter {
                 }">
                     <a href="${
                         buildPageUrl(
-                            'member-detail',
+                            'members',
                             {
-                                memberId: this
+                                id: this
                                     .#member
                                     .idForLink(),
                             },

@@ -63,11 +63,11 @@ Deno.test('dashboard is gated and landing is public',
 });
 
 Deno.test(
-    'PAGE_REGISTRY is 25 HTML page files including '
+    'PAGE_REGISTRY is 24 HTML page files including '
     + 'the api-documentation index',
     () => {
         const keys = Object.keys(PAGE_REGISTRY);
-        assertStrictEquals(keys.length, 25);
+        assertStrictEquals(keys.length, 24);
         const files = new Set(
             Object.values(PAGE_REGISTRY).map(
                 (e) =>
@@ -75,7 +75,7 @@ Deno.test(
                     + e.sourceFile + '.html',
             ),
         );
-        assertStrictEquals(files.size, 25);
+        assertStrictEquals(files.size, 24);
         assertStrictEquals(
             files.has('api-documentation/index.html'),
             true,
@@ -91,7 +91,7 @@ const ORGANIZATION_SCOPED = [
     'billing', 'dashboard', 'flow-detail', 'flow-stats',
     'flows', 'idea-convert', 'idea-create', 'ideas',
     'identities', 'identity-detail',
-    'member-detail', 'members', 'organization',
+    'members', 'organization',
     'projects', 'record-create',
     'records', 'workbox',
 ];
