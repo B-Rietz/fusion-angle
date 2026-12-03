@@ -728,7 +728,7 @@ The `fusion-angle` executable has three verbs: `serve`,
 member, and each runs as `fa_owner` (`SET LOCAL ROLE
 fa_owner`) in one transaction. Seed runs in-process on
 an empty database and refuses a non-empty one. It
-creates the absent `fa_` roles, takes the database and
+creates `fa_api` when absent, takes the database and
 the schema from PUBLIC — refusing and rolling back if
 PUBLIC still holds one of those rights — applies the
 DDL and the fence, and lands the root and the pairs.

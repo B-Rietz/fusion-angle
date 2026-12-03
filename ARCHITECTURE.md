@@ -105,11 +105,11 @@ holds one database credential, `FA_POSTGRES_OWNER_URL`,
 the internal URL of an `fa_owner` member's login, and
 no signing key and no port; for the host step's one job
 it also holds, then loses, two more (Ledger roles).
-WEB's database credential is an `fa_api` login's
-`FA_POSTGRES_API_URL`; the old `POSTGRES_URL`, which holds
-the host login `fusion_angle`'s password, stays on WEB
-only until SHA is live, and the operator then deletes
-it. No job ever runs on WEB: the wipe, the seed, and
+WEB's one database credential is an `fa_api` login's
+`FA_POSTGRES_API_URL`; the operator deleted the old
+`POSTGRES_URL`, which held the host login
+`fusion_angle`'s password, once the cutover build was
+live. No job ever runs on WEB: the wipe, the seed, and
 the host step are each a one-off job on OWNER
 (`run_owner_job`, `bin/postgres-lib`, and
 `bin/render-host-step`). The Docker Command is never
@@ -471,7 +471,7 @@ refused at connect and changes nothing, and the step
 cannot rotate a password again.
 
 `seed` runs as a member of `fa_owner`, in one owner
-transaction: it creates each absent `fa_` role, revokes
+transaction: it creates `fa_api` when absent, revokes
 CONNECT and TEMPORARY on the database and every right on
 schema `public` from PUBLIC, grants CONNECT and USAGE to
 `fa_api`, and then asks what PUBLIC still holds of those
