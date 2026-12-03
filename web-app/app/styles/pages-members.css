@@ -21,13 +21,15 @@
     flex-shrink: 0;
 }
 
-.card[data-self="true"] {
-    position: relative;
-    background: hsl(var(--primary) / 0.05);
+.list-detail-row[data-self="true"] {
     border-left: 3px solid hsl(var(--primary));
 }
 
-.card[data-self="true"]:hover {
+.list-detail-row[data-self="true"]:not([aria-current="true"]) {
+    background: hsl(var(--primary) / 0.05);
+}
+
+.list-detail-row[data-self="true"]:not([aria-current="true"]):hover {
     background: hsl(var(--primary) / 0.1);
 }
 
