@@ -8,35 +8,27 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [20](https://github.com/tmornini/fusion-angle/pull/20) | Add CC0 1.0 license | tmornini | 39 d | Needs Tom: review |
-| [97](https://github.com/tmornini/fusion-angle/pull/97) | [UI/UX] Search ideas and link the web addresses in them | B-Rietz | 2 d | Needs Tom: review |
-| [98](https://github.com/tmornini/fusion-angle/pull/98) | [UI/UX] Combine pull requests 89–96 and share one list and detail | tmornini | 1 d | Needs Tom: review |
-| [99](https://github.com/tmornini/fusion-angle/pull/99) | [UI/UX] Line up the record's attribute editor at every width | B-Rietz | 1 d | Needs Tom: review |
-| [101](https://github.com/tmornini/fusion-angle/pull/101) | [Proposal] List an MCP server over the API | B-Rietz | 1 d | Needs Tom: review |
-| [102](https://github.com/tmornini/fusion-angle/pull/102) | [UI/UX] Filter the Workbox by type with one select | B-Rietz | 1 d | Needs Tom: review |
-| [103](https://github.com/tmornini/fusion-angle/pull/103) | [Proposal] MCP expansion: the tools an agent needs to work | B-Rietz | 0 d | Needs the author: draft |
+| [101](https://github.com/tmornini/fusion-angle/pull/101) | [Proposal] List an MCP server over the API | B-Rietz | 2 d | Needs Tom: review |
+| [104](https://github.com/tmornini/fusion-angle/pull/104) | [UI/UX] Put each list beside its open item, on one screen | B-Rietz | 0 d | Needs Tom: review |
+| [103](https://github.com/tmornini/fusion-angle/pull/103) | [Proposal] MCP expansion: the tools an agent needs to work | B-Rietz | 1 d | Needs the author: draft |
 
 ## Deploy
 
-- Live: `eddcca3e` Stack dashboard gauges in a column beside Objectives (2026-11-24), status page says UP.
+- Live: `3cb7522b` Revise TODO.md to its key and its truth (2026-12-02), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
 
-15 numbered items remain; 15 under Critical product path.
+0 numbered items remain; .
 
-- **0e.** Everything we own, named `fa_`
-- **0f.** The ledger fenced
-- **0g.** `FA_GIT_SHA`
-- **0h.** Retire `schema_marker` for migrations the ledger holds
-- **0i.** Wipe and reseed every live database onto the ledger store's table at the ledger's deplo…
-- **5.** A person's first sign-in
 
-Left the file most recently: **4.** `/status` (2026-11-04); **0d.** Admins act within their organization. Any organization's admin can write a password cre… (2026-10-09); **0b.** F37a, R22, and WB22 moored to the product; Task 10 of `docs/superpowers/plans/test-plan… (2026-10-08).
+Left the file most recently: **11.** Processes (2026-12-02); **14.** Unify the three member kinds (2026-12-02); **11a.** Assigned workbox pool (2026-12-02).
 
 ## Conflict radar
 
-Master has not moved since any open branch was cut; nothing to rebase.
+| # | Files master also changed |
+|---|---|
+| [101](https://github.com/tmornini/fusion-angle/pull/101) | TODO.md |
 
 ---
 
