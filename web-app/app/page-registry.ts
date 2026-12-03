@@ -8,7 +8,6 @@ import {
     iconGitBranch,
     iconPeople,
     iconBuilding,
-    iconPerson,
     iconShield,
     iconCreditCard,
     iconDatabase,
@@ -228,18 +227,7 @@ export const PAGE_REGISTRY: Record<
         cssBundles: ['pages-members'],
         loader: () => import('../members/index.ts'),
     },
-    'member-detail': {
-        organizationScoped: true,
-        title: 'Member',
-        layout: 'sidebar',
-        sidebarKey: 'members',
-        sourceDir: 'members',
-        sourceFile: 'detail',
-        icon: iconPerson,
-        searchable: false,
-        cssBundles: ['pages-members'],
-        loader: () => import('../members/member-panel.ts'),
-    },
+    
     invitations: {
         organizationScoped: false,
         title: 'Invitations',

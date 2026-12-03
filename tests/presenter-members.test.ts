@@ -318,11 +318,9 @@ Deno.test(
         );
         assert(
             html.slice(servicesIdx).includes(
-                buildPageUrl(
-                    'member-detail', { memberId: 'svc1' },
-                ),
+                buildPageUrl('members', { id: 'svc1' }),
             ),
-            'the service row links its member detail',
+            'the service row links its member',
         );
     },
 );

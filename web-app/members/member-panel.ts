@@ -1,6 +1,7 @@
 import {
-    $required, isFormField,
+    createElement, isFormField,
 } from '../app/dom.ts';
+import { repaintPanel } from '../app/card-picker.ts';
 import {
     HumanMemberDetailPresenter,
     HumanMemberDetailEditPresenter,
@@ -23,10 +24,7 @@ import {
     seatRemovalOf, type SeatRemoval,
 } from '../app/presenters/index.ts';
 import { showToast } from '../app/toast.ts';
-import {
-    createPageAbort,
-    bindPageListeners,
-} from '../app/page-lifecycle.ts';
+import { bindPageListeners } from '../app/page-lifecycle.ts';
 import { reportFault } from '../app/error-helpers.ts';
 import {
     buildSkeleton,
@@ -68,8 +66,6 @@ import {
     type MemberPii,
     type IdentityPiiEntity,
 } from '../../shared/types.ts';
-
-const { signal } = createPageAbort();
 
 type HumanState =
     | {
@@ -115,6 +111,15 @@ type PageState = HumanState | AIState | ServiceState;
 let state: PageState | null = null;
 let pageContainer: HTMLElement | null = null;
 let removal: SeatRemoval | null = null;
+let panelEl: HTMLElement | null = null;
+let memberId: string | null = null;
+
+function requirePanel(): HTMLElement {
+    if (panelEl === null) {
+        throw new Error('member panel not initialized');
+    }
+    return panelEl;
+}
 
 function removalOf(): SeatRemoval {
     if (removal === null) {
@@ -218,54 +223,68 @@ async function loadMemberByEitherKind(
     }
 }
 
-export async function init(
-    params?: Record<string, string>,
-): Promise<void> {
-    const memberId = params?.memberId;
-    if (!memberId) {
-        navigateTo('members');
-        return;
-    }
+// The events are bound once, to the panel no repaint
+// replaces.
+export function initMemberPanel(
+    panel: HTMLElement, signal: AbortSignal,
+): void {
+    panelEl = panel;
+    pageContainer = null;
+    memberId = null;
+    state = null;
+    bindStableListeners(panel, signal);
+    subscribeHumanMemberChanges(() => void refresh());
+    subscribeAIMemberChanges(() => void refresh());
+    subscribeServiceMemberChanges(() => void refresh());
+}
 
-    const container = $required(
-        '#member-detail-content', document,
-    );
-    pageContainer = container;
+export function openMemberId(): string | null {
+    return memberId;
+}
 
+// Whether a form is open whose typed values opening another
+// member would drop.
+export function memberIsEditing(): boolean {
+    return state?.kind === 'editing';
+}
+
+export async function openMember(id: string): Promise<void> {
+    const panel = requirePanel();
+    memberId = id;
+    state = null;
+    removal = null;
+    const next = createElement('div');
+    next.id = 'member-detail-content';
+    pageContainer = next;
+    repaintPanel(panel, () => panel.replaceChildren(next));
+    // A member opens at its top, wherever the panel's own
+    // scroll left the last one.
+    panel.scrollTop = 0;
     const ctx = sessionContext();
-    await loadInto({
-        container,
+    await repaintPanel(panel, () => loadInto({
+        container: next,
         skeleton: buildSkeleton('detail', 4),
         fetch: async () => ({
-            member: await loadMemberByEitherKind(memberId),
+            member: await loadMemberByEitherKind(id),
             adminSeatIds: await getAdminSeatIds(ctx),
         }),
-        retry: () => init(params),
+        retry: () => openMember(id),
         onData: ({ member, adminSeatIds }) => {
+            // A later pick has opened another member.
+            if (pageContainer !== next) return;
+            // Removed since the list was drawn: the list's
+            // next read drops its row.
             if (!member) {
-                navigateTo('members');
+                next.replaceChildren();
                 return;
             }
             removal = seatRemovalOf(
-                adminSeatIds, memberId, ctx.identity.id,
+                adminSeatIds, id, ctx.identity.id,
             );
-
             state = reduceSave(member);
-            buildPresenter()
-                .renderShell(container);
-            bindStableListeners(container);
-
-            subscribeHumanMemberChanges(
-                () => void refresh(memberId),
-            );
-            subscribeAIMemberChanges(
-                () => void refresh(memberId),
-            );
-            subscribeServiceMemberChanges(
-                () => void refresh(memberId),
-            );
+            buildPresenter().renderShell(next);
         },
-    });
+    }));
 }
 
 export function reduceSave(
@@ -301,23 +320,23 @@ export function reduceRefresh(
     return reduceSave(fresh);
 }
 
-async function refresh(
-    memberId: string,
-): Promise<void> {
-    if (!pageContainer || !state) return;
+async function refresh(): Promise<void> {
+    const id = memberId;
+    const container = pageContainer;
+    if (!container || !state || id === null) return;
     const ctx = sessionContext();
-    const fresh = await loadMemberByEitherKind(
-        memberId,
-    );
-    removal = seatRemovalOf(
-        await getAdminSeatIds(ctx), memberId, ctx.identity.id,
-    );
+    const fresh = await loadMemberByEitherKind(id);
+    const seats = await getAdminSeatIds(ctx);
+    // Another member opened while this one was read.
+    if (pageContainer !== container || !state) return;
+    removal = seatRemovalOf(seats, id, ctx.identity.id);
     state = reduceRefresh(state, fresh);
     rerender();
 }
 
 function bindStableListeners(
     container: HTMLElement,
+    signal: AbortSignal,
 ): void {
     bindPageListeners(container, {
         click: e => onClick(e),
@@ -347,10 +366,7 @@ function onClick(e: MouseEvent): void {
     const action = actionEl?.getAttribute(
         'data-member-action',
     );
-    if (action === 'back') {
-        navigateTo('members');
-        return;
-    }
+    
     if (action === 'edit') {
         beginEdit();
         return;
