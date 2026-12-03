@@ -470,6 +470,13 @@ function handleFlowCardClick(
     return true;
 }
 
+// Press the Overview tab unless it already shows: a press
+// takes focus, which the panel otherwise keeps.
+function showOverview(at: HTMLElement): void {
+    const tab = $required('[data-tab="project-overview"]', at);
+    if (tab.getAttribute('aria-selected') !== 'true') tab.click();
+}
+
 function handleProjectActions(
     target: Element,
 ): void {
@@ -496,6 +503,9 @@ function handleProjectActions(
                 ),
             };
             rerender();
+            // The form is on Overview, whichever tab Edit
+            // was pressed from.
+            showOverview(host!);
             return;
         case 'cancel':
             closeEditForm();
