@@ -238,7 +238,7 @@ export const PAGE_REGISTRY: Record<
         icon: iconPerson,
         searchable: false,
         cssBundles: ['pages-members'],
-        loader: () => import('../members/detail.ts'),
+        loader: () => import('../members/member-panel.ts'),
     },
     invitations: {
         organizationScoped: false,
