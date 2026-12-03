@@ -849,6 +849,10 @@ Product path:
 
 - **A person's first sign-in** (L41): "item 0f's
   discipline" → the ledger fence spec.
+- **A person's first sign-in** (L41): "sent on
+  invitation grant (whether grant or the link …" uses
+  `grant` as a noun twice → "sent when an invitation
+  is granted (whether granting it or the link …".
 - **Operable** (L62): drop "Item 4 shipped."; "item
   0f's principle" and "item 2's hiding rule" → the
   ledger fence spec; say the IP allow list is emptied
@@ -871,6 +875,9 @@ Product path:
   the pin `tests/family-registry.test.ts:98-105` now
   names an unrelated test: cite the pin by symbol if one
   exists, else say no pin holds it.
+- **Headless AI worker** (L281): "the
+  `client_credentials` grant" → "a `grant_type` of
+  `client_credentials`".
 - **Two processes** (L309): "item 4's probe" and
   "Consumes items 4" → the `/status` health probe
   (`e5a5d501f`); drop "the examination report's lock and
@@ -906,6 +913,8 @@ Critical functionality and promoted entries:
   admin seats an identity without its consent."
 - **L1320**: "Item 11 lists" → "Processes lists" (in the
   numbers commit).
+- **L1065**: "grant by email" uses `grant` as a noun →
+  "an invitation by email".
 
 Later work:
 
@@ -959,6 +968,18 @@ Later work:
   `staticCacheControl`); the entry waits on the live
   layer for its dedicated test.
 - **L1642** the catalog (below).
+- **Voice, the rest** (`grant` a noun or bare "admin"
+  naming a person, missed above): L1088 "once per grant
+  type" → "once per `grant_type`"; L1193 "its grants"
+  → "what it is granted"; the catalog's SV4 member
+  "refresh grant" → "`grant_type=refresh_token`";
+  L2402 "accepted admin membership" → "accepted
+  `admin` membership"; L2901 "the grant refusal" →
+  "the token endpoint's refusal"; L3691 "role-grant
+  identifiers" → "`role_grant` identifiers"; L3817
+  "the admin render" → "the organization admin's
+  render". None is a first sentence a living citer
+  quotes; L3691 and the SV4 member close later anyway.
 
 ## Sequencing fixes
 

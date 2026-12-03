@@ -125,6 +125,12 @@ Each departure follows the tree; the master has the list.
 - At Task 22, password rotation is still in Later work,
   and its `1L · II · C2` sorts it first there; Task 23
   then moves it. The spec's Later list omits it.
+- The voice task (Task 5) also removes every other
+  bare "admin" naming a person and every `grant` used
+  as a noun that the spec's Rewrites list missed, so
+  the narrowed bare-"admin" entry's claim that TODO.md
+  holds none is true. The spec's Rewrites section lists
+  them.
 - Four catalog members the checkers found describing
   changed code are refreshed with the Partly ones
   (Tasks 16 and 17): WB20's and WB21's inbox members,
@@ -1393,11 +1399,19 @@ Expected: no output.
 Bare "admin" for a person becomes "organization admin"
 (the membership profile's seeded admin, the counting
 checks' last admin twice, the direct-seat entry three
-times, the ACL oracle); `grant` as a noun goes from the
-revocation entry and the counting checks (the thing
-granted there is an invitation:
-`postOrganizationInvitation`); the bare-"admin" entry
-narrows to the other living docs.
+times, the ACL oracle, the organization Edit's render)
+and the last-admin reference becomes the role string
+(`admin`); `grant` as a noun goes everywhere it names
+something: the revocation entry, the counting checks
+and the PII PUT entry (the thing granted there is an
+invitation: `postOrganizationInvitation`), first
+sign-in's emailed link, OAuth token requests (named by
+`grant_type`), the token endpoint's refusal, the
+reporter's rights, and the retired `role_grant`
+identifiers (whose entry Task 14 closes). The
+bare-"admin" entry narrows to the other living docs,
+which is true only once this task lands. No edited
+sentence is a first sentence a living citer quotes.
 
 **Files:** Modify `TODO.md`.
 
@@ -1566,13 +1580,159 @@ narrows to the other living docs.
   none.
 ~~~~
 
+12. In `TODO.md`, find:
+
+~~~~text
+  sets a password — sent on invitation grant (whether
+  grant or the link creates the identity is the
+~~~~
+
+   Replace it with:
+
+~~~~text
+  sets a password — sent when an invitation is
+  granted (whether granting it or the link creates
+  the identity is the
+~~~~
+
+13. In `TODO.md`, find:
+
+~~~~text
+  order as that seat (the `client_credentials` grant
+~~~~
+
+   Replace it with:
+
+~~~~text
+  order as that seat (a `grant_type` of
+  `client_credentials`
+~~~~
+
+14. In `TODO.md`, find:
+
+~~~~text
+  grant by email, the roster views) cannot see it. Spec
+~~~~
+
+   Replace it with:
+
+~~~~text
+  an invitation by email, the roster views) cannot see
+  it. Spec
+~~~~
+
+15. In `TODO.md`, find:
+
+~~~~text
+  once per grant type: each `required`, `forbidden`,
+~~~~
+
+   Replace it with:
+
+~~~~text
+  once per `grant_type`: each `required`, `forbidden`,
+~~~~
+
+16. In `TODO.md`, find:
+
+~~~~text
+  about it is defined yet — its view, its grants, and
+~~~~
+
+   Replace it with:
+
+~~~~text
+  about it is defined yet — its view, what it is
+  granted, and
+~~~~
+
+17. In `TODO.md`, find:
+
+~~~~text
+    server-side refresh grant is pinned
+~~~~
+
+   Replace it with:
+
+~~~~text
+    server-side `grant_type=refresh_token` is pinned
+~~~~
+
+18. In `TODO.md`, find:
+
+~~~~text
+  accepted admin membership, the record-type and
+~~~~
+
+   Replace it with:
+
+~~~~text
+  accepted `admin` membership, the record-type and
+~~~~
+
+19. In `TODO.md`, find:
+
+~~~~text
+  `api/request-auth.ts:87-95`) and the grant
+  refusal both return JSON and a status and no
+~~~~
+
+   Replace it with:
+
+~~~~text
+  `api/request-auth.ts:87-95`) and the token
+  endpoint's refusal both return JSON and a status and no
+~~~~
+
+20. In `TODO.md`, find:
+
+~~~~text
+- Retire the leftover role-grant identifiers.
+~~~~
+
+   Replace it with:
+
+~~~~text
+- Retire the leftover `role_grant` identifiers.
+~~~~
+
+21. In `TODO.md`, find:
+
+~~~~text
+  `data-org-action="edit"`; the admin render keeps
+~~~~
+
+   Replace it with:
+
+~~~~text
+  `data-org-action="edit"`; the organization admin's
+  render keeps
+~~~~
+
 - [ ] **Step 2: Check**
 
 Run: `git diff --numstat`
-Expected: `29	22	TODO.md`
+Expected: `46	34	TODO.md`
 
-Run: `grep -nE 'last accepted admin|An admin |an admin|\(the admin holds|grant.s issue|A grant |grants of one|the grant latches' TODO.md`
-Expected: no output.
+Run:
+
+```bash
+grep -niwE 'admins?|grants?' TODO.md \
+    | grep -vE 'organization admins?|`admin`|grant_type|grant_types|invalid_grant|GRANT\b'
+```
+
+Expected, exactly (Postgres's `ADMIN` option, three
+file names, the quoted word, and a quoted comment):
+
+```
+1096:  ADMIN on the owner login it created and can still
+1098:  rotation route exists from there; ADMIN on the api
+2687:  (`tests/root-admin-fixture.ts:72-112`) skips an
+3126:  `tests/root-admin-fixture.ts:110`), though no seat
+3688:  the comparator (`client/admin.ts:46`,
+3758:- Rewrite bare prose "admin" in the living docs as
+3903:  "admin-only" comment (`web-app/organization/
+```
 
 - [ ] **Step 3: Commit** with the subject
   `Name organization admins and use grant as a verb`,
@@ -1730,8 +1890,8 @@ Run: `grep -nE 'seam "(Removed PII persists|Throttle is a global cap)' TODO.md`
 Expected:
 
 ```
-169:  count. Closes KNOWN seam "Throttle is a global cap
-1205:  KNOWN seam "Removed PII persists as superseded pairs
+170:  count. Closes KNOWN seam "Throttle is a global cap
+1208:  KNOWN seam "Removed PII persists as superseded pairs
 ```
 
 - [ ] **Step 3: Commit** with the subject
@@ -2239,7 +2399,7 @@ identifiers" is Stale (no code identifier remains).
 4. In `TODO.md`, delete the block whose first line is:
 
 ~~~~text
-- Retire the leftover role-grant identifiers.
+- Retire the leftover `role_grant` identifiers.
 ~~~~
 
 - [ ] **Step 2: Check**
@@ -2258,7 +2418,11 @@ eleven a test now pins (the spec's table under
 `## The catalog` names each test), the seeded 129-of-145
 count (Stale: TEST-PLAN.md holds no "129"), and the
 WB18 read-only view (see "Where the plan departs from
-the spec"). The three TEST-PLAN.md Pin lines that sent
+the spec"). That last removal rests on the plan
+writer's reading alone: the reviewing planner confirms
+it as the second judge before the task is accepted,
+and if it does not, the member stays and is narrowed
+instead. The three TEST-PLAN.md Pin lines that sent
 readers to a removed member name its pin instead.
 
 **Files:** Modify `TODO.md`, `TEST-PLAN.md`.
@@ -3298,8 +3462,8 @@ Expected:
 
 ### Task 25: Squash and Layer 1 (the master)
 
-The branch keeps the spec's two commits and this plan's
-as they are, then four: Tasks 1 to 19 as one content
+The branch keeps its spec and plan commits as they
+are, then four: Tasks 1 to 19 as one content
 commit, 20 to 22 as one move commit, 23 and 24 each as
 its own. Run outside the sandbox where git writes
 (`commit-tree`, `reset`).
@@ -3309,7 +3473,8 @@ its own. Run outside the sandbox where git writes
 ```bash
 cd /Users/tmornini/code/fusion-angle/.worktrees/todo-revision
 git status --porcelain            # prints nothing
-P=$(git log -1 --format=%H --grep='^Plan the TODO.md revision$')
+F=$(git log -1 --format=%H --grep="^State TODO.md's ordering key and section rules$")
+P=$(git rev-parse "$F~")             # the last spec or plan commit
 C=$(git log -1 --format=%H --grep='^Tag every TODO.md entry with its rank$')
 M=$(git log -1 --format=%H --grep='^Order Later work by the key$')
 D=$(git log -1 --format=%H --grep='^Move password rotation to the product path$')
@@ -3332,12 +3497,12 @@ c3=$(git commit-tree "$D^{tree}" -p "$c2" \
 c4=$(git commit-tree "$E^{tree}" -p "$c3" \
     -m 'Order the product path by the key' -m "$T")
 git diff --quiet "$E" "$c4" && git reset --soft "$c4"
-git log --oneline -7
+git log --oneline -8
 git status --porcelain            # prints nothing
 ```
 
 Expected: the log shows the four new commits on top of
-the plan commit and the two spec commits;
+the two plan commits and the two spec commits;
 `git diff --quiet` succeeded, so the tree is
 byte-identical to the unsquashed branch.
 
