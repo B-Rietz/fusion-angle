@@ -110,24 +110,24 @@ function buildShell(
 ): void {
     setHtml(container, html`
 <div class="project-detail-host">
-    <div class="list-detail-head mb-6">
+    <div class="${
+        'list-detail-head flex flex-wrap items-start'
+        + ' justify-between gap-4 mb-4'
+    }">
+        <div class="list-detail-title project-title-slot">
+        </div>
         <div class="${
-            'flex flex-wrap items-start'
-            + ' justify-between gap-4'
+            'list-detail-actions flex flex-wrap'
+            + ' items-start gap-2'
         }">
-            <div class="project-title-slot"></div>
-            <div class="${
-                'flex flex-wrap items-start gap-2'
-            }">
-                <div id="project-review-actions">
-                </div>
-                <div id="project-lifecycle-actions">
-                </div>
-                <div class="${
-                    'flex gap-2'
-                    + ' project-actions-slot'
-                }"></div>
+            <div id="project-review-actions">
             </div>
+            <div id="project-lifecycle-actions">
+            </div>
+            <div class="${
+                'flex gap-2'
+                + ' project-actions-slot'
+            }"></div>
         </div>
     </div>
 
@@ -186,16 +186,15 @@ function buildReadonlyTitleSection(
 ): SafeHtml {
     const cfg = PROJECT_STATE_CONFIG[view.stateValue()];
     return html`
-        <div class="${
-            'flex flex-wrap items-center'
-            + ' gap-3 mb-2'
+        <h2 class="${
+            'text-xl font-display'
+            + ' font-bold mb-2'
         }">
-            <h2 class="${
-                'text-xl font-display'
-                + ' font-bold'
-            }">
-                ${view.titleText()}
-            </h2>
+            ${view.titleText()}
+        </h2>
+        <div class="${
+            'flex flex-wrap items-center gap-3'
+        }">
             <span class="${
                 'badge '
                 + cfg.className
@@ -204,8 +203,8 @@ function buildReadonlyTitleSection(
                 ${iconCheckCircle2(ICON_SIZE.sm, '')}
                 ${cfg.label}
             </span>
-        </div>
-        ${buildSubtitle(view)}`;
+            ${buildSubtitle(view)}
+        </div>`;
 }
 
 function buildEditableTitleSection(

@@ -175,13 +175,13 @@ function buildShell(
     <div class="entity">
         <div class="${
             'list-detail-head flex flex-wrap items-start'
-            + ' justify-between gap-4 mb-6'
+            + ' justify-between gap-4 mb-4'
         }">
-            <div class="member-title-slot min-w-0">
+            <div class="list-detail-title member-title-slot min-w-0">
             </div>
             <div class="${
-                'flex flex-wrap items-center gap-2'
-                + ' member-actions-slot'
+                'list-detail-actions flex flex-wrap'
+                + ' items-center gap-2 member-actions-slot'
             }"></div>
         </div>
         <div class="${

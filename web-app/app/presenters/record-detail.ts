@@ -506,9 +506,9 @@ export class RecordDetailPresenter {
             <div class="${
                 'list-detail-head flex flex-wrap'
                 + ' items-start justify-between gap-4'
-                + ' mb-6'
+                + ' mb-4'
             }">
-                <div class="min-w-0">
+                <div class="list-detail-title min-w-0">
                     <h2 class="${
                         'text-xl'
                         + ' font-display'
@@ -523,7 +523,7 @@ export class RecordDetailPresenter {
                         cfg.className
                     }">${cfg.label}</span>
                 </div>
-                <div class="flex gap-2">
+                <div class="list-detail-actions flex gap-2">
                     ${this.#buildAdminActions()}
                 </div>
             </div>
@@ -739,7 +739,7 @@ export class RecordDetailEditPresenter {
         return html`<div class="entity">
             <div class="${
                 'list-detail-head flex items-start'
-                + ' justify-between gap-4 mb-6'
+                + ' justify-between gap-4 mb-4'
             }">
                 <div class="${
                     'flex items-center gap-4'
