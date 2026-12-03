@@ -24,6 +24,8 @@ import {
 } from './project-panel.ts';
 import {
     getProjects,
+    postProjectApproval,
+    postProjectArchival,
     projectOf,
     putProjectPosition,
     subscribeProjectChanges,
@@ -50,6 +52,9 @@ import { bindListSearch } from '../app/list-search.ts';
 import {
     initDragReorder,
 } from '../app/drag-reorder.ts';
+import {
+    ListSelection, type MassAction,
+} from '../app/list-selection.ts';
 
 const { signal } = createPageAbort();
 
@@ -191,27 +196,23 @@ function onProjectsLoaded(
     subscribeProjectScoreChanges(() => void refreshScores());
     subscribeObjectiveChanges(() => void refreshScores());
 
+    const selection = new ListSelection<Project>({
+        list: listEl,
+        cardAttribute: 'data-project-card',
+        noun: { one: 'project', many: 'projects' },
+        openId: openProjectId,
+        itemsOf: listedProjects,
+        nameOf: project => project.titleText(),
+        actions: PROJECT_ACTIONS,
+        save: saveProjectPosition,
+    }, signal);
     initDragReorder(
         listEl,
         '[data-project-card]',
         'data-project-card',
-        async (id, newPosition) => {
-            if (!projectState) return;
-            const project = projectState.projects
-                .find(p => p.idForLink() === id);
-            if (!project) return;
-            const saved = await putProjectPosition(
-                sessionContext(), project.message, newPosition,
-            );
-            // The next drag of this card latches the head this
-            // save made, not the one it replaced.
-            if (!projectState) return;
-            projectState = applyProjectListUpdate(
-                projectState,
-                projectState.projects.map(p =>
-                    p.idForLink() === id ? projectOf(saved) : p),
-            );
-        },
+        (id, newPosition) =>
+            void saveProjectPosition(id, newPosition),
+        selection,
     );
 
     const named = params?.id;
@@ -222,6 +223,70 @@ function onProjectsLoaded(
     const opened = openProject(id);
     cards.markOpen();
     return opened;
+}
+
+// What the bar offers a group of projects: each action the
+// panel offers one, under the panel's own rule. A project
+// whose scores are not ready is refused by the write, as
+// it is for one.
+const PROJECT_ACTIONS: readonly MassAction<Project>[] = [
+    {
+        id: 'approve',
+        label: 'Approve',
+        done: 'Approved',
+        can: project => project.stateValue() === 'submitted'
+            || project.stateValue() === 'under_review'
+            || project.stateValue() === 'sent_back',
+        why: 'not in review',
+        run: project => postProjectApproval(
+            sessionContext(), project.message,
+        ),
+        confirms: true,
+        danger: false,
+    },
+    {
+        id: 'archive',
+        label: 'Archive',
+        done: 'Archived',
+        can: project => project.stateValue() === 'approved',
+        why: 'not approved',
+        run: project => postProjectArchival(
+            sessionContext(), project.message,
+        ),
+        confirms: true,
+        danger: true,
+    },
+];
+
+function listedProjects(
+    ids: readonly string[],
+): readonly Project[] {
+    if (!projectState) return [];
+    const projects = projectState.projects;
+    return ids.flatMap(id =>
+        projects.filter(p => p.idForLink() === id));
+}
+
+// One card's new place in the list, from a drag, the
+// handle's arrow keys, or the selection bar.
+async function saveProjectPosition(
+    id: string, position: number,
+): Promise<void> {
+    if (!projectState) return;
+    const project = projectState.projects
+        .find(p => p.idForLink() === id);
+    if (!project) return;
+    const saved = await putProjectPosition(
+        sessionContext(), project.message, position,
+    );
+    // The next drag of this card latches the head this
+    // save made, not the one it replaced.
+    if (!projectState) return;
+    projectState = applyProjectListUpdate(
+        projectState,
+        projectState.projects.map(p =>
+            p.idForLink() === id ? projectOf(saved) : p),
+    );
 }
 
 function isListed(id: string): boolean {

@@ -31,6 +31,8 @@ import {
     isClaimedAndUnlapsed,
     subscribeWorkOrderChanges,
     type RequestContext,
+    deleteWorkOrderClaim,
+    putWorkOrderClaim,
     type WorkOrder,
 } from '../../client/index.ts';
 import { sessionContext } from '../app/client.ts';
@@ -68,6 +70,9 @@ import {
     itemAddress,
 } from '../app/item-address.ts';
 import { CardPicker } from '../app/card-picker.ts';
+import {
+    ListSelection, type MassAction,
+} from '../app/list-selection.ts';
 import {
     firstWorkOrder,
     nextWorkOrder,
@@ -187,6 +192,18 @@ export async function init(
             workOrderBox.open(id, 'person');
         },
     }, signal);
+    // Work orders are placed by their flows, not by hand: a
+    // group claims or releases, and never moves.
+    new ListSelection<WorkOrder>({
+        list: listsEl,
+        cardAttribute: 'data-work-order-card',
+        noun: { one: 'work order', many: 'work orders' },
+        openId: () => workOrderBox.openId(),
+        itemsOf: listedWorkOrders,
+        nameOf: wo => wo.flowGraph.name,
+        actions: WORK_ORDER_ACTIONS,
+        save: null,
+    }, signal);
     const page: WorkboxPage = {
         pills: pillsEl,
         lists: listsEl,
@@ -218,6 +235,49 @@ export async function init(
         ),
         initCreateDropdown(ctx, workOrderBox),
     ]);
+}
+
+// What the bar offers a group of work orders: the box's
+// Claim and Release, under the box's own rule. A claim
+// someone took meanwhile is refused by the write.
+const WORK_ORDER_ACTIONS: readonly MassAction<WorkOrder>[] = [
+    {
+        id: 'claim',
+        label: 'Claim',
+        done: 'Claimed',
+        can: wo => !isArchived(wo)
+            && !requireInboxRows().activeClaimsByWo.has(wo.id),
+        why: 'claimed already, or complete',
+        run: wo => putWorkOrderClaim(sessionContext(), wo),
+        confirms: false,
+        danger: false,
+    },
+    {
+        id: 'release',
+        label: 'Release',
+        done: 'Released',
+        can: wo => requireInboxRows().activeClaimsByWo
+            .get(wo.id)?.memberId === requireCurrentMemberId(),
+        why: 'not claimed by you',
+        run: wo => deleteWorkOrderClaim(sessionContext(), wo),
+        confirms: false,
+        danger: false,
+    },
+];
+
+function isArchived(wo: WorkOrder): boolean {
+    return wo.flowGraph.nodes.some(
+        node => node.id === wo.nodeId && node.isArchive,
+    );
+}
+
+function listedWorkOrders(
+    ids: readonly string[],
+): readonly WorkOrder[] {
+    if (inboxRows === null) return [];
+    const workOrders = inboxRows.workOrders;
+    return ids.flatMap(id =>
+        workOrders.filter(wo => wo.id === id));
 }
 
 function bindRegions(

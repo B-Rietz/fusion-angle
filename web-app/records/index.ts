@@ -45,6 +45,7 @@ import { bindListSearch } from '../app/list-search.ts';
 import {
     initDragReorder,
 } from '../app/drag-reorder.ts';
+import { ListSelection } from '../app/list-selection.ts';
 
 const { signal } = createPageAbort();
 
@@ -168,34 +169,25 @@ function onRecordsLoaded(
         rerenderRecords();
     });
 
+    // Records have no action that runs on many: a group
+    // only moves.
+    const selection = new ListSelection<RecordWithCounts>({
+        list: listEl,
+        cardAttribute: 'data-record-card',
+        noun: { one: 'record', many: 'records' },
+        openId: openRecordId,
+        itemsOf: listedRecords,
+        nameOf: r => r.record.nameText(),
+        actions: [],
+        save: saveRecordPosition,
+    }, signal);
     initDragReorder(
         listEl,
         '[data-record-card]',
         'data-record-card',
-        async (id, newPosition) => {
-            if (!recordState) return;
-            const found =
-                recordState.records.find(
-                    r => r.record.idForLink()
-                        === id,
-                );
-            if (!found) return;
-            const held = found.record.message;
-            const saved = await putRecord(
-                sessionContext(), held,
-                { ...documentFieldsOf(held), position: newPosition },
-            );
-            // The next drag of this card latches the head this
-            // save made, not the one it replaced.
-            if (!recordState) return;
-            recordState = applyRecordListUpdate(
-                recordState,
-                recordState.records.map(r =>
-                    r.record.idForLink() === id
-                        ? { ...r, record: recordOf(saved) }
-                        : r),
-            );
-        },
+        (id, newPosition) =>
+            void saveRecordPosition(id, newPosition),
+        selection,
     );
 
     const first = new RecordListPresenter(recordState)
@@ -205,6 +197,42 @@ function onRecordsLoaded(
     const opened = openRecord(id, params?.instance);
     cards.markOpen();
     return opened;
+}
+
+function listedRecords(
+    ids: readonly string[],
+): readonly RecordWithCounts[] {
+    if (!recordState) return [];
+    const records = recordState.records;
+    return ids.flatMap(id =>
+        records.filter(r => r.record.idForLink() === id));
+}
+
+// One card's new place in the list, from a drag, the
+// handle's arrow keys, or the selection bar.
+async function saveRecordPosition(
+    id: string, position: number,
+): Promise<void> {
+    if (!recordState) return;
+    const found = recordState.records.find(
+        r => r.record.idForLink() === id,
+    );
+    if (!found) return;
+    const held = found.record.message;
+    const saved = await putRecord(
+        sessionContext(), held,
+        { ...documentFieldsOf(held), position },
+    );
+    // The next drag of this card latches the head this
+    // save made, not the one it replaced.
+    if (!recordState) return;
+    recordState = applyRecordListUpdate(
+        recordState,
+        recordState.records.map(r =>
+            r.record.idForLink() === id
+                ? { ...r, record: recordOf(saved) }
+                : r),
+    );
 }
 
 // A linked instance belongs to the record the link opened:

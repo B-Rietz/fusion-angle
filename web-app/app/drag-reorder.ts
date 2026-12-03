@@ -1,4 +1,6 @@
-import { $$, createElement } from './dom.ts';
+import {
+    $$, createElement, getRequiredAttribute,
+} from './dom.ts';
 import {
     computeNewPosition,
     dropIndex as computeDropIndex,
@@ -16,6 +18,16 @@ const DRAG_HANDLE_SELECTOR = '.drag-handle';
 type CardRect = {
     readonly top: number;
     readonly height: number;
+};
+
+// Cards selected together, which a drag on any one of
+// them moves as one block. idx counts the cards that stay.
+export type DragGroup = {
+    readonly group: () => readonly string[];
+    readonly moveGroup: (
+        ids: readonly string[],
+        idx: number,
+    ) => Promise<void>;
 };
 
 type DragState =
@@ -42,6 +54,7 @@ export function initDragReorder(
         id: string,
         newPosition: number,
     ) => void,
+    grouping: DragGroup,
 ): void {
     let drag: DragState =
         { kind: 'idle' };
@@ -206,6 +219,17 @@ export function initDragReorder(
             };
             card.style.opacity =
                 DRAGGING_OPACITY;
+            const group = grouping.group();
+            if (!group.includes(id)) return;
+            for (const c of cards()) {
+                const cid = getRequiredAttribute(
+                    c, idAttribute,
+                );
+                if (group.includes(cid)) {
+                    c.style.opacity =
+                        DRAGGING_OPACITY;
+                }
+            }
         },
     );
 
@@ -274,6 +298,20 @@ export function initDragReorder(
             );
             for (const c of items) {
                 c.style.opacity = '';
+            }
+            const group = grouping.group();
+            if (group.includes(draggedId)) {
+                const ahead = items
+                    .slice(0, committedIdx)
+                    .filter(c => group.includes(
+                        getRequiredAttribute(
+                            c, idAttribute,
+                        ),
+                    )).length;
+                void grouping.moveGroup(
+                    group, committedIdx - ahead,
+                );
+                return;
             }
             onReorder(draggedId, newPos);
         },
