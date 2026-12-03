@@ -48,6 +48,7 @@ import {
     buildInitialIdeaListState,
     applyIdeaListUpdate,
     applyIdeaFilterToggle,
+    applyIdeaSearch,
     applyIdeaSubmission,
     buildIdeaReadinessSlot,
     buildIdeaSubmitterSlot,
@@ -56,6 +57,7 @@ import {
 import {
     initDragReorder,
 } from '../app/drag-reorder.ts';
+import { bindListSearch } from '../app/list-search.ts';
 
 const { signal } = createPageAbort();
 
@@ -234,6 +236,10 @@ function onIdeasLoaded(
         'click', onConvertClick,
         { signal },
     );
+    bindListSearch(
+        '#idea-search', '#idea-search-icon',
+        onSearch, signal,
+    );
 
     subscribeIdeaChanges(() => void refresh());
 
@@ -340,6 +346,13 @@ function onBadgeClick(e: MouseEvent): void {
     ideaState = applyIdeaFilterToggle(
         ideaState, s,
     );
+    rerenderIdeas();
+}
+
+// A search narrows the list only, as a filter does.
+function onSearch(text: string): void {
+    if (!ideaState) return;
+    ideaState = applyIdeaSearch(ideaState, text);
     rerenderIdeas();
 }
 
