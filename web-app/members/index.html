@@ -36,50 +36,63 @@
                 id="member-search-icon"
             ></span>
             <input
+                type="search"
                 class="input search-input"
-                placeholder="Search members..."
+                placeholder="Search members…"
                 id="member-search"
                 aria-label="Search members"
             />
         </div>
         <div
-            class="flex items-center gap-2"
+            class="badge-row flex items-center gap-2"
             role="group"
             aria-label="Filter by kind"
         >
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-kind-chip="all"
                 aria-pressed="true"
             >All</button>
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-kind-chip="human"
                 aria-pressed="false"
             >Humans</button>
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-kind-chip="ai"
                 aria-pressed="false"
             >AIs</button>
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-kind-chip="service"
                 aria-pressed="false"
             >Services</button>
         </div>
         <div
-            class="flex items-center gap-2"
+            class="badge-row flex items-center gap-2"
             role="group"
             aria-label="Members or former members"
         >
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-membership-state="accepted"
                 aria-pressed="true"
             >Members</button>
             <button
-                class="btn btn-secondary btn-sm"
+                type="button"
+                class="badge badge-default text-xs
+                    badge-fixed-w cursor-pointer"
                 data-membership-state="removed"
                 aria-pressed="false"
             >Former members</button>
@@ -251,7 +264,7 @@
                         class="textarea"
                         rows="2"
                         id="hw-bio"
-                        placeholder="Short bio..."
+                        placeholder="Short bio…"
                     ></textarea>
                 </div>
             </div>
@@ -290,7 +303,7 @@
                         class="textarea"
                         rows="2"
                         id="ai-description"
-                        placeholder="Short description..."
+                        placeholder="Short description…"
                     ></textarea>
                 </div>
                 <div>
@@ -331,7 +344,7 @@
                         class="textarea"
                         rows="2"
                         id="service-description"
-                        placeholder="Short description..."
+                        placeholder="Short description…"
                     ></textarea>
                 </div>
             </div>

@@ -58,3 +58,11 @@
     flex-direction: column;
     gap: var(--space-1);
 }
+
+/* The kind and membership pills: one of each group is
+   always chosen, so the others dim as an unchosen state
+   pill does on the other lists. */
+.badge[data-kind-chip][aria-pressed="false"],
+.badge[data-membership-state][aria-pressed="false"] {
+    opacity: 0.4;
+}
