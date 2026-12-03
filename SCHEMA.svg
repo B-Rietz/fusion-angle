@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 854 638" width="854" height="638">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 844" width="986" height="844">
   <defs>
     <marker id="fk-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
       <path d="M 0 0 L 8 4 L 0 8 z" fill="hsl(217 34% 60%)" />
@@ -38,88 +38,370 @@
         text-anchor: end; }
       .slink { fill: none; stroke: hsl(217 34% 60%);
         stroke-width: 1.5; }
+      .lane-rule { fill: none; stroke: hsl(217 30% 88%);
+        stroke-width: 1; }
+      .lane-role { fill: hsl(217 45% 15%); font-size: 11px;
+        font-weight: 700; text-anchor: middle; }
+      .lane-right { fill: hsl(217 12% 55%); font-size: 9px;
+        text-anchor: middle; }
+      .grant { fill: hsl(217 36% 46%); }
+      .redaction { fill: hsl(217 45% 12%); }
+      .keyhole { fill: hsl(0 0% 100%); }
+      .fence-role, .fence-text { font-size: 11px;
+        fill: hsl(217 45% 15%);
+        dominant-baseline: middle; }
+      .fence-role { font-weight: 700; }
     </style>
   </defs>
-  <rect x="0" y="0" width="854" height="638" fill="hsl(217 30% 97%)" />
-  <path class="slink" d="M 359 319 H 387" />
+  <rect x="0" y="0" width="986" height="844" fill="hsl(217 30% 97%)" />
+  <path class="slink" d="M 491 349 H 519" />
   <g class="table">
-    <rect class="box" x="56" y="40" width="303" height="558" rx="6" />
-    <rect class="head" x="56" y="40" width="303" height="26" rx="6" />
-    <text class="thead" x="66" y="58">fa_message_pairs</text>
-    <text class="pk" x="88" y="80">id</text>
-    <text class="type" x="271" y="80">id</text>
-    <text class="diamond diamond-pk" x="283" y="80" fill="hsl(217 45% 15%)">◆</text>
-    <text class="diamond" x="295" y="80" fill="hsl(217 36% 46%)">◆</text>
-    <text class="diamond" x="307" y="80" fill="hsl(173 42% 32%)">◆</text>
-    <text class="col" x="88" y="108">operation_id</text>
-    <text class="type" x="271" y="108">text</text>
-    <text class="secondary-index" x="66" y="136">▸</text>
-    <text class="col" x="88" y="136">path</text>
-    <text class="type" x="271" y="136">text</text>
-    <text class="diamond" x="295" y="136" fill="hsl(217 36% 46%)">◆</text>
-    <text class="diamond" x="307" y="136" fill="hsl(173 42% 32%)">◆</text>
-    <text class="diamond" x="319" y="136" fill="hsl(32 70% 42%)">◆</text>
-    <text class="col" x="88" y="164">name</text>
-    <text class="type" x="271" y="164">text</text>
-    <text class="diamond" x="295" y="164" fill="hsl(217 36% 46%)">◆</text>
-    <text class="diamond" x="319" y="164" fill="hsl(32 70% 42%)">◆</text>
-    <text class="col" x="88" y="192">supersedes</text>
-    <text class="type" x="271" y="192">id</text>
-    <text class="diamond" x="319" y="192" fill="hsl(32 70% 42%)">◆</text>
-    <text class="col" x="88" y="220">requester_identity_id</text>
-    <text class="type" x="271" y="220">text</text>
-    <text class="col" x="88" y="248">method</text>
-    <text class="type" x="271" y="248">text</text>
-    <text class="col" x="88" y="276">response_at</text>
-    <text class="type" x="271" y="276">text</text>
-    <text class="diamond" x="295" y="276" fill="hsl(217 36% 46%)">◆</text>
-    <text class="diamond" x="307" y="276" fill="hsl(173 42% 32%)">◆</text>
-    <text class="col" x="88" y="304">request</text>
-    <text class="type" x="271" y="304">text</text>
-    <text class="col" x="88" y="332">request_salt</text>
-    <text class="type" x="271" y="332">text</text>
-    <text class="col" x="88" y="360">request_hash</text>
-    <text class="type" x="271" y="360">text</text>
-    <text class="col" x="88" y="388">request_secrets</text>
-    <text class="type" x="271" y="388">text</text>
-    <text class="col" x="88" y="416">request_secrets_hash</text>
-    <text class="type" x="271" y="416">text</text>
-    <text class="col" x="88" y="444">response</text>
-    <text class="type" x="271" y="444">text</text>
-    <text class="diamond" x="331" y="444" fill="hsl(262 40% 46%)">◆</text>
-    <text class="diamond" x="343" y="444" fill="hsl(350 48% 44%)">◆</text>
-    <text class="col" x="88" y="472">response_salt</text>
-    <text class="type" x="271" y="472">text</text>
-    <text class="col" x="88" y="500">response_hash</text>
-    <text class="type" x="271" y="500">text</text>
-    <text class="col" x="88" y="528">response_secrets</text>
-    <text class="type" x="271" y="528">text</text>
-    <text class="col" x="88" y="556">response_secrets_hash</text>
-    <text class="type" x="271" y="556">text</text>
-    <text class="col" x="88" y="584">pair_hash</text>
-    <text class="type" x="271" y="584">text</text>
+    <rect class="box" x="56" y="70" width="435" height="558" rx="6" />
+    <rect class="head" x="56" y="70" width="435" height="26" rx="6" />
+    <text class="thead" x="66" y="88">fa_message_pairs</text>
+    <text class="pk" x="88" y="110">id</text>
+    <text class="type" x="271" y="110">id</text>
+    <text class="diamond diamond-pk" x="283" y="110" fill="hsl(217 45% 15%)">◆</text>
+    <text class="diamond" x="295" y="110" fill="hsl(217 36% 46%)">◆</text>
+    <text class="diamond" x="307" y="110" fill="hsl(173 42% 32%)">◆</text>
+    <text class="col" x="88" y="138">operation_id</text>
+    <text class="type" x="271" y="138">text</text>
+    <text class="secondary-index" x="66" y="166">▸</text>
+    <text class="col" x="88" y="166">path</text>
+    <text class="type" x="271" y="166">text</text>
+    <text class="diamond" x="295" y="166" fill="hsl(217 36% 46%)">◆</text>
+    <text class="diamond" x="307" y="166" fill="hsl(173 42% 32%)">◆</text>
+    <text class="diamond" x="319" y="166" fill="hsl(32 70% 42%)">◆</text>
+    <text class="col" x="88" y="194">name</text>
+    <text class="type" x="271" y="194">text</text>
+    <text class="diamond" x="295" y="194" fill="hsl(217 36% 46%)">◆</text>
+    <text class="diamond" x="319" y="194" fill="hsl(32 70% 42%)">◆</text>
+    <text class="col" x="88" y="222">supersedes</text>
+    <text class="type" x="271" y="222">id</text>
+    <text class="diamond" x="319" y="222" fill="hsl(32 70% 42%)">◆</text>
+    <text class="col" x="88" y="250">requester_identity_id</text>
+    <text class="type" x="271" y="250">text</text>
+    <text class="col" x="88" y="278">method</text>
+    <text class="type" x="271" y="278">text</text>
+    <text class="col" x="88" y="306">response_at</text>
+    <text class="type" x="271" y="306">text</text>
+    <text class="diamond" x="295" y="306" fill="hsl(217 36% 46%)">◆</text>
+    <text class="diamond" x="307" y="306" fill="hsl(173 42% 32%)">◆</text>
+    <text class="col" x="88" y="334">request</text>
+    <text class="type" x="271" y="334">text</text>
+    <text class="col" x="88" y="362">request_salt</text>
+    <text class="type" x="271" y="362">text</text>
+    <text class="col" x="88" y="390">request_hash</text>
+    <text class="type" x="271" y="390">text</text>
+    <text class="col" x="88" y="418">request_secrets</text>
+    <text class="type" x="271" y="418">text</text>
+    <text class="col" x="88" y="446">request_secrets_hash</text>
+    <text class="type" x="271" y="446">text</text>
+    <text class="col" x="88" y="474">response</text>
+    <text class="type" x="271" y="474">text</text>
+    <text class="diamond" x="331" y="474" fill="hsl(262 40% 46%)">◆</text>
+    <text class="diamond" x="343" y="474" fill="hsl(350 48% 44%)">◆</text>
+    <text class="col" x="88" y="502">response_salt</text>
+    <text class="type" x="271" y="502">text</text>
+    <text class="col" x="88" y="530">response_hash</text>
+    <text class="type" x="271" y="530">text</text>
+    <text class="col" x="88" y="558">response_secrets</text>
+    <text class="type" x="271" y="558">text</text>
+    <text class="col" x="88" y="586">response_secrets_hash</text>
+    <text class="type" x="271" y="586">text</text>
+    <text class="col" x="88" y="614">pair_hash</text>
+    <text class="type" x="271" y="614">text</text>
+    <path class="lane-rule" d="M 357 96 V 628" />
+    <text class="lane-role" x="389" y="54">fa_owner</text>
+    <text class="lane-right" x="375" y="66">read</text>
+    <text class="lane-right" x="403" y="66">write</text>
+    <g class="cell" data-role="fa_owner" data-column="id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="110" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="110" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="operation_id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="138" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="operation_id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="138" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="path" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="166" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="path" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="166" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="name" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="194" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="name" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="194" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="supersedes" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="222" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="supersedes" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="222" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="requester_identity_id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="250" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="requester_identity_id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="250" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="method" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="278" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="method" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="278" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_at" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="306" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_at" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="306" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="334" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="334" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_salt" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="362" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_salt" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="362" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="390" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="390" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_secrets" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="418" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_secrets" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="418" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_secrets_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="446" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="request_secrets_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="446" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="474" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="474" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_salt" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="502" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_salt" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="502" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="530" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="530" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_secrets" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="558" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_secrets" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="558" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_secrets_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="586" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="response_secrets_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="586" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="pair_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="375" cy="614" r="3" />
+    </g>
+    <g class="cell" data-role="fa_owner" data-column="pair_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="403" cy="614" r="3" />
+    </g>
+    <path class="lane-rule" d="M 421 96 V 628" />
+    <text class="lane-role" x="453" y="54">fa_api</text>
+    <text class="lane-right" x="439" y="66">read</text>
+    <text class="lane-right" x="467" y="66">insert</text>
+    <g class="cell" data-role="fa_api" data-column="id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="110" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="110" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="operation_id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="138" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="operation_id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="138" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="path" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="166" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="path" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="166" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="name" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="194" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="name" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="194" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="supersedes" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="222" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="supersedes" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="222" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="requester_identity_id" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="250" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="requester_identity_id" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="250" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="method" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="278" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="method" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="278" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_at" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="306" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_at" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="306" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="327" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="334" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_salt" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="355" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_salt" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="362" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="390" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="390" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_secrets" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="411" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_secrets" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="418" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_secrets_hash" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="439" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="request_secrets_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="446" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="474" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="474" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_salt" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="502" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_salt" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="502" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_hash" data-right="read" data-mark="granted">
+      <circle class="grant" cx="439" cy="530" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="530" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_secrets" data-right="read" data-mark="redacted" data-keyhole="fa_credential_secrets">
+      <rect class="redaction" x="429" y="551" width="20" height="14" rx="1" />
+      <circle class="keyhole" cx="439" cy="556" r="2.5" />
+      <path class="keyhole" d="M 437.5 562.5 h 3 l -1 -5.5 h -1 z" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_secrets" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="558" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_secrets_hash" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="579" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="response_secrets_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="586" r="3" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="pair_hash" data-right="read" data-mark="redacted">
+      <rect class="redaction" x="429" y="607" width="20" height="14" rx="1" />
+    </g>
+    <g class="cell" data-role="fa_api" data-column="pair_hash" data-right="write" data-mark="granted">
+      <circle class="grant" cx="467" cy="614" r="3" />
+    </g>
   </g>
   <g class="sidecar">
-    <rect class="sbox" x="387" y="252" width="427" height="134" rx="6" />
-    <rect class="shead" x="387" y="252" width="427" height="26" rx="6" />
-    <text class="sthead" x="397" y="270">indexes</text>
-    <text class="diamond diamond-pk" x="403" y="287" fill="hsl(217 45% 15%)">◆</text>
-    <text class="sname" x="417" y="287">pk btree</text>
-    <text class="skeys" x="804" y="287">id</text>
-    <text class="diamond" x="403" y="305" fill="hsl(217 36% 46%)">◆</text>
-    <text class="sname" x="417" y="305">document btree</text>
-    <text class="skeys" x="804" y="305">path, name, response_at, id</text>
-    <text class="diamond" x="403" y="323" fill="hsl(173 42% 32%)">◆</text>
-    <text class="sname" x="417" y="323">collection btree</text>
-    <text class="skeys" x="804" y="323">path, response_at, id</text>
-    <text class="diamond" x="403" y="341" fill="hsl(32 70% 42%)">◆</text>
-    <text class="sname" x="417" y="341">succession unique btree</text>
-    <text class="skeys" x="804" y="341">path, name, supersedes</text>
-    <text class="diamond" x="403" y="359" fill="hsl(262 40% 46%)">◆</text>
-    <text class="sname" x="417" y="359">request_id btree</text>
-    <text class="skeys" x="804" y="359">fa_request_id_of(response)</text>
-    <text class="diamond" x="403" y="377" fill="hsl(350 48% 44%)">◆</text>
-    <text class="sname" x="417" y="377">body gin jsonb_path_ops</text>
-    <text class="skeys" x="804" y="377">fa_message_body_json(response)</text>
+    <rect class="sbox" x="519" y="282" width="427" height="134" rx="6" />
+    <rect class="shead" x="519" y="282" width="427" height="26" rx="6" />
+    <text class="sthead" x="529" y="300">indexes</text>
+    <text class="diamond diamond-pk" x="535" y="317" fill="hsl(217 45% 15%)">◆</text>
+    <text class="sname" x="549" y="317">pk btree</text>
+    <text class="skeys" x="936" y="317">id</text>
+    <text class="diamond" x="535" y="335" fill="hsl(217 36% 46%)">◆</text>
+    <text class="sname" x="549" y="335">document btree</text>
+    <text class="skeys" x="936" y="335">path, name, response_at, id</text>
+    <text class="diamond" x="535" y="353" fill="hsl(173 42% 32%)">◆</text>
+    <text class="sname" x="549" y="353">collection btree</text>
+    <text class="skeys" x="936" y="353">path, response_at, id</text>
+    <text class="diamond" x="535" y="371" fill="hsl(32 70% 42%)">◆</text>
+    <text class="sname" x="549" y="371">succession unique btree</text>
+    <text class="skeys" x="936" y="371">path, name, supersedes</text>
+    <text class="diamond" x="535" y="389" fill="hsl(262 40% 46%)">◆</text>
+    <text class="sname" x="549" y="389">request_id btree</text>
+    <text class="skeys" x="936" y="389">fa_request_id_of(response)</text>
+    <text class="diamond" x="535" y="407" fill="hsl(350 48% 44%)">◆</text>
+    <text class="sname" x="549" y="407">body gin jsonb_path_ops</text>
+    <text class="skeys" x="936" y="407">fa_message_body_json(response)</text>
+  </g>
+  <g class="fence">
+    <rect class="sbox" x="56" y="658" width="890" height="146" rx="6" />
+    <rect class="shead" x="56" y="658" width="890" height="26" rx="6" />
+    <text class="sthead" x="66" y="676">fence</text>
+    <g class="legend" data-legend="granted">
+      <circle class="grant" cx="80" cy="694" r="3" />
+      <text class="fence-text" x="138" y="694">granted: the role holds this right on the column</text>
+    </g>
+    <g class="legend" data-legend="redacted">
+      <rect class="redaction" x="70" y="707" width="20" height="14" rx="1" />
+      <text class="fence-text" x="138" y="714">redacted: the role cannot read the column</text>
+    </g>
+    <g class="legend" data-legend="keyhole">
+      <rect class="redaction" x="70" y="727" width="20" height="14" rx="1" />
+      <circle class="keyhole" cx="80" cy="732" r="2.5" />
+      <path class="keyhole" d="M 78.5 738.5 h 3 l -1 -5.5 h -1 z" />
+      <text class="fence-text" x="138" y="734">keyhole: redacted, yet SECURITY DEFINER fa_credential_secrets() reads it narrowly</text>
+    </g>
+    <g class="fence-line" data-role="fa_owner">
+      <text class="fence-role" x="66" y="754">fa_owner</text>
+      <text class="fence-text" x="138" y="754">rows: every row; it owns the table, and row security is ENABLEd, not FORCEd</text>
+    </g>
+    <g class="fence-line" data-role="fa_api">
+      <text class="fence-role" x="66" y="774">fa_api</text>
+      <text class="fence-text" x="138" y="774">rows: fa_api_select hides an /identities/:id/pii pair older than its DELETE; fa_api_insert admits every insert</text>
+    </g>
+    <g class="fence-line" data-role="PUBLIC">
+      <text class="fence-role" x="66" y="794">PUBLIC</text>
+      <text class="fence-text" x="138" y="794">and every other role: nothing; REVOKE ALL FROM PUBLIC, fa_api</text>
+    </g>
   </g>
 </svg>
