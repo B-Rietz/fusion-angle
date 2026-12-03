@@ -150,13 +150,7 @@
 
 /* A list's heading: a dot in the list's tone, then its
     name and how many rows it draws. */
-.workbox-section-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-semibold);
-}
+
 
 .workbox-section-title::before {
     content: "";
@@ -225,15 +219,21 @@
     border-left-color: hsl(var(--success));
 }
 
+/* A row's tint is its wait, so it shows at once: no fade. */
+.workbox-row {
+    transition: none;
+}
+
 /* Waiting rows: the tint repeats what the age says, so
-   colour is never the only signal. */
-.workbox-row[data-level="warning"] {
+   colour is never the only signal. It holds on the open
+   row too, over the list's open fill. */
+.list-detail-row.workbox-row[data-level="warning"] {
     background: hsl(var(--warning-soft));
     border-color: hsl(var(--warning-border));
     border-left-color: hsl(var(--warning));
 }
 
-.workbox-row[data-level="danger"] {
+.list-detail-row.workbox-row[data-level="danger"] {
     background: hsl(var(--error-soft));
     border-color: hsl(var(--error-border));
     border-left-color: hsl(var(--error));

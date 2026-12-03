@@ -57,7 +57,7 @@ export class FlowPresenter {
                 }</p>
             </div>
             <div class="${
-                'flex items-center gap-1'
+                'list-detail-row-aside flex items-center gap-1'
             }"><button
                 class="${
                     'btn btn-ghost'

@@ -106,6 +106,47 @@
     min-width: 0;
 }
 
+/* An id in a row's detail gives up its own end first, so
+    its words and its start stay readable. */
+.list-detail-row-meta:has(> .displayed-id) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+}
+
+.list-detail-row-meta > .displayed-id {
+    min-width: 0;
+}
+
+/* What a row shows at its right edge (a score, an age, a
+    button) sits on the name's line at one size. */
+.list-detail-row-aside {
+    flex-shrink: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.list-detail-row-aside strong {
+    font-weight: inherit;
+}
+
+/* A heading over a group of rows, with its count. */
+.list-detail-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1) 0;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+}
+
+.list-detail-group:not(:first-child) {
+    margin-top: var(--space-4);
+}
+
 /* The item's name, state, and buttons stay in view while the
     rest of it scrolls. Under the list the page scrolls, so
     the heading sticks below the page's header. */
