@@ -141,8 +141,11 @@ p { line-height: var(--leading-normal); }
     view-transition-name: page-content;
 }
 
+/* The page left goes at once: fading it out under the page
+    arriving drew both pages over each other. */
 ::view-transition-old(page-content) {
-    animation: var(--duration-fast) var(--ease-in) fade-out;
+    animation: none;
+    opacity: 0;
 }
 
 ::view-transition-new(page-content) {
@@ -169,7 +172,3 @@ p { line-height: var(--leading-normal); }
     }
 }
 
-@keyframes fade-out {
-    from { opacity: 1; }
-    to { opacity: 0; }
-}
