@@ -24,8 +24,9 @@
 }
 
 /* A strip across the drawing's top, so it covers no state
-    and no scrollbar: the problems, cut to one line, and the
-    zoom bar at its end. */
+    and no scrollbar: the problems, on one line that scrolls
+    sideways, and the zoom bar at its end. One line keeps
+    every flow's drawing one size. */
 .flow-preview-bar {
     display: flex;
     align-items: center;
@@ -39,7 +40,8 @@
 
 .flow-preview-problems {
     min-width: 0;
-    overflow: hidden;
+    overflow-x: auto;
+    scrollbar-width: none;
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: var(--text-sm);

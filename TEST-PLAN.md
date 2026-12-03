@@ -3360,7 +3360,8 @@ rather than looking for the reminders here.
   line and the zoom bar share one strip, and the drawing
   opens showing the whole flow. On Layout
   Test the badge reads "15 states need attention" and the
-  strip names every one after "No members:", wrapping; Lead-to-Close reads
+  strip names them after "No members:" on one line that
+  scrolls sideways to the last; Lead-to-Close reads
   "Record: Customer Profile". Below, the flow is drawn
   read-only in the designer's colours, its hazard glyphs
   in the designer's red and yellow, without ports, and
