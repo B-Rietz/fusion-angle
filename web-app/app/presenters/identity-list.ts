@@ -35,22 +35,38 @@ function buildServiceAvatar(): SafeHtml {
         </div>`;
 }
 
-function buildRow(row: IdentityRosterRow): SafeHtml {
-    const isPerson = row.kind === 'person';
-    const name = row.kind === 'person'
+function nameOf(row: IdentityRosterRow): string {
+    return row.kind === 'person'
         ? (row.pii.deleted
             ? IDENTITY_WITHOUT_PII_NAME
             : row.pii.name)
         : (row.service.named
             ? row.service.name
             : UNNAMED_SERVICE_NAME);
-    const sub = row.kind === 'person'
+}
+
+function subOf(row: IdentityRosterRow): string {
+    return row.kind === 'person'
         ? (row.pii.deleted
             ? DISPLAY_ABSENT
             : row.pii.email)
         : (row.service.named
             ? row.service.detail
             : DISPLAY_ABSENT);
+}
+
+// The words a search box matches a row by: what its card
+// shows.
+export function identitySearchFields(
+    row: IdentityRosterRow,
+): readonly string[] {
+    return [nameOf(row), subOf(row), KIND_LABEL[row.kind]];
+}
+
+function buildRow(row: IdentityRosterRow): SafeHtml {
+    const isPerson = row.kind === 'person';
+    const name = nameOf(row);
+    const sub = subOf(row);
     return html`
         <div class="${
             'card card-hover p-4 cursor-pointer'
@@ -66,11 +82,8 @@ function buildRow(row: IdentityRosterRow): SafeHtml {
                 <p class="font-medium truncate">
                     <a href="${
                         buildPageUrl(
-                            'identity-detail',
-                            {
-                                identityId:
-                                    row.id,
-                            },
+                            'identities',
+                            { id: row.id },
                         )
                     }">${name}</a>
                 </p>

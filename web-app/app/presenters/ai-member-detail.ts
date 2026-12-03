@@ -302,8 +302,8 @@ function buildIdentityLink(
     return html`
         <a class="btn btn-outline gap-2"
             href="${buildPageUrl(
-                'identity-detail',
-                { identityId: member.idForLink() },
+                'identities',
+                { id: member.idForLink() },
             )}">
             ${iconExternalLink(ICON_SIZE.base, '')}
             Identity

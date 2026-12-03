@@ -6,7 +6,6 @@ import { initials } from '../format.ts';
 import { displayText } from '../format.ts';
 import {
     ICON_SIZE,
-    iconArrowLeft,
     iconExternalLink,
     iconMail,
     iconPhone,
@@ -45,31 +44,18 @@ function buildShell(container: HTMLElement): void {
 <div class="identity-detail-host">
     <div class="entity">
         <div class="${
-            'flex items-start'
+            'list-detail-head flex flex-wrap items-start'
             + ' justify-between gap-4 mb-6'
         }">
-            <div class="${
-                'flex items-center gap-4'
-            }">
-                <button
-                    class="${
-                        'btn btn-ghost btn-icon'
-                    }"
-                    id="identity-back-btn"
-                    data-identity-action="back"
-                    aria-label="Back">
-                    ${iconArrowLeft(ICON_SIZE.xl, '')}
-                </button>
-                <div class="identity-title-slot">
-                </div>
+            <div class="identity-title-slot min-w-0">
             </div>
             <div class="${
-                'flex items-center gap-2'
+                'flex flex-wrap items-center gap-2'
                 + ' identity-actions-slot'
             }"></div>
         </div>
         <div class="${
-            'stack-lg identity-cards-slot'
+            'list-detail-body stack-lg identity-cards-slot'
         }"></div>
     </div>
 </div>`);

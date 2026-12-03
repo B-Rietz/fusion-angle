@@ -219,6 +219,7 @@ export {
 } from './identity-detail.ts';
 export {
     IdentityRosterPresenter,
+    identitySearchFields,
 } from './identity-list.ts';
 export {
     IdentityProvidersPresenter,

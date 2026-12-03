@@ -28,7 +28,7 @@ Deno.test(
             ),
         );
         assertMatch(
-            src, /defaultOrganizationHtml\(currentId\)/,
+            src, /defaultOrganizationHtml\(id\)/,
         );
         assertStrictEquals(
             src.includes('ACTIVE_ORGANIZATION_ID'),
