@@ -1,10 +1,5 @@
 /* Flows: the list beside the open flow, and its drawing. */
 
-/* The list's track beside the open flow. */
-.list-detail {
-    --list-detail-list-track: min(24rem, 38%);
-}
-
 /* The drawing is read-only: it fills its box and passes the
     pointer through, so the page scrolls over it. */
 .flow-preview {

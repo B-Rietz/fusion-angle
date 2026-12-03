@@ -146,10 +146,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* The queue's track beside the wider work order box. */
-.list-detail {
-    --list-detail-list-track: min(27.5rem, 40%);
-}
+
 
 /* A list's heading: a dot in the list's tone, then its
     name and how many rows it draws. */

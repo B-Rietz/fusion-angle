@@ -1,10 +1,11 @@
 /* List and detail: a list beside the item it opens. */
 
 /* Under the list until the page's breakpoint: lg, or md on a
-    page that says so. Each page names its list's track in
-    --list-detail-list-track. */
+    page that says so. Every page's list takes the same track
+    beside its panel. */
 .list-detail {
     --list-detail-header: var(--height-top-header);
+    --list-detail-list-track: min(26rem, 40%);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
@@ -24,6 +25,15 @@
 .list-detail-panel {
     scroll-margin-top:
         calc(var(--list-detail-header) + var(--space-2));
+}
+
+/* The panel is the item's width: an item page's reading
+    measure, and the auto margins that center it, would only
+    leave a gap at its side. */
+.list-detail-panel .entity {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
 }
 
 /* The card whose item the panel holds. */
