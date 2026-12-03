@@ -588,6 +588,7 @@ const PANEL_TOP = `document.getElementById('record-panel')`
 // Cards enough to put the panel below a phone's fold.
 const FOLD_FILLING_NAMES = [
     'Shape One', 'Shape Two', 'Shape Three', 'Shape Four',
+    'Shape Five', 'Shape Six', 'Shape Seven', 'Shape Eight',
 ];
 
 async function recordNamed(
@@ -625,7 +626,7 @@ async () => {
             'the panel starts below the fold',
         );
         await press(page, card(last));
-        await untilPanelNames(page, 'Shape Four');
+        await untilPanelNames(page, 'Shape Eight');
         assert(await page.until<boolean>(
             `(() => { const t = ${PANEL_TOP};`
             + ` return t >= 0 && t < innerHeight; })()`,
@@ -681,7 +682,7 @@ async () => {
             'the panel starts below the fold',
         );
         await press(page, card(last));
-        await untilPanelNames(page, 'Shape Four');
+        await untilPanelNames(page, 'Shape Eight');
         // In view, and clear of the sticky top header.
         assert(await page.until<boolean>(
             `(() => { const t = ${PANEL_TOP};`
