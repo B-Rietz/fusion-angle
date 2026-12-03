@@ -272,13 +272,21 @@ export async function openProject(id: string): Promise<void> {
     // scroll left the last one.
     panel.scrollTop = 0;
     const ctx = sessionContext();
-    let painted: Promise<void> = Promise.resolve();
+    // The objectives' definitions load before the first
+    // paint, so the buttons they decide arrive with the
+    // card and nothing below them jumps.
     await loadInto({
         container: next,
         skeleton: buildSkeleton('detail', 4),
-        fetch: () => loadProjectDetailData(id, ctx),
+        fetch: async () => {
+            const data = await loadProjectDetailData(id, ctx);
+            return {
+                data,
+                defs: await readObjectiveDefinitions(data),
+            };
+        },
         retry: () => void openProject(id),
-        onData: data => {
+        onData: ({ data, defs }) => {
             if (host !== next) return;
             state = {
                 kind: 'reading',
@@ -288,10 +296,9 @@ export async function openProject(id: string): Promise<void> {
             };
             buildPresenter().renderShell(next);
             initTabs('[data-tab]', '.tab-panel', 'active');
-            painted = paintActionBarAndObjectives(next, data);
+            paintActionBar(next, data, defs);
         },
     });
-    await painted;
 }
 
 // A write changed the open project: read it again and
@@ -711,20 +718,39 @@ async function handleNewFlowSubmit(
 // dependent follow-up fetch (needs active objective ids).
 async function paintActionBarAndObjectives(
     at: HTMLElement,
-    data: Pick<
-        ProjectDetailData,
-        'view' | 'active' | 'scoring'
-    >,
+    data: ActionBarData,
 ): Promise<void> {
+    const defs = await readObjectiveDefinitions(data);
+    if (host !== at) return;
+    paintActionBar(at, data, defs);
+}
+
+type ActionBarData = Pick<
+    ProjectDetailData,
+    'view' | 'active' | 'scoring'
+>;
+
+type ObjectiveDefinitions = Awaited<
+    ReturnType<typeof getCurrentObjectiveDefinitions>
+>;
+
+function readObjectiveDefinitions(
+    data: ActionBarData,
+): Promise<ObjectiveDefinitions> {
+    return getCurrentObjectiveDefinitions(
+        sessionContext(),
+        data.active.map(m => m.body().toValue().id),
+    );
+}
+
+function paintActionBar(
+    at: HTMLElement,
+    data: ActionBarData,
+    defs: ObjectiveDefinitions,
+): void {
     const pid = projectId;
-    if (!pid) return;
-    const ctx = sessionContext();
+    if (!pid || !panelEl) return;
     const { active, scoring, view } = data;
-    const defs =
-        await getCurrentObjectiveDefinitions(
-            ctx, active.map(m => m.body().toValue().id),
-        );
-    if (host !== at || !panelEl) return;
     const latestBaselines = latestPerPair(
         scoring.baseline,
     );
