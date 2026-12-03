@@ -208,6 +208,26 @@
     font-weight: var(--font-weight-bold);
     color: hsl(var(--foreground));
 }
+.page-subtitle {
+    font-size: var(--text-sm);
+    color: hsl(var(--muted-foreground));
+}
+.page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+/* The row under the header: search, then sort, then
+    filters. */
+.page-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-6);
+}
 
 /* A row the page's script fills with badges: it holds one
     badge's height from the first paint, so what sits below
