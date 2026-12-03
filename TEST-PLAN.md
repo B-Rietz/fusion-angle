@@ -520,8 +520,8 @@ not repeat the note in every case.
   then dispatch a bubbling `change` — which is not
   an API fetch. If a menu is already open, click
   outside it; never send Escape, which cancels the
-  edit on member detail and closes the Add Member
-  dialog.
+  edit in the member panel once no dialog takes it
+  first.
 
 ### Scoring
 
@@ -782,12 +782,12 @@ under `FA_SHA_RESULT_CACHE_ROOT`.
   Pin: exploratory — the exit code and the ZIP
        file appearing on disk
 - [ ] **A2** Unzip the A1 ZIP (or run `./bin/build --no-zip /tmp/fusion-test/`). PASS: the temp dir contains the `fusion-angle` executable and `site/` with content-hashed assets — `assets/app.<hash>.js` (plus its code-split chunks), `assets/styles.<hash>.css`, the `pages-*.<hash>.css` bundles, and the `*.<hash>.woff2` fonts, where each `<hash>` is sixteen lowercase hex digits that change with the file's content, so read a build's names from its `site/asset-manifest.json` rather than expecting fixed ones — 18 page directories (`api-documentation`, `auth`, `billing`, `dashboard`, `design-system`, `flows`, `ideas`, `identities`, `identity-providers`, `identity-tokens`, `invitations`, `landing`, `members`, `not-found`, `organization`, `projects`, `records`, `workbox`) with 23 HTML page files (including `api-documentation/index.html`, `flows/stats.html`, `identities/index.html`, `identity-providers/index.html`, `identity-tokens/index.html`, and `invitations/index.html`), plus root `index.html`. The samples under `api-documentation/samples/` are generated JSON, not PAGE_REGISTRY pages — do not count them as the 23.
-  The 25 are the `PAGE_REGISTRY` HTML files; do
-  **not** count root `index.html` inside the 25
+  The 23 are the `PAGE_REGISTRY` HTML files; do
+  **not** count root `index.html` inside the 23
   (it stays the separate "plus root `index.html`");
   do **not** count the samples under
   `api-documentation/samples/`.
-  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 25
+  Pin: tests/page-registry.test.ts 'PAGE_REGISTRY is 23
        HTML page files including the api-documentation
        index'; exploratory — that a real `./bin/build` run
        actually emits those 25 files (the seven named
@@ -1662,8 +1662,8 @@ Flows tab; open the tab a case reads.
        designer left (F30)' (decides a node's own name
        survives a save and reread); exploratory — the
        live navigate-away/return cycle
-- [ ] **AA41** Edit human member: navigate to Jordan
-  Rivera's (AA5) detail page, click Edit, change phone
+- [ ] **AA41** Edit human member: open Jordan
+  Rivera (AA5) in the member panel, click Edit, change phone
   number, Save. Navigate away, return. PASS: changed
   phone persists.
   Pin: tests/members-detail-reduce.test.ts 'a changed
@@ -1942,7 +1942,7 @@ Flows tab; open the tab a case reads.
        pending';
        exploratory — the live stay and the rendered
        seeded card
-- [ ] **B28** As the demo admin, open Marcus Johnson's detail page (`marcus@acmecorp.com` — a seeded single-seat Stark member no later case needs; remove no one else), click Remove, confirm in the alertdialog (its copy says access ends at the next token refresh). PASS: a "Member removed" toast, the roster no longer lists them. The write is `postMembershipRemoval`: the held membership, `accepted` → `removed`. Sign in as that member. PASS: lands on `invitations/index.html` — the gate fires for a made orphan exactly as for the seeded one. Then sign in as an untouched seeded member (e.g. the demo admin) and load a gated page. PASS: lands on the `?return=` target / dashboard as before — the org gate does not fire for an identity that reaches an org (B16/B18 unaffected). Also confirm the demo admin's own detail page shows no Remove — it is Stark's only accepted admin. After PASS, sign back in as Riley for B29.
+- [ ] **B28** As the demo admin, open Marcus Johnson in the member panel (`marcus@acmecorp.com` — a seeded single-seat Stark member no later case needs; remove no one else), click Remove, confirm in the alertdialog (its copy says access ends at the next token refresh). PASS: a "Member removed" toast, the roster no longer lists them. The write is `postMembershipRemoval`: the held membership, `accepted` → `removed`. Sign in as that member. PASS: lands on `invitations/index.html` — the gate fires for a made orphan exactly as for the seeded one. Then sign in as an untouched seeded member (e.g. the demo admin) and load a gated page. PASS: lands on the `?return=` target / dashboard as before — the org gate does not fire for an identity that reaches an org (B16/B18 unaffected). Also confirm the demo admin's own panel shows no Remove — it is Stark's only accepted admin. After PASS, sign back in as Riley for B29.
   Pin: tests/api-organization-member-seat.test.ts
        'the last admin seat refuses removal' (decides
        the guard) and 'an admin seat beside another
@@ -2962,7 +2962,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'a list repaint keeps focus on its card'
 - [ ] **D43 — Search.** Type part of an idea's title in
   "Search ideas…". PASS: the list narrows to the matches,
-  closest first, with a one-letter typo forgiven; the open
+  in the list's order, with a one-letter typo forgiven; the open
   idea stays open; the reorder handles hide while text is
   in the box and return when it is cleared.
   Pin: tests/search-match.test.ts 'rankedBySearch keeps
@@ -2978,12 +2978,15 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   in a new tab. Select two ideas in review and one active
   idea. PASS: the button reads "Approve 2 of 3"; pressing
   it approves the two and leaves the third. Select two
-  active ideas and press Archive. PASS: a dialog names
-  them; Cancel runs nothing; Archive, pressed again,
+  active ideas and press Archive. PASS: a dialog says
+  archived ideas can't be restored and names them;
+  Cancel and Escape run nothing; Archive, pressed again,
   archives both. Select two cards and press "Move to
   bottom", or drag one by its handle. PASS: both move and
-  the order survives a reload.
-  Pin: tests/browser/list-selection.test.ts 'Shift-click
+  the order survives a reload. Press a state pill, or
+  search, and select two. PASS: the bar offers no moves.
+  Pin: tests/browser/list-selection.test.ts 'a searched
+       list offers a group no moves'; 'Shift-click
        selects a range, Cmd-click toggles, Esc clears';
        'Shift with an arrow key extends the selection';
        'a click off the list clears the group'; 'an action
@@ -3095,7 +3098,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
 
 ### The open project — Edit Mode
 
-- [ ] **E8** Click the open project's "Edit" button. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear.
+- [ ] **E8** Click the open project's "Edit" button. PASS: fields become editable inputs/textareas, Save and Cancel buttons appear. Cancel, open the Objectives tab, and click Edit. PASS: the panel turns to Overview, where the form is.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailEditPresenter renders an
        editable title input, state select and
@@ -3244,7 +3247,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        'a repaint keeps focus on its card'
 - [ ] **E16 — Search.** Type part of a project's title in
   "Search projects…". PASS: the list narrows to the
-  matches, closest first; the open project stays open; the
+  matches, in the list's order; the open project stays
+  open; the
   reorder handles hide until the box is cleared.
   Pin: tests/search-match.test.ts 'rankedBySearch keeps
        hits, fewest edits first' (the ranking);
@@ -3252,11 +3256,17 @@ version, whoever saves it — tests/adapters-ideas.test.ts
 - [ ] **E17 — Select several.** Shift-click a range of
   cards. PASS: a bar offers Approve, Move to top, Move to
   bottom, Archive, and Clear, each action counting the
-  cards it allows. Approve and Archive each ask first.
+  cards it allows. Approve and Archive each ask first,
+  saying what they do. Approve a group holding a project
+  with an unscored objective. PASS: the others are
+  approved, and the toast names the one skipped and why.
   Move two to the bottom, then drag one of a selected pair.
-  PASS: both move and the order survives a reload.
-  Pin: tests/browser/list-selection.test.ts 'Move to
-       bottom moves the group and persists'; 'dragging a
+  PASS: both move and the order survives a reload. Under
+  a sort other than position, a state pill, or a search:
+  no move buttons.
+  Pin: tests/browser/list-selection.test.ts 'a project not
+       ready is passed over, and the toast says why';
+       'Move to bottom moves the group and persists'; 'dragging a
        selected card moves the whole group'; exploratory —
        the project actions and their confirm dialogs
 
@@ -3312,7 +3322,7 @@ rather than looking for the reminders here.
        panel shows'; exploratory — the live card list
 - [ ] **F2 — Search.** Type part of a flow's name in
   "Search flows…". PASS: the list narrows to the matches,
-  closest first, and the open flow stays open. Clear the
+  in the list's order, and the open flow stays open. Clear the
   box. PASS: every flow returns.
   Pin: tests/search-match.test.ts 'rankedBySearch keeps
        hits, fewest edits first' (the ranking);
@@ -3349,8 +3359,8 @@ rather than looking for the reminders here.
   designer stay in view. Under them the problems
   line and the zoom bar share one strip, and the drawing
   opens showing the whole flow. On Layout
-  Test the badge reads "15 states need attention" and a
-  line names them after "No members:"; Lead-to-Close reads
+  Test the badge reads "15 states need attention" and the
+  strip names every one after "No members:", wrapping; Lead-to-Close reads
   "Record: Customer Profile". Below, the flow is drawn
   read-only in the designer's colours, its hazard glyphs
   in the designer's red and yellow, without ports, and
@@ -5344,7 +5354,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   work orders. PASS: each is outlined over its age color,
   and a bar offers Claim and Release, each counting the
   rows it allows, with no move buttons. Press Claim. PASS:
-  the allowed rows are claimed and the toast counts them.
+  the allowed rows are claimed and the toast counts them,
+  and one another member claimed first is skipped by
+  name. Type in the search box, then select and Release
+  mine. PASS: the rows update at once.
   Pin: tests/list-selection.test.ts 'a plain click selects
        one, Shift a range, Cmd or Ctrl toggles' (the
        gestures); exploratory — the live Claim and Release
@@ -6788,8 +6801,13 @@ FSM, unlike `flows/detail`).
   another row. PASS: the panel holds that member and the
   address names them. Press Edit, then click a third row.
   PASS: a toast reads "Save or cancel your changes first"
-  and the form stays.
-  Pin: exploratory — the live pick and the held form
+  and the form stays. With the form open, open "Add
+  member" and press Escape. PASS: the dialog closes and
+  the form stays; Escape again cancels it. On a phone,
+  follow the sidebar's member chip. PASS: the page lands
+  on your own panel.
+  Pin: exploratory — the live pick, the held form, the
+       two Escapes, and the phone landing
 
 ### Member panel — AI (`members/index.html?id=<ai_*>`)
 
@@ -6867,7 +6885,7 @@ FSM, unlike `flows/detail`).
   Pin: tests/browser/dialogs.test.ts 'the identities
        page offers no create'.
 - [ ] **G45** From the roster, click a person row
-  (`.card[data-identity-id]`). PASS: the panel
+  (`.list-detail-row[data-identity-id]`). PASS: the panel
   beside the list holds that identity, the address
   gains `?id=<id>`, and the panel renders the
   name + a kind badge, a "Personal Information"
@@ -6878,7 +6896,7 @@ FSM, unlike `flows/detail`).
   (`#identity-remove-btn`). A service identity instead
   shows no Credentials card and NO remove button (only
   persons carry removable PII). Source:
-  `web-app/identities/index.ts` (`onListClick`),
+  `web-app/identities/index.ts`,
   `web-app/identities/identity-panel.ts`,
   `web-app/app/presenters/identity-detail.ts`.
   Pin: tests/presenter-identity-detail.test.ts 'person
@@ -7231,11 +7249,11 @@ FSM, unlike `flows/detail`).
        exploratory — the live box
 
 - [ ] **G41** Person and agent writes land on the message
-  plane. On a human detail page, click Edit, change
-  Title or Bio, and Save. PASS: `PUT /identities/:id`
+  plane. In a human's member panel, click Edit,
+  change Title or Bio, and Save. PASS: `PUT /identities/:id`
   (and PII when contact fields change) persists the
-  profile; reload shows the new values. On an AI
-  detail page, change Description or Skill Focus and
+  profile; reload shows the new values. In an AI's
+  panel, change Description or Skill Focus and
   Save. PASS: `PUT organizations/:id/ai-agents/:id`
   persists, latched on the `If-Match` of the read it came
   from; reload shows the new values. No composing POST writes
@@ -7760,7 +7778,9 @@ document order with the rest of this section.
   bar offers Move to top, Move to bottom, and Clear. Move
   them to the bottom. PASS: both move and the order
   survives a reload.
-  Pin: exploratory — the live bar and move
+  Pin: tests/browser/list-selection.test.ts 'two
+       Shift-clicks select a range where nothing is open';
+       exploratory — the live bar and move
 
 - [ ] **K6** Drag "Test Objective" to a new position.
   Drive with compositor mouse: `pointerdown` on
@@ -8715,8 +8735,9 @@ that reads a section opens its tab.
        exploratory — the live box and the handles
 - [ ] **R28 — Select several.** Shift-click a range of
   records. PASS: a bar offers Move to top, Move to bottom,
-  and Clear. Move them to the bottom. PASS: they move and
-  the order survives a reload.
+  and Clear (no moves while a search or state pill
+  narrows the list). Move them to the bottom. PASS: they
+  move and the order survives a reload.
   Pin: exploratory — the live bar and move
 
 
