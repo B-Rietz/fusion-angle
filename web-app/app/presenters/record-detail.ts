@@ -433,6 +433,47 @@ export class RecordInstancesPresenter {
     }
 }
 
+// The record's views: one shows at a time, so each part is
+// a click away, not a scroll.
+export type RecordTab =
+    | 'record-attributes'
+    | 'record-instances'
+    | 'record-flows'
+    | 'record-work-orders';
+
+const RECORD_TABS: readonly {
+    readonly id: RecordTab;
+    readonly label: string;
+}[] = [
+    { id: 'record-attributes', label: 'Attributes' },
+    { id: 'record-instances', label: 'Instances' },
+    { id: 'record-flows', label: 'Bound flows' },
+    { id: 'record-work-orders', label: 'Work orders' },
+];
+
+export function isRecordTab(tab: string): tab is RecordTab {
+    return RECORD_TABS.some(t => t.id === tab);
+}
+
+function buildTabButtons(shown: RecordTab): SafeHtml {
+    return html`<div class="list-detail-tabs"
+        aria-label="Record views">${RECORD_TABS.map(
+            ({ id, label }) => html`<button
+                type="button"
+                class="list-detail-tab${
+                    id === shown ? ' active' : ''
+                }"
+                data-tab="${id}">${label}</button>`,
+        )}</div>`;
+}
+
+function panelClass(
+    panel: RecordTab,
+    shown: RecordTab,
+): string {
+    return panel === shown ? 'tab-panel' : 'tab-panel hidden';
+}
+
 export interface RecordDetailView {
     readonly record: RecordModel;
     readonly attributes:
@@ -457,7 +498,7 @@ export class RecordDetailPresenter {
         this.#view = view;
     }
 
-    buildPage(): SafeHtml {
+    buildPage(shown: RecordTab): SafeHtml {
         const state =
             this.#view.record.stateValue();
         const cfg = RECORD_STATE_CONFIG[state];
@@ -491,12 +532,25 @@ export class RecordDetailPresenter {
                     this.#view.record
                         .descriptionText()
                 }</p>
-            ${this.#buildAttributesCard()}
-            ${new RecordInstancesPresenter(
-                this.#view.instances,
-            ).buildCard()}
-            ${this.#buildBoundFlowsCard()}
-            ${this.#buildWorkOrdersCard()}
+            ${buildTabButtons(shown)}
+            <div class="${panelClass('record-attributes', shown)}"
+                id="tab-record-attributes">
+                ${this.#buildAttributesCard()}
+            </div>
+            <div class="${panelClass('record-instances', shown)}"
+                id="tab-record-instances">
+                ${new RecordInstancesPresenter(
+                    this.#view.instances,
+                ).buildCard()}
+            </div>
+            <div class="${panelClass('record-flows', shown)}"
+                id="tab-record-flows">
+                ${this.#buildBoundFlowsCard()}
+            </div>
+            <div class="${panelClass('record-work-orders', shown)}"
+                id="tab-record-work-orders">
+                ${this.#buildWorkOrdersCard()}
+            </div>
         </div>`;
     }
 
