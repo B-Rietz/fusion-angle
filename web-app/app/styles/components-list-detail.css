@@ -275,15 +275,15 @@
     }
 }
 
-/* The work order's views, the shown one underlined. */
-.work-order-tabs {
+/* A detail card's views, the shown one underlined. */
+.list-detail-tabs {
     display: flex;
     gap: var(--space-6);
     margin-bottom: var(--space-4);
     border-bottom: 1px solid hsl(var(--border));
 }
 
-.work-order-tab {
+.list-detail-tab {
     padding: var(--space-2) 0;
     border: 0;
     border-bottom: 2px solid transparent;
@@ -294,7 +294,7 @@
     color: hsl(var(--muted-foreground));
 }
 
-.work-order-tab.active {
+.list-detail-tab.active {
     border-bottom-color: hsl(var(--primary));
     color: hsl(var(--foreground));
 }
