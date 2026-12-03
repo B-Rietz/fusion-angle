@@ -162,13 +162,18 @@
         grid-template-rows: minmax(0, 1fr);
     }
 
+    /* Each side holds what it positions, as screen-reader
+        text: placed against the page, it sits where the
+        unscrolled list would end and stretches the page. */
     .list-detail-list {
+        position: relative;
         min-height: 0;
         overflow-y: auto;
     }
 
     .list-detail-panel {
-        position: static;
+        position: relative;
+        top: auto;
         align-self: stretch;
         max-height: none;
     }
@@ -232,13 +237,18 @@
         grid-template-rows: minmax(0, 1fr);
     }
 
+    /* Each side holds what it positions, as screen-reader
+        text: placed against the page, it sits where the
+        unscrolled list would end and stretches the page. */
     .list-detail-from-md > .list-detail-list {
+        position: relative;
         min-height: 0;
         overflow-y: auto;
     }
 
     .list-detail-from-md > .list-detail-panel {
-        position: static;
+        position: relative;
+        top: auto;
         align-self: stretch;
         max-height: none;
     }
