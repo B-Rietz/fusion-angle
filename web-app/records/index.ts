@@ -158,16 +158,7 @@ function onRecordsLoaded(
     panel.classList.remove('hidden');
     initRecordPanel(panel, signal);
 
-    subscribeRecordChanges(async () => {
-        if (!recordState || !listEl) return;
-        const updated = await getRecords(
-            sessionContext(),
-        );
-        recordState = applyRecordListUpdate(
-            recordState, updated,
-        );
-        rerenderRecords();
-    });
+    subscribeRecordChanges(refreshRecords);
 
     // Records have no action that runs on many: a group
     // only moves.
@@ -180,6 +171,7 @@ function onRecordsLoaded(
         nameOf: r => r.record.nameText(),
         actions: [],
         save: saveRecordPosition,
+        reread: () => void refreshRecords(),
     }, signal);
     initDragReorder(
         listEl,
@@ -206,6 +198,17 @@ function listedRecords(
     const records = recordState.records;
     return ids.flatMap(id =>
         records.filter(r => r.record.idForLink() === id));
+}
+
+async function refreshRecords(): Promise<void> {
+    if (!recordState || !listEl) return;
+    const updated = await getRecords(
+        sessionContext(),
+    );
+    recordState = applyRecordListUpdate(
+        recordState, updated,
+    );
+    rerenderRecords();
 }
 
 // One card's new place in the list, from a drag, the

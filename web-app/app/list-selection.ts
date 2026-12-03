@@ -96,8 +96,14 @@ export type MassAction<T> = {
     // Why can refuses, for those it skips.
     readonly why: string;
     readonly run: (item: T) => Promise<unknown>;
-    // Whether it asks first, as it does for one item.
-    readonly confirms: boolean;
+    // What it warns before running, as it does for one
+    // item; null runs at once.
+    readonly warning: string | null;
+    // Why a refused write leaves that item behind and goes
+    // on to the next; a null answer, or none, stops there.
+    readonly passOver:
+        | ((err: unknown) => string | null)
+        | null;
     readonly danger: boolean;
 };
 
@@ -118,6 +124,9 @@ export type ListSelecting<T> = {
     readonly save:
         | ((id: string, position: number) => Promise<void>)
         | null;
+    // Read the list again after a refused write: the items
+    // it holds may be behind.
+    readonly reread: () => void;
 };
 
 // An action waiting on its confirmation.
@@ -238,6 +247,7 @@ export class ListSelection<T> {
             try {
                 await save(id, positions[i]!);
             } catch (err) {
+                this.#selecting.reread();
                 reportFault(
                     sessionContext(),
                     `Moved ${moved} of ${counted(ids.length, noun)}`,
@@ -483,7 +493,9 @@ export class ListSelection<T> {
                 <h3 class="dialog-title" id="${CONFIRM_DIALOG}-title"
                     >${pending.action.label} ${what}?</h3>
                 <p class="dialog-description"
-                    id="${CONFIRM_DIALOG}-message">${
+                    id="${CONFIRM_DIALOG}-message"
+                    >${pending.action.warning!}</p>
+                <p class="dialog-description">${
                     pending.items
                         .map(this.#selecting.nameOf).join(', ')
                 }</p>
@@ -539,7 +551,7 @@ export class ListSelection<T> {
         const items = this.#selecting
             .itemsOf(this.#selected).filter(action.can);
         if (items.length === 0) return;
-        if (!action.confirms) {
+        if (action.warning === null) {
             void this.#runAll(action, items);
             return;
         }
@@ -560,31 +572,46 @@ export class ListSelection<T> {
         }
     }
 
-    // Each item in turn, so a refusal stops the rest and
-    // the toast can say how far it got.
+    // Each item in turn. A refusal stops the rest unless
+    // the action passes over it; the toast says how far
+    // the run got.
     #runAll(
         action: MassAction<T>, items: readonly T[],
     ): Promise<void> {
-        const noun = this.#selecting.noun;
+        const all = counted(items.length, this.#selecting.noun);
         return this.#busyWhile((async () => {
             let done = 0;
+            const passed: string[] = [];
             for (const item of items) {
+                const name = this.#selecting.nameOf(item);
                 try {
                     await action.run(item);
                 } catch (err) {
+                    const why = action.passOver?.(err) ?? null;
+                    if (why !== null) {
+                        passed.push(`${name} (${why})`);
+                        continue;
+                    }
+                    this.#selecting.reread();
                     reportFault(
                         sessionContext(),
-                        `${action.done} ${done} of`
-                        + ` ${counted(items.length, noun)};`
-                        + ` stopped at ${this.#selecting.nameOf(item)}`,
+                        `${action.done} ${done} of ${all};`
+                        + ` stopped at ${name}`,
                         err,
                     );
                     return;
                 }
                 done += 1;
             }
+            if (passed.length === 0) {
+                showToast(`${action.done} ${all}`, 'success');
+                return;
+            }
+            this.#selecting.reread();
             showToast(
-                `${action.done} ${counted(done, noun)}`, 'success',
+                `${action.done} ${done} of ${all};`
+                + ` skipped ${passed.join(', ')}`,
+                'error',
             );
         })());
     }
