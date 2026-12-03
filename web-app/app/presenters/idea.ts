@@ -170,7 +170,7 @@ function buildShell(
             }"></div>
         </div>
         <div class="${
-            'stack-lg idea-cards-slot'
+            'list-detail-body stack-lg idea-cards-slot'
         }"></div>
     </div>
     <div class="idea-dialogs-slot"></div>
