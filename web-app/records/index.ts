@@ -38,8 +38,10 @@ import {
     buildInitialRecordListState,
     applyRecordListUpdate,
     applyRecordFilterToggle,
+    applyRecordSearch,
     type RecordListState,
 } from '../app/presenters/index.ts';
+import { bindListSearch } from '../app/list-search.ts';
 import {
     initDragReorder,
 } from '../app/drag-reorder.ts';
@@ -148,6 +150,10 @@ function onRecordsLoaded(
             { signal },
         );
     }
+    bindListSearch(
+        '#record-search', '#record-search-icon',
+        onSearch, signal,
+    );
     panel.classList.remove('hidden');
     initRecordPanel(panel, signal);
 
@@ -218,6 +224,13 @@ function rerenderRecords(): void {
     const list = listEl;
     picker.repaintCards(() => presenter.renderList(list));
     picker.markOpen();
+}
+
+// A search narrows the list only, as a filter does.
+function onSearch(text: string): void {
+    if (!recordState) return;
+    recordState = applyRecordSearch(recordState, text);
+    rerenderRecords();
 }
 
 function onBadgeClick(e: MouseEvent): void {

@@ -107,6 +107,11 @@ Deno.test(
         const createButton = makeHideableStub();
         // The open idea's panel: the empty list hides it.
         const panel = makeHideableStub();
+        const searchBox = {
+            maxLength: 0,
+            value: '',
+            addEventListener: () => {},
+        };
         const win = {
             fusionAngleDataChannel: CHANNEL_NAME,
             addEventListener: () => {},
@@ -125,6 +130,7 @@ Deno.test(
                 if (sel === '#create-idea-btn') {
                     return createButton;
                 }
+                if (sel === '#idea-search') return searchBox;
                 return null;
             },
         };

@@ -44,8 +44,10 @@ import { nodeBoundsBox } from '../app/flow-interactions.ts';
 import {
     FlowPresenter,
     buildFlowPanel,
+    searchedItems,
     type FlowPanelProblem,
 } from '../app/presenters/index.ts';
+import { bindListSearch } from '../app/list-search.ts';
 
 const { signal } = createPageAbort();
 
@@ -56,6 +58,7 @@ const PREVIEW_MARGIN = 48;
 // What the page holds: the flows as listed, and the flow the
 // panel shows, with the graph its drawing is painted from.
 let flows: readonly FlowWithProjectName[] = [];
+let searchText = '';
 let openId: string | null = null;
 let openGraph: FlowGraph | null = null;
 let listEl: HTMLElement | null = null;
@@ -141,6 +144,10 @@ async function onFlowsLoaded(
     flowListEl.addEventListener(
         'click', onStatsClick, { signal },
     );
+    bindListSearch(
+        '#flow-search', '#flow-search-icon',
+        onSearch, signal,
+    );
     panel.addEventListener(
         'click', onStatsClick, { signal },
     );
@@ -163,10 +170,22 @@ function isListed(id: string): boolean {
     return flows.some(f => f.summary.id === id);
 }
 
+// A search narrows the list only: the open flow stays open.
+function onSearch(text: string): void {
+    searchText = text;
+    renderList();
+}
+
 function renderList(): void {
     const list = listEl;
     if (!list || !picker) return;
-    const cards = html`${flows.map(({ summary, projectName }) =>
+    const shown = searchedItems(
+        flows, searchText,
+        ({ summary, projectName }) => [
+            summary.name, projectName ?? '',
+        ],
+    );
+    const cards = html`${shown.map(({ summary, projectName }) =>
         new FlowPresenter(summary, projectName).render())}`;
     picker.repaintCards(() => setHtml(list, cards));
     picker.markOpen();

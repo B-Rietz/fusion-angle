@@ -42,9 +42,11 @@ import {
     buildInitialProjectListState,
     applyProjectListUpdate,
     applyProjectFilterToggle,
+    applyProjectSearch,
     applyProjectSortToggle,
     type ProjectListState,
 } from '../app/presenters/index.ts';
+import { bindListSearch } from '../app/list-search.ts';
 import {
     initDragReorder,
 } from '../app/drag-reorder.ts';
@@ -180,6 +182,10 @@ function onProjectsLoaded(
             { signal },
         );
     }
+    bindListSearch(
+        '#project-search', '#project-search-icon',
+        onSearch, signal,
+    );
 
     subscribeProjectChanges(() => void refresh());
     subscribeProjectScoreChanges(() => void refreshScores());
@@ -279,6 +285,12 @@ function rerenderProjects(): void {
         presenter.renderList(projectListEl!);
     });
     picker!.markOpen();
+}
+
+// A search narrows the list only, as a filter does.
+function onSearch(text: string): void {
+    projectState = applyProjectSearch(projectState!, text);
+    rerenderProjects();
 }
 
 function onSortClick(e: MouseEvent): void {
