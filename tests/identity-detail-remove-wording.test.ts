@@ -8,7 +8,7 @@ import {
 // personal information is removed from the application,
 // never erased or deleted.
 const PAGE = Deno.readTextFileSync('web-app/identities/detail.html');
-const SOURCE = Deno.readTextFileSync('web-app/identities/detail.ts');
+const SOURCE = Deno.readTextFileSync('web-app/identities/identity-panel.ts');
 
 // The remove dialog's markup, from its open tag to its close.
 function removeDialog(): string {
