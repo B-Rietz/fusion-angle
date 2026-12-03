@@ -10,7 +10,7 @@ import {
 import {
     reduceRefresh, reduceSave, humanMemberPiiPatchIfDirty,
     isAbsentMember,
-} from '../web-app/members/detail.ts';
+} from '../web-app/members/member-panel.ts';
 import {
     RequestError,
     HTTP_NOT_FOUND,
