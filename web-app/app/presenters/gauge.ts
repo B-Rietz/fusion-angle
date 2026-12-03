@@ -338,8 +338,11 @@ function goalScale(
     actual: number,
     baseline: number,
 ): GoalScale {
-    const lo = Math.min(0, actual, baseline);
-    const hi = Math.max(actual, baseline)
+    // Zero is always on the arc, with headroom past the
+    // farthest value on either side of it.
+    const lo = Math.min(0, actual, baseline)
+        * SCALE_HEADROOM;
+    const hi = Math.max(0, actual, baseline)
         * SCALE_HEADROOM;
     const span = hi - lo;
     return {

@@ -6,7 +6,7 @@ import {
     assertStrictEquals,
     assertThrows,
 } from '@std/assert';
-import { GaugePresenter } from
+import { buildGoalRow, GaugePresenter } from
     '../web-app/app/presenters/gauge.ts';
 import type {
     GaugeData,
@@ -996,5 +996,18 @@ Deno.test(
             ).map(r => r.body().toValue().id),
             [active.id],
         );
+    },
+);
+
+Deno.test(
+    'a goal gauge below zero still fills toward its value',
+    () => {
+        const out = buildGoalRow(-40, -50, 'neg').gauge
+            .toString();
+        const offset = Number(
+            out.match(/stroke-dashoffset="([\d.]+)"/)![1],
+        );
+        assert(offset > 0 && offset < 1);
+        assertMatch(out, /data-status="success"/);
     },
 );
