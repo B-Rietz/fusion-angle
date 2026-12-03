@@ -208,3 +208,12 @@
     font-weight: var(--font-weight-bold);
     color: hsl(var(--foreground));
 }
+
+/* A row the page's script fills with badges: it holds one
+    badge's height from the first paint, so what sits below
+    it does not jump when they arrive. */
+.badge-row {
+    min-height: calc(
+        1.25rem + 2 * var(--space-1) + 2px
+    );
+}
