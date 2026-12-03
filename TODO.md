@@ -74,31 +74,6 @@ key, with `## Sequencing` as its dependencies. An
 item's title, the bold lead of its bullet, is its
 name: specs, plans, and code comments cite it.
 
-- **A person's first sign-in** — no page mints a
-  credential: the seed does
-  (`formSeedCredentialMessagePairs`,
-  `api/mock-data/seed-message-pairs.ts:2458`), and a
-  service signs in by `client_credentials` and holds
-  none; `postHumanMemberCreation`
-  (`client/members.ts:278`) lands the identity, its
-  PII, and a membership, and no credential, for a
-  member who cannot sign in. One primitive, two flows:
-  a single-use, expiring, emailed link whose holder
-  sets a password — sent when an invitation is
-  granted (whether granting it or the link creates
-  the identity is the
-  brainstorm's first question) and on "forgot
-  password". `identities/:id/credentials/:cid` already
-  accepts `kind: 'password'`; the link is the missing
-  authorization to reach it. Email is an external
-  service behind an adapter, its key supplied at deploy
-  and never logged; the link token is a secret at rest
-  under the ledger fence's discipline
-  (`docs/superpowers/specs/ledger-fence-design.md`).
-  Not sign-up: a stranger
-  creating an organization stays its own bullet
-  (SP-6). Includes: invitation email delivery.
-  Rank: 3 · II · C2
 - **Operable** — what a pilot tenant's data needs before it
   exists. A backup the operator has restored once:
   Render's schedule, a written restore drill, its
@@ -212,6 +187,51 @@ name: specs, plans, and code comments cite it.
   password and refused with its old one, and the
   seeded ledger unchanged
   Rank: 1L · II · C2
+- **The bell reaches the browser** — every write already
+  `pg_notify`s `fa_events` with a scoped
+  `NotificationEvent` (`shared/notifications.ts`;
+  `notifyPayload`, `api/advisory-lock.ts:17-26`, 8000-byte
+  cap with a `full` fallback) and nothing LISTENs, so a
+  second browser is stale until navigation. Ship the
+  other half: one LISTEN connection per process,
+  outside the pool, reconnecting; a per-session stream
+  to the page (SSE is the platform primitive — the
+  brainstorm weighs it against WebSocket and names the
+  drain and the resource-sanitizer cost in `./bin/test
+  browser`), fenced to the session's organization and
+  identity, delivered into the existing
+  `fusion-angle:data` refresh so pages change nothing.
+  Precedes "Chats" (a chat that does not update is not a
+  chat) and "Headless AI worker" (the worker trusts the
+  bell, never polls). Includes: stale-until-navigation
+  (closes KNOWN
+  seam "Stale-until-navigation (no LISTEN)" —
+  `tests/advisory-lock.test.ts` 'postgres notify is
+  issued; server never LISTENs').
+  Rank: 2 · I · C2
+- **Assigned workbox pool** — Available lists only
+  unclaimed or released work whose current node lists
+  this user. Today's workbox ships the org pool: every
+  unclaimed or released active work order, any node,
+  and hides others' live claims. This item replaces
+  that pool and the all-see-all "Processes" keeps on the
+  inbox (`ARCHITECTURE.md` workbox visibility;
+  TEST-PLAN WB20–WB22; `buildInboxItems` in
+  `web-app/app/presenters/workbox-inbox.ts`). My Work
+  in process stays this user's live claims. Consumed
+  by "Headless AI worker" (an AI seat's workbox is
+  then only the work assigned to that seat).
+  Layer 1 pin: a member not in the current node's
+  `memberIds` cannot claim that work order — PUT
+  `work-orders/:id/claim` is refused, and the claim
+  button that would call it does not land a claim.
+  Today's `postWorkOrderClaimOp`
+  (`api/routes.ts:1827`) checks a live hold only
+  (409 `work order is already claimed`); it does
+  not read the node's `memberIds`. Oracle: Tony
+  cannot claim a work order sitting on a node that
+  lists only Sarah; the row stays in available.
+  Rank: 2 · II · C1
 - **The membership profile** — an organization-side profile
   per membership, so the identity "Tony Stark, CEO"
   holding a contractor membership elsewhere appears
@@ -244,28 +264,54 @@ name: specs, plans, and code comments cite it.
   "Processes" or "Headless AI worker" shows the
   membership profile is the operator's call.
   Rank: 2 · IV · C2
-- **The bell reaches the browser** — every write already
-  `pg_notify`s `fa_events` with a scoped
-  `NotificationEvent` (`shared/notifications.ts`;
-  `notifyPayload`, `api/advisory-lock.ts:17-26`, 8000-byte
-  cap with a `full` fallback) and nothing LISTENs, so a
-  second browser is stale until navigation. Ship the
-  other half: one LISTEN connection per process,
-  outside the pool, reconnecting; a per-session stream
-  to the page (SSE is the platform primitive — the
-  brainstorm weighs it against WebSocket and names the
-  drain and the resource-sanitizer cost in `./bin/test
-  browser`), fenced to the session's organization and
-  identity, delivered into the existing
-  `fusion-angle:data` refresh so pages change nothing.
-  Precedes "Chats" (a chat that does not update is not a
-  chat) and "Headless AI worker" (the worker trusts the
-  bell, never polls). Includes: stale-until-navigation
-  (closes KNOWN
-  seam "Stale-until-navigation (no LISTEN)" —
-  `tests/advisory-lock.test.ts` 'postgres notify is
-  issued; server never LISTENs').
-  Rank: 2 · I · C2
+- **Two processes** — high availability for the app and
+  for Postgres on Render. The app's precondition is in
+  the tree: a claim decides expiry against its
+  request's stamp (`isClaimUnlapsedAt`,
+  `api/work-order-version.ts:104-109`, called with
+  `received.requestAt` at `api/routes.ts:1776` and
+  `:1807`), and that stamp is the receiving process's
+  `nowUtc()` (`api/request-context.ts:95`), so each
+  replica's clock decides the boundary; record the
+  expiry decision as its own event first. Then two
+  replicas
+  behind Render's balancer, each answering the
+  `/status` health probe (`e5a5d501f`); LISTEN in each
+  ("The bell reaches the browser" is per process by
+  construction); the throttle's per-process counters
+  named as a known cost or moved to the store; a
+  Postgres plan with a standby and a rehearsed
+  failover. Closes KNOWN seam
+  "Single mint process" and retires ARCHITECTURE.md's
+  "do not run two replicas". Consumes the `/status`
+  health probe, "Operable", and "The bell reaches the
+  browser".
+  Rank: 2L · I · C3
+- **A person's first sign-in** — no page mints a
+  credential: the seed does
+  (`formSeedCredentialMessagePairs`,
+  `api/mock-data/seed-message-pairs.ts:2458`), and a
+  service signs in by `client_credentials` and holds
+  none; `postHumanMemberCreation`
+  (`client/members.ts:278`) lands the identity, its
+  PII, and a membership, and no credential, for a
+  member who cannot sign in. One primitive, two flows:
+  a single-use, expiring, emailed link whose holder
+  sets a password — sent when an invitation is
+  granted (whether granting it or the link creates
+  the identity is the
+  brainstorm's first question) and on "forgot
+  password". `identities/:id/credentials/:cid` already
+  accepts `kind: 'password'`; the link is the missing
+  authorization to reach it. Email is an external
+  service behind an adapter, its key supplied at deploy
+  and never logged; the link token is a secret at rest
+  under the ledger fence's discipline
+  (`docs/superpowers/specs/ledger-fence-design.md`).
+  Not sign-up: a stranger
+  creating an organization stays its own bullet
+  (SP-6). Includes: invitation email delivery.
+  Rank: 3 · II · C2
 - **Chats** — a conversation on any document at
   `/…/:collection/:id/chat/` with as little ceremony as
   the plane allows: a message is a POST pair at that
@@ -339,29 +385,6 @@ name: specs, plans, and code comments cite it.
   genericity bullet (`#noteMutation`, `handleSpace`,
   Delete's `preventDefault`).
   Rank: 3 · IX · C3
-- **Assigned workbox pool** — Available lists only
-  unclaimed or released work whose current node lists
-  this user. Today's workbox ships the org pool: every
-  unclaimed or released active work order, any node,
-  and hides others' live claims. This item replaces
-  that pool and the all-see-all "Processes" keeps on the
-  inbox (`ARCHITECTURE.md` workbox visibility;
-  TEST-PLAN WB20–WB22; `buildInboxItems` in
-  `web-app/app/presenters/workbox-inbox.ts`). My Work
-  in process stays this user's live claims. Consumed
-  by "Headless AI worker" (an AI seat's workbox is
-  then only the work assigned to that seat).
-  Layer 1 pin: a member not in the current node's
-  `memberIds` cannot claim that work order — PUT
-  `work-orders/:id/claim` is refused, and the claim
-  button that would call it does not land a claim.
-  Today's `postWorkOrderClaimOp`
-  (`api/routes.ts:1827`) checks a live hold only
-  (409 `work order is already claimed`); it does
-  not read the node's `memberIds`. Oracle: Tony
-  cannot claim a work order sitting on a node that
-  lists only Sarah; the row stays in available.
-  Rank: 2 · II · C1
 - **Headless AI worker** — a process that hears the
   bell ("The bell reaches the browser") for each AI
   seat's workbox, claims the work
@@ -392,29 +415,6 @@ name: specs, plans, and code comments cite it.
   pin holds today; FLOW-CANVAS.md's display-only AI
   checkboxes (`## Members and attributes`).
   Rank: 3 · I · C3
-- **Two processes** — high availability for the app and
-  for Postgres on Render. The app's precondition is in
-  the tree: a claim decides expiry against its
-  request's stamp (`isClaimUnlapsedAt`,
-  `api/work-order-version.ts:104-109`, called with
-  `received.requestAt` at `api/routes.ts:1776` and
-  `:1807`), and that stamp is the receiving process's
-  `nowUtc()` (`api/request-context.ts:95`), so each
-  replica's clock decides the boundary; record the
-  expiry decision as its own event first. Then two
-  replicas
-  behind Render's balancer, each answering the
-  `/status` health probe (`e5a5d501f`); LISTEN in each
-  ("The bell reaches the browser" is per process by
-  construction); the throttle's per-process counters
-  named as a known cost or moved to the store; a
-  Postgres plan with a standby and a rehearsed
-  failover. Closes KNOWN seam
-  "Single mint process" and retires ARCHITECTURE.md's
-  "do not run two replicas". Consumes the `/status`
-  health probe, "Operable", and "The bell reaches the
-  browser".
-  Rank: 2L · I · C3
 - **Unify the three member kinds**: human, AI agent,
   service.
   They are one thing (an identity with an accepted
