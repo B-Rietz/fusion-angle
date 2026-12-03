@@ -221,7 +221,7 @@ Deno.test(
         assertMatch(out, new RegExp(UNNAMED_SERVICE_NAME));
         assertNotMatch(out, /Credentials/);
         assertNotMatch(
-            out, /<h1[^>]*>\s*BhdhBLQPyktOCbdJzGsggg/,
+            out, /<h2[^>]*>\s*BhdhBLQPyktOCbdJzGsggg/,
         );
         assertNotMatch(
             out, />\s*BhdhBLQPyktOCbdJzGsggg\s*</,

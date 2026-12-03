@@ -216,13 +216,13 @@ function buildReadonlyTitleSection(
             'flex flex-wrap items-center'
             + ' gap-3 mb-2'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl'
                 + ' font-display'
                 + ' font-bold'
             }">
                 ${name}
-            </h1>
+            </h2>
         </div>
         <p class="text-sm text-muted">
             ${profile.present ? profile.title : ''}
@@ -244,13 +244,13 @@ function buildEditableTitleSection(
             'flex flex-wrap items-center'
             + ' gap-3 mb-2'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl'
                 + ' font-display'
                 + ' font-bold'
             }">
                 ${name}
-            </h1>
+            </h2>
         </div>
         <p class="text-sm text-muted">
             ${draft.title}
