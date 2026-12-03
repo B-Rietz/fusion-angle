@@ -159,28 +159,17 @@ export class RecordInstancesPresenter {
 
     buildCard(): SafeHtml {
         return html`<div
-            class="card mb-6 p-6"
             id="record-instances-section">
-            <div class="${
-                'flex items-center'
-                + ' justify-between gap-4 mb-4'
-            }">
-                <h2 class="${
-                    'text-lg font-semibold'
-                }">Instances</h2>
-                ${this.#view.editing === null
-                    ? html`<button type="button"
-                        id="record-new-instance-btn"
-                        class="${
-                            'btn btn-ghost btn-sm'
-                        }">
-                        ${iconPlus(
-                            ICON_SIZE.sm, '',
-                        )}
-                        New instance
-                    </button>`
-                    : html``}
-            </div>
+            ${this.#view.editing === null
+                ? html`<div class="${
+                    'flex justify-end mb-4'
+                }"><button type="button"
+                    id="record-new-instance-btn"
+                    class="btn btn-ghost btn-sm">
+                    ${iconPlus(ICON_SIZE.sm, '')}
+                    New instance
+                </button></div>`
+                : html``}
             ${this.#view.editing !== null
                 ? this.#buildEditForm(
                     this.#view.editing,
@@ -592,10 +581,8 @@ export class RecordDetailPresenter {
             (a, b) =>
                 a.sortOrder - b.sortOrder,
         );
-        return html`<div class="card mb-6 p-6">
-            <h2 class="${
-                'text-lg font-semibold mb-4'
-            }">Attributes</h2>
+        // The tab names the section: no heading or card.
+        return html`<div>
             ${rows.length === 0
                 ? html`<p class="text-muted"
                     >No attributes yet.</p>`
@@ -625,10 +612,7 @@ export class RecordDetailPresenter {
     }
 
     #buildBoundFlowsCard(): SafeHtml {
-        return html`<div class="card mb-6 p-6">
-            <h2 class="${
-                'text-lg font-semibold mb-4'
-            }">Bound flows</h2>
+        return html`<div>
             ${this.#view.boundFlows.length === 0
                 ? html`<p class="text-muted"
                     >No flows are bound to
@@ -650,10 +634,7 @@ export class RecordDetailPresenter {
     }
 
     #buildWorkOrdersCard(): SafeHtml {
-        return html`<div class="card mb-6 p-6">
-            <h2 class="${
-                'text-lg font-semibold mb-4'
-            }">Work orders using this Record</h2>
+        return html`<div>
             ${this.#view.workOrders.length === 0
                 ? html`<p class="text-muted"
                     >No work orders yet.</p>`
