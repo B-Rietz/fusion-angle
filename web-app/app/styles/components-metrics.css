@@ -93,16 +93,25 @@
         cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 
-.gauge-goal-card[data-status="success"] .gauge-goal-fill {
+/* The verdict sits on the card, or on a score row's own
+    gauge. */
+[data-status="success"] .gauge-goal-fill {
     stroke: hsl(var(--success));
 }
 
-.gauge-goal-card[data-status="warning"] .gauge-goal-fill {
+[data-status="warning"] .gauge-goal-fill {
     stroke: hsl(var(--warning));
 }
 
-.gauge-goal-card[data-status="error"] .gauge-goal-fill {
+[data-status="error"] .gauge-goal-fill {
     stroke: hsl(var(--error));
+}
+
+/* A score row's gauge: the card's half circle at the row's
+    gauge column. */
+.gauge-goal-row {
+    width: 100%;
+    height: auto;
 }
 
 /* The fill path's length is 1: it sweeps in from empty. */
@@ -164,11 +173,36 @@
     padding: 0.4em 0;
 }
 
-/* DashboardObjectiveAggregates rows: name, small
-    bipolar gauge, sparkline trend. */
-/* 12rem fits the seeded objective names at 0.92em. */
+/* DashboardObjectiveAggregates rows: name, small goal
+    gauge, sparkline trend, the verdict in words. */
+/* 12rem fits the seeded objective names at 0.92em; 9.5rem
+    the longest verdict, "↑ 100% over baseline". */
 .objective-aggregates-card .score-row {
-    grid-template-columns: 12rem 110px 1fr;
+    grid-template-columns: 12rem 110px minmax(0, 1fr) 9.5rem;
+}
+
+.score-row-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    line-height: var(--leading-tight);
+}
+
+.score-row-verdict {
+    font-weight: var(--font-weight-semibold);
+}
+
+.score-row-verdict[data-status="success"] {
+    color: hsl(var(--success));
+}
+
+.score-row-verdict[data-status="warning"] {
+    color: hsl(var(--warning));
+}
+
+.score-row-verdict[data-status="error"] {
+    color: hsl(var(--error));
 }
 
 /* Desktop only. A bare rule outranks the
@@ -176,7 +210,7 @@
     16.5rem fits the seeded project titles. */
 @media (min-width: 768px) {
     .objective-aggregates-card.objective-drill .score-row {
-        grid-template-columns: 16.5rem 110px 1fr;
+        grid-template-columns: 16.5rem 110px minmax(0, 1fr) 9.5rem;
     }
 }
 
