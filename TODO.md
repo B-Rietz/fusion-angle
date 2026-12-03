@@ -1,44 +1,80 @@
 # TODO
 
 The single home for later work. An item leaves this
-file by shipping; `## Close protocol` is the exit.
+file by shipping; `## Close protocol` is the exit. An
+entry's title is its name: a product item's bold lead,
+any other entry's first sentence. Cite an entry by its
+title, never by a number or a position.
 
-Each section runs from the best ratio of benefit to
-cost down. Benefit is the harm an entry averts, then
-the commandment it serves, in the Church's order:
-reliability, security, uniformity, logic, clarity,
-immutability, idempotency, simplicity, generality,
-atomicity, efficiency, performance. Cost is its size:
-a few commits, one spec, or several. Efficiency and
-performance wait on a measurement that earns them.
+The two critical paths and Later work are each ordered
+by one key. A hard dependency overrides everything:
+nothing sits above what it waits on. Then harm, then
+Commandment, then cost, then the order the entries
+already hold. Efficiency and performance still wait on
+a measurement that earns them.
+
+Harm is what lasts while the entry stays open, in
+tiers:
+
+- `1`: through the product's pages or a conforming
+  client, with no other fault, a user's data is shown
+  to someone who must not see it, reads back wrong, or
+  is lost. A request the API's own declarations accept
+  is conforming, whether or not our pages send it.
+- `2`: a user or client meets a wrong answer, status,
+  or display, or no answer at all, in shipped
+  behavior; no data is harmed.
+  Slowness is tier 2 only where a measurement shows a
+  person feels it.
+- `3`: a capability a tenant lacks.
+- `4`: internal: code, tests, docs, tooling; nothing a
+  user or client observes.
+
+`L` after a tier (`1L`, `2L`) means the harm comes
+only after a second fault (an injection, a leaked
+secret, an operator's mistake, a crash at a bad
+moment) or only through a request no declaration
+accepts. Tiers run 1, 1L, 2, 2L, 3, 4.
+
+The Commandment is the one the work chiefly serves, I
+to XII in the Church's order: reliability, security,
+uniformity, logic, clarity, immutability,
+idempotency, simplicity, generality, atomicity,
+efficiency, performance. Cost is the work's size:
+`C1` a few commits, `C2` one spec, `C3` several.
+
+Every entry ends with a `Rank:` line at its
+continuation indent, harm · Commandment · cost:
+
+```
+  Rank: 1L · II · C2
+```
+
+To place a new entry, tag it with its `Rank:` line,
+then slot it into its section by the key, below
+everything it waits on.
+
+The key replaces the order the operator first proposed:
+each entry's Article of Faith number minus its
+Abomination number, lowest first. Measured on
+2026-12-02, of 193 entries 29 carried both numbers and
+60 neither; the top twelve of Later work were all
+Obscurity cleanups at −20, and the two security seams
+ranked 109 and 110 of 160. The Church ranks its
+Commandments and neither of those lists, so the key
+puts harm first and the Commandment second. The
+operator's score waits on the Church ranking both.
 
 ## Critical product path
 
-Ten items, in this order — each its own brainstorm
-→ spec → plan → ship cycle, implemented sequentially, a
-dependency (`## Sequencing`) ahead of benefit over cost.
-The 0-items finished the release: the ledger's one
-deploy — `fa_` names (shipped;
-docs/superpowers/specs/fa-prefix-design.md), the
-fence (shipped;
-docs/superpowers/specs/ledger-fence-design.md),
-`FA_GIT_SHA` (shipped;
-docs/superpowers/specs/fa-git-sha-design.md), the
-marker retired and boot's gates (shipped;
-docs/superpowers/specs/ledger-migrations-design.md),
-and the wipe and reseed that landed them (shipped
-2026-12-02;
-docs/superpowers/specs/ledger-wipe-reseed-design.md,
-`## The cutover`). What is left: what
-a pilot tenant needs (5–7), the process engine and
-its AI worker on that (9–12; 11a is the assigned
-workbox pool), two processes (13), and the member
-kinds unified (14). An
-item's number is its name, which specs, plans, and
-code comments cite; specs and plans written before the
-0-items were named call 0f and 0h items 2 and 3.
+Spec-sized new capability or operability the product
+needs, each its own brainstorm → spec → plan → ship
+cycle, implemented one at a time and ordered by the
+key, with `## Sequencing` as its dependencies. An
+item's title, the bold lead of its bullet, is its
+name: specs, plans, and code comments cite it.
 
-- **5.** A person's first sign-in — no page mints a
+- **A person's first sign-in** — no page mints a
   credential: the seed does
   (`formSeedCredentialMessagePairs`,
   `api/mock-data/seed-message-pairs.ts:2458`), and a
@@ -48,18 +84,22 @@ code comments cite; specs and plans written before the
   PII, and a membership, and no credential, for a
   member who cannot sign in. One primitive, two flows:
   a single-use, expiring, emailed link whose holder
-  sets a password — sent on invitation grant (whether
-  grant or the link creates the identity is the
+  sets a password — sent when an invitation is
+  granted (whether granting it or the link creates
+  the identity is the
   brainstorm's first question) and on "forgot
   password". `identities/:id/credentials/:cid` already
   accepts `kind: 'password'`; the link is the missing
   authorization to reach it. Email is an external
   service behind an adapter, its key supplied at deploy
   and never logged; the link token is a secret at rest
-  under item 0f's discipline. Not sign-up: a stranger
+  under the ledger fence's discipline
+  (`docs/superpowers/specs/ledger-fence-design.md`).
+  Not sign-up: a stranger
   creating an organization stays its own bullet
   (SP-6). Includes: invitation email delivery.
-- **6.** Operable — what a pilot tenant's data needs before it
+  Rank: 3 · II · C2
+- **Operable** — what a pilot tenant's data needs before it
   exists. A backup the operator has restored once:
   Render's schedule, a written restore drill, its
   measured duration, and the full check passing
@@ -82,7 +122,9 @@ code comments cite; specs and plans written before the
   privilege functions do not count and `SET ROLE`
   still reaches.
   `fa_archiver` adds a backup no host
-  owns (item 0f's principle): it holds SELECT on a view
+  owns (the ledger fence's principle,
+  `docs/superpowers/specs/ledger-fence-design.md`): it
+  holds SELECT on a view
   without the two fenced secrets columns, cannot log in,
   exports through `COPY`, and restores onto any Postgres
   — `pg_dump` cannot serve it, because it locks the table
@@ -93,23 +135,26 @@ code comments cite; specs and plans written before the
   leaves no longer do, and the api runs the same, since
   it reads no credential back. A full copy for a host
   move stays the owner's `pg_dump`. The brainstorm
-  settles whether the archiver's view also applies item
-  2's hiding rule, so an archive never holds removed PII.
+  settles whether the archiver's view also applies the
+  ledger fence's hiding rule, so an archive never holds
+  removed PII.
   Cross-environment blocking, so
   `./bin/deploy --render TOKEN --commit SHA --postgres
   mock-data` can never wipe the tenant database from a
   laptop. No connection reaches the database from
-  outside its host's private network — essential before
-  launch. On Render that is an empty `ipAllowList`,
-  which the operator has emptied (external access is
-  closed); the brainstorm confirms an empty list
-  refuses every outside address and leaves the private
-  network alone. Nothing of ours needs the
+  outside its host's private network: on Render that
+  is an empty `ipAllowList`, and the operator has
+  emptied it (shipped; external access is closed).
+  What remains is the brainstorm's confirmation that
+  an empty list refuses every outside address and
+  leaves the private network alone. Nothing of ours
+  needs the
   outside door: on Render, seed and wipe already run as
   one-off jobs inside it, on the owner service, a cron
   job service that alone holds an `fa_owner` member's
-  URL (`run_owner_job`, `bin/postgres-lib`). Item 0f
-  refuses a foreign login — one that belongs to none of
+  URL (`run_owner_job`, `bin/postgres-lib`). The
+  ledger fence refuses a foreign login — one that
+  belongs to none of
   our roles — and this keeps the port out of its
   reach. Error logs as
   one JSON object per line, as the request log already
@@ -136,16 +181,19 @@ code comments cite; specs and plans written before the
   (`server/http-server.ts:813-817`). An alert when
   `/status` is not 200 or the error rate rises.
   `FA_TRUSTED_PROXY_HOPS` set to Render's real hop
-  count. Item 4 shipped. Includes: the throttle seam
-  — a global cap if the hops are wrong, refresh and
-  exchange unlimited (`tests/http-throttle.test.ts`).
-- **7.** The membership profile — an organization-side profile
+  count. Closes KNOWN seam "Throttle is a global cap
+  if `FA_TRUSTED_PROXY_HOPS` is wrong; refresh/exchange
+  unlimited" (`tests/http-throttle.test.ts`).
+  Rank: 1L · I · C3
+- **The membership profile** — an organization-side profile
   per membership, so the identity "Tony Stark, CEO"
   holding a contractor membership elsewhere appears
   there as "contractor": the document shape (keys on
   the membership body, or a nested facet under the
   membership mirroring `identities/:id/pii` — the
-  brainstorm decides, under item 0f's rule that a
+  brainstorm decides, under the ledger fence's rule
+  (`docs/superpowers/specs/ledger-fence-design.md`)
+  that a
   profile removable on its own is its own document,
   since keys on the membership body would hide that
   membership's whole history), its validator, derive,
@@ -161,12 +209,15 @@ code comments cite; specs and plans written before the
   `client/members.ts:88-101`), and the roster reports a
   seat with none as `{ present: false }`
   (`client/members.ts:124`). The seed
-  already carries the contradiction (the admin holds
-  two memberships with one title). Lands before
-  items 11 and 12, whose designer roster and AI
-  memberships read it, and replaces the roster's
-  absent profile with the read.
-- **9.** The bell reaches the browser — every write already
+  already carries the contradiction (the seeded
+  organization admin holds
+  two memberships with one title). It replaces the
+  roster's absent profile with the read. The designer
+  roster reads only each member's name today; whether
+  "Processes" or "Headless AI worker" shows the
+  membership profile is the operator's call.
+  Rank: 2 · IV · C2
+- **The bell reaches the browser** — every write already
   `pg_notify`s `fa_events` with a scoped
   `NotificationEvent` (`shared/notifications.ts`;
   `notifyPayload`, `api/advisory-lock.ts:17-26`, 8000-byte
@@ -180,13 +231,15 @@ code comments cite; specs and plans written before the
   browser`), fenced to the session's organization and
   identity, delivered into the existing
   `fusion-angle:data` refresh so pages change nothing.
-  Precedes item 10 (a chat that does not update is not a
-  chat) and item 12 (the worker trusts the bell, never
-  polls). Includes: stale-until-navigation (closes KNOWN
+  Precedes "Chats" (a chat that does not update is not a
+  chat) and "Headless AI worker" (the worker trusts the
+  bell, never polls). Includes: stale-until-navigation
+  (closes KNOWN
   seam "Stale-until-navigation (no LISTEN)" —
   `tests/advisory-lock.test.ts` 'postgres notify is
   issued; server never LISTENs').
-- **10.** Chats — a conversation on any document at
+  Rank: 2 · I · C2
+- **Chats** — a conversation on any document at
   `/…/:collection/:id/chat/` with as little ceremony as
   the plane allows: a message is a POST pair at that
   document, the chat is that document's history, and
@@ -196,11 +249,13 @@ code comments cite; specs and plans written before the
   deletions, and attachments are its questions).
   Authorship is `requester_identity_id`, so an AI
   seat's messages need no extra field. Reads ride the
-  fenced org; updates ride item 9. Consumed by item 11
-  (a chat on every record and work order) and item 12
-  (the channel a person uses to instruct and correct a
+  fenced org; updates ride "The bell reaches the
+  browser". Consumed by "Processes" (a chat on every
+  record and work order) and "Headless AI worker" (the
+  channel a person uses to instruct and correct a
   worker).
-- **11.** Processes — re-implement flows, work orders, and the
+  Rank: 3 · VIII · C2
+- **Processes** — re-implement flows, work orders, and the
   workbox with a node as a process. Four kinds, each
   defined by what it waits on and what it emits:
   record modification (today's node — a member or
@@ -214,7 +269,7 @@ code comments cite; specs and plans written before the
   directed and cyclic. Kept: the pair plane, the graph
   frozen into the work order at creation, the claim
   alphabet, all-see-all. Each record and work order
-  carries a chat (consumes item 10). The brainstorm's
+  carries a chat (consumes "Chats"). The brainstorm's
   first questions: what the two nested kinds share,
   and how a cycle across a sub-flow boundary
   terminates. Flows keep an event walk
@@ -256,18 +311,19 @@ code comments cite; specs and plans written before the
   the mirror trigger; and the canvas entries of the
   genericity bullet (`#noteMutation`, `handleSpace`,
   Delete's `preventDefault`).
-- **11a.** Assigned workbox pool — Available lists only
+  Rank: 3 · IX · C3
+- **Assigned workbox pool** — Available lists only
   unclaimed or released work whose current node lists
   this user. Today's workbox ships the org pool: every
   unclaimed or released active work order, any node,
   and hides others' live claims. This item replaces
-  that pool and item 11's kept all-see-all on the
+  that pool and the all-see-all "Processes" keeps on the
   inbox (`ARCHITECTURE.md` workbox visibility;
   TEST-PLAN WB20–WB22; `buildInboxItems` in
   `web-app/app/presenters/workbox-inbox.ts`). My Work
   in process stays this user's live claims. Consumed
-  by item 12 (an AI seat's workbox is then only the
-  work assigned to that seat).
+  by "Headless AI worker" (an AI seat's workbox is
+  then only the work assigned to that seat).
   Layer 1 pin: a member not in the current node's
   `memberIds` cannot claim that work order — PUT
   `work-orders/:id/claim` is refused, and the claim
@@ -278,35 +334,38 @@ code comments cite; specs and plans written before the
   not read the node's `memberIds`. Oracle: Tony
   cannot claim a work order sitting on a node that
   lists only Sarah; the row stays in available.
-- **12.** Headless AI worker — a process that hears item 9's
-  bell for each AI seat's workbox, claims the work
-  order as that seat (the `client_credentials` grant
+  Rank: 2 · II · C1
+- **Headless AI worker** — a process that hears the
+  bell ("The bell reaches the browser") for each AI
+  seat's workbox, claims the work
+  order as that seat (a `grant_type` of
+  `client_credentials`
   already mints a service identity's token, so every
   pair it lands names the agent as
   `requester_identity_id`), assembles the record
   definition, the attribute values (which — the
   brainstorm decides), the node instructions
   (`withNodeTaskInstructions` already stores them),
-  and the chat (item 10), asks the model to follow them
+  and the chat ("Chats"), asks the model to follow them
   precisely, validates the reply at the gate like any
   other uninstructed voice, and applies it: attribute
   updates in record-PATCH form and the outgoing edge.
   API-only; no page. Decide in the brainstorm: an
   in-process loop or a second verb of the binary (a
-  second process is item 13's precondition, the
-  claim-expiry event, arriving early); the model
+  second process is the precondition of "Two
+  processes", the claim-expiry event, arriving early);
+  the model
   behind an adapter with its key supplied at deploy
   and never logged; bounded retries with backoff; a
   loop guard and a spend ceiling for a cycle whose
   every node is an AI seat; record content treated as
-  data, never as instruction. Consumes items 9, 10, and
-  11. Includes: roster seat naming an AI agent
-  (`tests/family-registry.test.ts:98-105`); an AI seat's
-  identity is a `service` identity with an accepted
-  membership;
-  FLOW-CANVAS.md's display-only AI checkboxes
-  (`## Members and attributes`).
-- **13.** Two processes — high availability for the app and
+  data, never as instruction. Consumes "The bell
+  reaches the browser", "Chats", and "Processes".
+  Includes: a roster seat naming an AI agent, which no
+  pin holds today; FLOW-CANVAS.md's display-only AI
+  checkboxes (`## Members and attributes`).
+  Rank: 3 · I · C3
+- **Two processes** — high availability for the app and
   for Postgres on Render. The app's precondition is in
   the tree: a claim decides expiry against its
   request's stamp (`isClaimUnlapsedAt`,
@@ -317,17 +376,19 @@ code comments cite; specs and plans written before the
   replica's clock decides the boundary; record the
   expiry decision as its own event first. Then two
   replicas
-  behind Render's balancer, each answering item 4's
-  probe; LISTEN in each (item 9 is per process by
+  behind Render's balancer, each answering the
+  `/status` health probe (`e5a5d501f`); LISTEN in each
+  ("The bell reaches the browser" is per process by
   construction); the throttle's per-process counters
   named as a known cost or moved to the store; a
   Postgres plan with a standby and a rehearsed
   failover. Closes KNOWN seam
   "Single mint process" and retires ARCHITECTURE.md's
-  "do not run two replicas". Consumes items 4, 6, 9,
-  and the examination report's lock and growth findings
-  (`docs/superpowers/specs/2026-09-15-one-table-examined-report.md`).
-- **14.** Unify the three member kinds: human, AI agent,
+  "do not run two replicas". Consumes the `/status`
+  health probe, "Operable", and "The bell reaches the
+  browser".
+  Rank: 2L · I · C3
+- **Unify the three member kinds**: human, AI agent,
   service.
   They are one thing (an identity with an accepted
   membership) spelled three ways. A human is the
@@ -347,7 +408,8 @@ code comments cite; specs and plans written before the
   (`web-app/app/presenters/human-member-detail.ts`,
   `ai-member-detail.ts`, `service-member-detail.ts`),
   the last two sharing `buildShell` byte for byte (the
-  bullet on the member detail chrome below). Decide
+  entry "`buildShell` and the action-button builders
+  are byte-identical"). Decide
   first, by measurement and a spec: one `members/`
   collection keyed by a `kind` of `human`, `ai` or
   `service`, with the kind-specific body as its own
@@ -359,16 +421,25 @@ code comments cite; specs and plans written before the
   new route, validator, search join and presenter.
   Storage already reads on disk, so this is a migration:
   name the old routes' retirement and the seed's
-  counts (`EXPECTED_MESSAGE_PAIR_COUNT`). Oracle: one
+  counts (`EXPECTED_MESSAGE_PAIR_COUNT`). "Table
+  migrations" covers table and fence changes only: if
+  a tenant's data predates this item, the
+  one-collection option is a document migration no
+  entry holds, while the collections-stay option moves
+  no storage; which comes first is the operator's
+  call. Oracle: one
   reader answers a member's name and kind for all
   three; `grep -rn "'/ai-agents/'\|'/services/'" api`
   names one site, not five; the three presenters share
   one chrome; and the members page, search, roster and
   seed pass unchanged at Layer 1 and Layer 2.
+  Rank: 4 · III · C3
 
 ## Critical functionality path
 
-Off the critical path; each with its oracle.
+Fixes to shipped behavior at harm 1 or 1L, and the
+entries the operator has put ahead of Later work.
+Each entry carries its oracle.
 
 - A revocation's cutoff is the client's clock. The
   token-revocation PUT carries `at` from the browser's
@@ -386,10 +457,11 @@ Off the critical path; each with its oracle.
   a client-minted stamp drives
   (`docs/superpowers/specs/2026-09-25-state-by-put-design.md:361-362`).
   The pair's own `response_at` is the one clock, as the
-  grant's issue instant already reads it. Oracle: a
+  instant a token is issued already reads it. Oracle: a
   revocation stamped by a skewed client still refuses
   every token issued before the server received it, and
   none issued after.
+  Rank: 1L · II · C1
 - An idea submission's submitter and time are the
   client's word. The submission PUT carries `member_id`
   and `at` in its body (`putIdeaSubmissionOf`,
@@ -412,8 +484,9 @@ Off the critical path; each with its oracle.
   naming another member or another instant records the
   idea's creator and creation instant regardless, and
   `putIdeaGenesisSubmission` sends neither
+  Rank: 1L · II · C1
 - The four counting checks close before their
-  statement: the last accepted admin
+  statement: the last accepted organization admin
   (`refuseLastAdmin`, `api/invitations-domain.ts:335-355`),
   the record-type RESTRICT (`api/routes.ts:4610-4620`),
   the attribute RESTRICT (`api/routes.ts:977-990`, and
@@ -424,25 +497,28 @@ Off the critical path; each with its oracle.
   default-organization write reads an accepted
   membership (`membershipOf`,
   `api/organization-requests.ts:120-129`) and then
-  writes. A grant reads the membership head
+  writes. An invitation reads the membership head
   (`postOrganizationInvitation`,
   `api/invitations-domain.ts:588`) and then lands
-  (`:607`). Two grants of one email name one
+  (`:607`). Two invitations of one email name one
   document, `<organization-id>:<identity-id>`. That
-  leg may hold already: the grant latches the head it
+  leg may hold already: the invitation latches the head
+  it
   read (`genesis` or `in-order`, `:604-606`), and the
   statement refuses a latch the head has moved past
   (`rawOutcome`, `shared/ledger-statement.ts:204-214`);
   no race pins it.
-  Oracle: two writers race the last accepted admin,
-  a record-type DELETE against an instance create, an
-  attribute DELETE against a flow PUT, an instance
-  DELETE against a binding, a default-organization
-  PUT against that membership's removal, and two
-  grants of one email; each race refuses one writer.
+  Oracle: two writers race the last accepted
+  organization admin, a record-type DELETE against an
+  instance create, an attribute DELETE against a flow
+  PUT, an instance DELETE against a binding, a
+  default-organization PUT against that membership's
+  removal, and two invitations of one email; each race
+  refuses one writer.
   The guard lives in the write's own statement, since
   the write path holds no transaction and no advisory
   lock.
+  Rank: 1 · X · C2
 - The work-order gates check no node and no edge.
   `assertRequiredAttributesAtExit` (`api/routes.ts`) returns
   when the head's `state` names no node in its frozen
@@ -467,6 +543,7 @@ Off the critical path; each with its oracle.
   node absent from the graph, a transition with no edge from
   the head's `state`, or a PUT whose `flow_graph` drops the
   head's `state`, is refused at the gate.
+  Rank: 1L · I · C2
 - The Send Back feedback textarea is discarded.
   `web-app/app/presenters/idea.ts:425-440` renders
   `<textarea id="approval-send-back-feedback">` in the
@@ -480,6 +557,7 @@ Off the critical path; each with its oracle.
   TEST-PLAN case claims the feedback survives. Oracle: a
   Layer 1 test asserting the typed feedback reaches the
   transition
+  Rank: 1 · I · C1
 - Class the ideas-list drop indicator. The walk of
   the build "Bind a genesis instance before WB11
   submit" (31 Oct) scored D37 BLOCKED: `buildIndicator`
@@ -496,6 +574,7 @@ Off the critical path; each with its oracle.
   write); a Layer 1 pin asserts the class and an
   empty `style` attribute; a later walk can witness
   D37's live flip.
+  Rank: 4 · III · C1
 - Seed one bound Data Capture work order. A live
   create binds, but the one seeded bound work order,
   WO01, is Archive, so R14/WB11 have no seeded bound
@@ -505,6 +584,7 @@ Off the critical path; each with its oracle.
   seed row) can claim; a later walk can fill Company
   Name and Contact Email and submit; the
   gate-violation work order stays unbound.
+  Rank: 4 · I · C1
 - A latched write aligned to RFC 9110 §13.1.1. When
   its `If-Match` fails, the RFC lets the origin answer
   2xx if it can verify that the requested state change
@@ -534,8 +614,8 @@ Off the critical path; each with its oracle.
   head's predecessor answers 412 even when that head
   is its own first attempt and holds its state. No
   client sends one today: the 412 loops read a fresh
-  head and latch, and no `fetch` times out. The
-  retries bullet below makes it reachable, because a
+  head and latch, and no `fetch` times out. "API
+  retries, unified" makes it reachable, because a
   PUT resent after an unknown outcome would answer
   412 to its own success. How far to align is this
   bullet's brainstorm to decide.
@@ -569,6 +649,7 @@ Off the critical path; each with its oracle.
   PUT with its original `If-Match` and gets 200 with
   the landed pair's `etag`, and `./bin/test postgres`
   pins the same on the table
+  Rank: 2 · VII · C2
 - API retries, unified — the client resends by two
   unrelated mechanisms spread across its files, and leaves
   the commonest failures unhandled. Contention: flow PUT
@@ -654,6 +735,7 @@ Off the critical path; each with its oracle.
   included, its `conflictNotice` state outliving a
   refresh (`web-app/workbox/work-order-box.ts`,
   `#transition` and `#recoverFrom412`)
+  Rank: 2 · I · C3
 - Gone for every document. A record instance's id is
   retired for good: the never-written latch
   makes tombstone-wins the statement's rule, and a
@@ -693,6 +775,7 @@ Off the critical path; each with its oracle.
   foreign organization's retired document answers what
   its live one does; history and past versions answer
   410 with the document.
+  Rank: 1 · VII · C2
 - An idea converts whatever its state. The conversion
   (`api/routes.ts:4059-4167`) latches the idea on the client's
   tag and runs one statement: the idea in order, the
@@ -716,6 +799,7 @@ Off the critical path; each with its oracle.
   `approved` (promoted, deleted, or any other state)
   answers 409 naming the idea and stores nothing; an
   approved idea converts as today.
+  Rank: 1L · IV · C1
 - Instances and bound work orders name the record-type
   version they were written against. An instance's state
   is `{ id, organization_id, record_type_id, values }`
@@ -732,6 +816,7 @@ Off the critical path; each with its oracle.
   equal to the record type's ETag at the write that
   produced that version, and a later type write leaves
   the older version's `record_type_etag` unchanged.
+  Rank: 3 · VI · C2
 - Toast doubled live region and tab order.
   `ensureContainer` appends last in tab order and sets
   `aria-live=polite` (`web-app/app/toast.ts:94-104`);
@@ -740,6 +825,7 @@ Off the critical path; each with its oracle.
   Interface), unmeasured. Oracle: tab from the last page control
   reaches the live toast's dismiss; one live region,
   not two
+  Rank: 2 · V · C1
 - The context is the one source of `operation-id`, by
   the message-plane spec
   (`docs/superpowers/specs/2026-09-23-message-plane-design.md:534-541`),
@@ -757,6 +843,7 @@ Off the critical path; each with its oracle.
   reaches. Oracle: no `?? ''` reads `operation-id` under
   `api/`, `headerFieldsWithOperationId` is gone, and the
   raw verbs take a `string`.
+  Rank: 4 · III · C1
 - A dragged objective slider's readout speaks a second
   voice: `web-app/projects/project-panel.ts`'s input handler
   writes `sign + String(v)` (ASCII `-100`) where the
@@ -765,6 +852,7 @@ Off the critical path; each with its oracle.
   Oracle: a Layer 2 test that drags a `.baseline-slider`
   to its minimum and reads `.slider-value` as
   `formatSigned(-100)`
+  Rank: 2 · III · C1
 - Inbox rows wrap at desktop width. At 1280×800 a
   "Customer Onboarding" card grows from 92px to 116px
   tall because the flow name and the `Work order` label
@@ -773,6 +861,7 @@ Off the critical path; each with its oracle.
   it needs its own small design. Oracle: a Layer 2 test
   reads every inbox card one line tall at 1280×800 and
   `scrollWidth <= innerWidth` at 320px
+  Rank: 2 · V · C2
 - The two id links show no affordance and no arrival.
   The Instance badge
   (`web-app/app/presenters/workbox-detail.ts:512`)
@@ -786,6 +875,7 @@ Off the critical path; each with its oracle.
   background is the cheapest step. Oracle: a linked id
   differs in computed style from an unlinked one beside
   it, and the jumped-to row from its siblings
+  Rank: 2 · V · C1
 - A failed first load skips the `?instance=` scroll.
   `openRecord` scrolls once, after its `load`
   (`web-app/records/record-panel.ts:138-141`); when that
@@ -793,6 +883,7 @@ Off the critical path; each with its oracle.
   the rows and nothing scrolls to the linked one.
   Oracle: a Layer 2 test fails the first instances read,
   clicks Try Again, and finds the linked row in view
+  Rank: 2 · I · C1
 - Header badges and the work order link button clip no
   id. The work order box's `Work order` badge
   (`presenters/workbox-detail.ts:417-424`) and the record
@@ -802,6 +893,7 @@ Off the critical path; each with its oracle.
   bounds them for `.displayed-id`'s `max-width: 100%`.
   Oracle: a 64-character id in either renders within its
   container at 320px, with an ellipsis
+  Rank: 2 · III · C1
 - R6 and R7 against the constraint editor. R6 holds in
   a stronger form: no picker renders for
   `select`. R7's primary clause is false: `regex` is
@@ -813,6 +905,7 @@ Off the critical path; each with its oracle.
   that is a defect; the pins
   (`tests/presenter-record-detail.test.ts:122`, R7;
   `:141`, R6) make any rewrite honest
+  Rank: 2 · IV · C1
 - A received POST or PATCH names the root, not the head
   it acted on. By design a received POST or PATCH
   names the head its `If-Match` named — the state it
@@ -834,6 +927,7 @@ Off the critical path; each with its oracle.
   received in-order POST's `supersedes` equals its
   `If-Match`, or SCHEMA.md states the rule and a test
   pins the root.
+  Rank: 4 · III · C1
 - The memory backend hashes each row through
   asynchronous digests, and a synchronous SHA-256 would
   cut what a seed costs. Classifying a statement takes
@@ -863,6 +957,7 @@ Off the critical path; each with its oracle.
   import graph stays free of `node:`, and `./bin/test`
   measured the same way takes at most 0.86 of its time
   before
+  Rank: 4 · XI · C1
 - The Workbox GETs one history for every work order to
   color its rows. Once the first lists paint,
   `loadStepTimes` (`web-app/workbox/index.ts:380`) asks
@@ -891,8 +986,13 @@ Off the critical path; each with its oracle.
   not grow with a flow's archived work orders; a second
   fails the first lists GET, answers its retry, and
   finds the rows marked by their steps' usual times
+  Rank: 2 · XII · C2
 
 ## Later work
+
+Everything else: fixes at harm 2 and below,
+capabilities, work that waits on a trigger or a
+measurement, and internal work.
 
 - A click right after an in-page navigation is lost.
   `@view-transition { navigation: auto }`
@@ -928,6 +1028,7 @@ Off the critical path; each with its oracle.
   handler; it asserts that window is no longer than the
   bound the operator rules, red today at any bound
   under about 250 ms idle.
+  Rank: 2 · I · C1
 - Restore an archived idea. Archive in the Ideas
   page's panel is one-way: `ideaIsVisible`
   (`shared/types.ts:1747`) drops `archived` from the
@@ -936,6 +1037,7 @@ Off the critical path; each with its oracle.
   already takes any state. Oracle: an archived idea
   is reachable from the ideas page and returns to
   `active` from it.
+  Rank: 3 · III · C1
 - Top-bar search over every entity the caller is
   authorized for. It searches ideas, projects, members,
   and pages today. Extend it to flows, work orders,
@@ -945,7 +1047,7 @@ Off the critical path; each with its oracle.
   `organizationSearch` (`api/organization-search.ts`)
   and matches only on what its own GET serves the
   caller.
-
+  Rank: 3 · IX · C2
 - `./bin/measure api` — the API's speed, in one run,
   on the chart. Nothing records how fast the API
   answers: `--profile` counts each page's API requests
@@ -993,6 +1095,7 @@ Off the critical path; each with its oracle.
   lines on two zero-based axes, and a `Deno.test`
   feeding the harvester a log with one 5xx line
   asserts the refusal
+  Rank: 4 · XII · C2
 - Eliminate optional request headers, for an
   unconditioned PUT or DELETE overwrites a head its
   caller never read. The `endpoint`
@@ -1011,6 +1114,7 @@ Off the critical path; each with its oracle.
   (`api/request-header-names.ts:44-47`), outside the
   oracle. Oracle: no `endpoint` declaration answers
   `optional` for any request kind.
+  Rank: 1 · I · C2
 - XSS can use the refresh cookie from the page. The
   cookie is HttpOnly, SameSite=Strict, Path=
   `/api/authentication`, Secure
@@ -1026,8 +1130,10 @@ Off the critical path; each with its oracle.
   Oracle: a Layer 1 case that an unauthenticated page
   script cannot mint a live access token from the
   cookie alone
-- Rotate the owner and api logins' passwords after the
-  first seed. The trigger is a password that must change
+  Rank: 1L · II · C2
+- **Rotate the owner and api logins' passwords** —
+  after the first seed. The trigger is a password that
+  must change
   once the ledger is live: a leak, or an operator's
   rotation. The host step (`bin/render-host-step.ts`)
   sets both passwords on every run, so it is rerunnable
@@ -1039,7 +1145,9 @@ Off the critical path; each with its oracle.
   So the step is refused at connect
   (docs/superpowers/specs/ledger-wipe-reseed-design.md,
   Decision 12 and "Open for the operator" item 3). The
-  0i local rehearsal measured that `fusion_angle` keeps
+  local rehearsal of the wipe and reseed
+  (`docs/superpowers/specs/ledger-wipe-reseed-design.md`)
+  measured that `fusion_angle` keeps
   ADMIN on the owner login it created and can still
   reach the `postgres` maintenance database, so a
   rotation route exists from there; ADMIN on the api
@@ -1049,19 +1157,23 @@ Off the critical path; each with its oracle.
   rotation leaves each login signing in with its new
   password and refused with its old one, and the
   seeded ledger unchanged
-- An admin seats an identity without its consent. The
-  direct seat — an admin's membership PUT naming an
-  identity — lands a membership the identity never
-  accepted, a power the membership spec keeps open
+  Rank: 1L · II · C2
+- An organization admin seats an identity without its
+  consent. The direct seat — an organization admin's
+  membership PUT naming an identity — lands a
+  membership the identity never accepted, a power the
+  membership spec keeps open
   (`docs/superpowers/specs/`
   `2026-10-01-membership-and-versions-design.md:269-270`).
   It lands beside the shipped identity fence and the
   memberships statement
   (`POST organizations/:id/memberships/`), which bounds
-  whom an admin may name at all. Oracle: a seat the
-  identity did not accept reads pending until it does,
+  whom an organization admin may name at all. Oracle: a
+  seat the identity did not accept reads pending until
+  it does,
   or the owner rules the direct seat a deliberate power
   and TEST-PLAN.md says so
+  Rank: 1L · II · C1
 - Gate the PII PUT on a live identity document.
   `PUT identities/:id/pii` writes the slot at
   `('/identities/<id>/', 'pii')` with no check that
@@ -1069,13 +1181,15 @@ Off the critical path; each with its oracle.
   `deriveIdentityPii` needs none either — so a future
   write can mint an orphan slot that `GET` answers 200
   for while `deriveIdentityPiiRows` (login by email,
-  grant by email, the roster views) cannot see it. Spec
+  an invitation by email, the roster views) cannot see
+  it. Spec
   2026-09-15 exact-read folds § 3 covers existing data
   by wipe (Decision 8), not future writes. A validator
   at the gate, not a downstream check. Oracle: a PUT
   with no identity document 404s, and
   `tests/drift-identities.test.ts`'s orphan-slot pin
   becomes unreachable by construction, not by fixture
+  Rank: 1L · I · C1
 - A DOM-free server universe — `deno.json` is the only
   project and its `lib` includes `dom`, so a `document`
   in `api/` or `server/` type-checks: a `document`
@@ -1085,12 +1199,13 @@ Off the critical path; each with its oracle.
   `:184`) live on `lib.webworker` without `document`.
   Oracle: a
   `document` reference in `api/` fails `./bin/test validate`
+  Rank: 4 · I · C1
 - The gate consumes the declared header states. The
   declarations for the nine headers `handleRequest`
   reads are held to the gate by
   `tests/request-header-states.test.ts`, on every route
   and verb the route table offers and the token route
-  once per grant type: each `required`, `forbidden`,
+  once per `grant_type`: each `required`, `forbidden`,
   and `alternative` state matches the presence refusal
   a matched route answers, and each `alternative` set
   names the members the gate admits. The gate could ask
@@ -1122,6 +1237,7 @@ Off the critical path; each with its oracle.
   refusals need pins of their own before this unit
   moves anything. Oracle: no refusal over a header's
   presence decides from anything but the declaration.
+  Rank: 4 · III · C2
 - An RFC 7009 revocation endpoint for OAuth clients.
   Revocation today is
   `identities/:id/tokens/:jti/revocation`: the identity
@@ -1144,19 +1260,27 @@ Off the critical path; each with its oracle.
   200 and stores nothing; a token issued to another
   client is refused; a real and a guessed token of the
   same length answer byte-identical responses.
+  Rank: 3 · II · C2
 - Physical PII erasure — waits on its trigger:
-  product-path item 0f hides removed PII, it does not
-  delete it. Activates on a tenant contract or a
+  the ledger fence
+  (`docs/superpowers/specs/ledger-fence-design.md`)
+  hides removed PII, it does not delete it. Closes
+  KNOWN seam "Removed PII persists as superseded pairs
+  in the owner-only ledger". Activates on a tenant
+  contract or a
   jurisdiction that requires physical deletion. The pairs
-  item 0f's policy hides are the pairs to delete, and
+  the ledger fence's policy hides are the pairs to
+  delete, and
   `fa_eraser` deletes them through a view of exactly those
   pairs: it holds DELETE on that view and SELECT on the id
   and the hash alone, sees no bytes, and cannot log in
-  (item 0f's principle). Measured on Postgres 18.6: through
+  (the ledger fence's principle). Measured on Postgres
+  18.6: through
   such a view a live pair and a DELETE head each delete
   zero rows, the hidden pairs delete and come back named,
   and the table itself is refused; `fa_owner` owns the
-  view, so item 0f's policy hides nothing from it. An
+  view, so the ledger fence's policy hides nothing from
+  it. An
   erasure pair names the removed ids and hashes so every
   absence is accounted for — `supersedes` is
   unenforced so an erasure pair can name absent ids —
@@ -1166,12 +1290,13 @@ Off the critical path; each with its oracle.
   own, held to erasure pairs by a check option (measured:
   such a view refuses a row at another path), or another
   role writes the record. Until it ships the page says
-  "removed", never "erased" (item 0f). `DELETE` is logical
+  "removed", never "erased" (the ledger fence). `DELETE`
+  is logical
   until `VACUUM`, and WAL and point-in-time backups hold
   the bytes until the host's retention expires — state the
   window. The brainstorm also settles two questions this
   bullet inherits. Cascade: erasing a document's pairs
-  follows the DELETE cascade policy (its bullet below),
+  follows the policy "DELETE cascade" sets,
   because a dependent that copied the erased values into
   its own state — a revision, an operation's response —
   still holds them, so erasure walks the same reference
@@ -1190,12 +1315,16 @@ Off the critical path; each with its oracle.
   'deleted PII remains in superseded pairs; login is 401'
   inverted for the erased pairs, and each erased
   document's one remaining pair is its tombstone.
-- The reporter — `fa_reporter`, named in product-path
-  item 0f only as an example of its principle: a role
+  Rank: 3 · II · C3
+- The reporter — `fa_reporter`, named in the ledger
+  fence (`docs/superpowers/specs/ledger-fence-design.md`)
+  only as an example of its principle: a role
   created with its first worker, never before. Nothing
-  about it is defined yet — its view, its grants, and
+  about it is defined yet — its view, what it is
+  granted, and
   whether it sees hidden pairs are its own brainstorm's.
   Activates with the first worker that needs reports.
+  Rank: 3 · II · C2
 - The cross-party delegation ledger
   (`api/authentication.ts:1199-1204`;
   `tests/api-authentication-token.test.ts:1028`): how
@@ -1204,12 +1333,18 @@ Off the critical path; each with its oracle.
   message-plane spec's Decision 4,
   `docs/superpowers/specs/`
   `2026-09-23-message-plane-design.md:165-177`)
+  Rank: 3 · II · C2
 - Passkey, provider-IdP, and corporate-OIDC ceremonies
   (`api/authentication.ts:1852-1888`;
   `tests/api-authentication-authorize.test.ts:253`)
-- Per-client multi-audience, DPoP `cnf`, jti reuse
-  detection (`shared/types.ts:527-529`;
-  `shared/access-token-decode.ts:30-31`)
+  Rank: 3 · II · C3
+- Per-client multi-audience and DPoP `cnf`
+  enforcement (`shared/types.ts:527-529`;
+  `shared/access-token-decode.ts:30-31`). Refresh-chain
+  jti reuse detection has shipped:
+  `api/authentication.ts` revokes the whole chain on a
+  rotated-away or unknown jti.
+  Rank: 3 · II · C2
 - Cryptographically signed ledger — brainstorm signing
   of stored pairs. The ledger store hashes both
   messages where they are stored
@@ -1221,8 +1356,10 @@ Off the critical path; each with its oracle.
   hashes'), and a hash nothing recomputes proves
   nothing
   (`docs/superpowers/specs/2026-08-24-etag-is-the-pair-id-design.md`).
-  Item 6's full check will be the first reader; signing
+  The full check "Operable" builds will be the first
+  reader; signing
   is what remains after it.
+  Rank: 4 · II · C3
 - A pure-TypeScript scrypt would retire the last
   product-process `node:` import
   (`server/scrypt-hash.ts`). Measured at
@@ -1241,6 +1378,7 @@ Off the critical path; each with its oracle.
   platform primitive. `@denorg/scrypt` and
   `@wildboar/scrypt-0` also exist on JSR, unexamined.
   Oracle: byte-identical digests for the stored parameters.
+  Rank: 4 · VIII · C1
 - Objective lifecycle history compares two clocks:
   `revision.at` is client-minted while the lifecycle `at`
   is the server-stamped pair fact. A browser clock ahead of
@@ -1251,6 +1389,7 @@ Off the critical path; each with its oracle.
   `nowUtc()`), `web-app/projects/project-panel.ts:873-936`,
   and the throw at
   `web-app/app/presenters/project-score-history.ts:206-211`
+  Rank: 2 · I · C1
 - `subscribeOnce` guarantees "never two" live subscriptions,
   not "always one": a bell arriving between teardown and
   re-arm is dropped, leaving an empty list page blank.
@@ -1258,6 +1397,7 @@ Off the critical path; each with its oracle.
   fetch window; a pending flag would close it but
   reintroduces the shared state the design avoids —
   `client/channels.ts:214-225`
+  Rank: 2 · I · C1
 - The records list's steady-state subscribe is
   fire-and-forget. `subscribeRecordChanges(async () => {
   … await getRecords … })` (`web-app/records/index.ts:
@@ -1267,6 +1407,7 @@ Off the critical path; each with its oracle.
   the records list renders Try Again, zero unhandled
   rejection — the same pin shape as
   `tests/ideas-empty-subscribe.test.ts`
+  Rank: 2 · I · C1
 - A `fusion-angle:data` bell during `./bin/test` re-enters
   the ideas list `init` on a document that has no
   `#ideas-list`. `subscribeOnce`
@@ -1286,6 +1427,7 @@ Off the critical path; each with its oracle.
   `tests/ideas-empty-subscribe.test.ts` stays green;
   a bell after the ideas document is gone does not
   log and does not paint the error state
+  Rank: 4 · I · C1
 - The refresh lock `fusion-refresh`, the peer channel
   `fusion-angle:refresh`
   (`client/session-refresh-mutex.ts:8-9`), and the
@@ -1303,6 +1445,7 @@ Off the critical path; each with its oracle.
   Oracle: two clients over different origins refresh
   concurrently in one realm and each keeps its own
   token.
+  Rank: 4 · I · C1
 - Stamp parameters stay text until Postgres parses
   them. A stamp bound as `timestamptz` (bare
   placeholder or `::timestamptz`) truncates to
@@ -1317,6 +1460,7 @@ Off the critical path; each with its oracle.
   the round trip itself. Oracle: a Postgres test
   executes a stamp write twice and reads six digits
   back both times
+  Rank: 4 · I · C1
 - A same-node double-click can move the node by the
   camera's pan. With Auto Fit off and the flow
   unlocked, the second press on the selected node's
@@ -1347,7 +1491,7 @@ Off the critical path; each with its oracle.
   `withPanelOpen` writes no `viewBox` field, and the
   fit that follows assigns a fresh `viewBox` object
   (`flow-designer.ts:1020-1021`), which the gesture's
-  state does not share. Item 11 lists the in-place
+  state does not share. "Processes" lists the in-place
   writes among its debts; this is the one that moves a
   node. Oracle: a Layer 2 test in
   `tests/browser/canvas-gestures.test.ts` with Auto Fit
@@ -1358,6 +1502,7 @@ Off the critical path; each with its oracle.
   node's stored position moved by the pointer's travel
   in canvas units (1 px over the zoom), not by the
   camera's pan
+  Rank: 1 · VI · C1
 - Four panel doors are unpinned. A panel closed
   outside `withPanelOpen` must not hand the next
   empty-canvas click or delete the viewBox it saved on
@@ -1388,6 +1533,7 @@ Off the critical path; each with its oracle.
   under Auto Fit and switch it back off; zoom in once
   and click empty canvas — each keeping the zoomed
   camera
+  Rank: 2 · I · C1
 - A double-click's second press under an open panel
   re-fits the camera under Auto Fit. The panel callback
   `(open) => ...` (`web-app/flows/detail.ts:1110-1117`)
@@ -1424,6 +1570,7 @@ Off the critical path; each with its oracle.
   double-click on a second node under an open panel
   equals the one its first release left — and F13 no
   longer requires Auto Fit off
+  Rank: 2 · IV · C1
 - A flow loaded with Auto Fit off does not fit on
   first paint. `withCanvasSize`
   (`web-app/app/presenters/flow-designer.ts:973-995`)
@@ -1437,6 +1584,7 @@ Off the critical path; each with its oracle.
   Oracle: a flow loaded with Auto Fit off fits on first
   paint, or the plan says it
   does not
+  Rank: 2 · IV · C1
 - The Flow Designer page overflows sideways at 800x700.
   Its header outgrows the window, the page's
   `scrollWidth` is 835, and its canvas runs 465 px wide
@@ -1449,6 +1597,7 @@ Off the critical path; each with its oracle.
   `tests/browser/flow-canvas-box.test.ts` finds the
   designer's `scrollWidth` 800 at 800x700 and its canvas
   as wide as the stats canvas
+  Rank: 2 · I · C1
 - A press's stamp is the wall clock. `bindInteractions`
   stamps each press with `Date.now()`
   (`web-app/app/flow-interactions.ts:581`, `:622`,
@@ -1464,6 +1613,7 @@ Off the critical path; each with its oracle.
   clicks one node twice, a second apart, with
   `Date.now` set back an hour between the clicks, and
   finds the panel closed
+  Rank: 2 · IV · C1
 - A Meta double-click opens the panel with nothing
   selected. A Meta press toggles its node in the
   selection (`nextSelectionForNodeClick`,
@@ -1483,21 +1633,18 @@ Off the critical path; each with its oracle.
   scenario in `tests/flow-fsm-scenarios.test.ts` — a
   Meta pair on one node never ends with `open-panel:
   true` beside an empty selection
+  Rank: 2 · IV · C1
 - The first click after a page reload only focuses the window
   — the focusing click is the viewport center, never the
   top-left brand (that is the Apple menu when Chrome is
   fullscreen or flush with the menu bar; the next click
-  opens About This Mac). The same corner is
-  `#sidebar-toggle` (I7, I9, I28), `#mobile-sidebar-open`
-  (I11, I14, I15), landing `.navbar-logo` (B2, B3), and
-  a C5 miss of `.sidebar-nav-item`. Drive those by
-  selector, not screenshot-xy. Then click the intended
-  control once, as TEST-PLAN.md's `## The walk` notes.
-  Oracle:
-  `tests/test-plan-apple-menu.test.ts` (the document
-  names the selectors). A Layer 2 test under
-  `tests/browser/` asserting one click after reload
-  reaches the element is still unwritten.
+  opens About This Mac). TEST-PLAN.md already drives
+  the cases that touch that corner by selector, pinned
+  by `tests/test-plan-apple-menu.test.ts`; what remains
+  is the click after a reload. Oracle: a Layer 2 test
+  under `tests/browser/` asserts that one click after
+  a reload reaches its element.
+  Rank: 4 · I · C1
 - The walk's stop path still has gaps a FAIL can
   slip through. J2's DEFERRED branch says the master
   tears the stack down "out of band"
@@ -1516,6 +1663,7 @@ Off the critical path; each with its oracle.
   ends with the other. Oracle: a walk scores J1 and
   J2 from the text alone, with no `kill` in the
   master's transcript.
+  Rank: 4 · V · C1
 - Walk wording left over from `walk-b2-j1`. Step 2
   names the A3 launch
   after "Red anywhere aborts the walk" (`:51`), not
@@ -1528,6 +1676,7 @@ Off the critical path; each with its oracle.
   secrets the master never holds), and its Pin still
   says "wipe/bootstrap/restore ceremony" (`:6746`).
   Oracle: no cite above still reads as described.
+  Rank: 4 · V · C1
 - No browser type fence exists. Ambient
   Node globals unlock per `deno check` invocation: one
   `node:` specifier anywhere in the checked graph gives
@@ -1558,6 +1707,7 @@ Off the critical path; each with its oracle.
   registry the `process` half does not need. Oracle for the
   `process` half: that invocation in `./bin/test validate`, red
   on a `process` reference under `web-app/`.
+  Rank: 4 · I · C2
 - The measure visualizer's client mirrors have no test
   binding them to the core. `vizClientScript()`
   (`web-app/app/measure-viz.ts`) hand-transcribes
@@ -1574,11 +1724,13 @@ Off the critical path; each with its oracle.
   shared fixtures closes it, codebase-wide. Oracle: a
   one-character change to any mirrored body in
   `vizClientScript()` turns that test red.
+  Rank: 4 · I · C1
 - Untested by design: the records/projects/
   flows `onEmpty` arms (only ideas is pinned), `loadInto`'s
   retry branch, a work order both claimed and completed,
   and the archived-genesis walk
   (`client/objectives.ts:102-142`)
+  Rank: 4 · I · C1
 - GPU flag in the Layer 2 launcher — `launchChrome`
   passes no `--disable-gpu`, which `--headless=new`
   does not need; its one effect would be software
@@ -1586,6 +1738,7 @@ Off the critical path; each with its oracle.
   machines, and `./bin/test browser` has been green on one
   machine only. Add it if two machines disagree.
   Oracle: `./bin/test browser` green on two machines
+  Rank: 4 · I · C1
 - No error-message allowlist. `safeErrorMessage`
   (`server/postgres-gate.ts:101-121`) prints a message
   only if a set names it, else `seed failed` (seed,
@@ -1612,6 +1765,7 @@ Off the critical path; each with its oracle.
   the adapter each driver fault class with a known
   password in the URL and finds the password in no
   message
+  Rank: 4 · I · C2
 - Serve's build proof swallows git's failures and
   waits on git forever. `readWorktreeCommit`
   (`server/git-sha.ts:162-178`) catches every error
@@ -1627,18 +1781,21 @@ Off the critical path; each with its oracle.
   naming the timeout; a `git` that fails otherwise
   reaches boot's error line; a checkout with no `git`
   still serves on `FA_GIT_SHA` alone.
+  Rank: 2L · I · C1
 - The top-bar bell keeps its invitation count after a
   refused accept until the next navigation: notifying
   would re-run the page's pending-only refresh and drop
   the row V10 must show. Oracle: after a
   refused accept the bell's count matches the pending
   list, and V10's row still shows
+  Rank: 2 · I · C1
 - The Add-Member dialog keeps its AI model across a
   reopen: `clearAddMemberFields` resets every field but
   `#ai-model` (`web-app/members/index.ts:406-415`).
   Oracle: reopening
   the dialog after an AI create shows the Model picker
   at its placeholder
+  Rank: 2 · I · C1
 - Unpinned but pinnable — TEST-PLAN covenants with no
   test, or no test for the part a sub-bullet names, in
   TEST-PLAN order. Each names the lowest layer that
@@ -1685,13 +1842,12 @@ Off the critical path; each with its oracle.
     objectives partly baselined; today's fixtures are
     N=1, which cannot tell `.every()` from `.some()`, or
     N=2 all scored
-  - The Add-Member dialog's Kind toggle, default-Human
-    selection, and the AI form's disabled-until-Model
-    Create gate (AA4, AA7a) — Layer 1 or 2;
-    `bindAddMemberDialog` (`web-app/members/index.ts:369`)
-    is driven only for a human submit
-    (`tests/browser/member-create.test.ts:31`) and a
-    reset on reopen (`tests/browser/dialogs.test.ts:79`)
+  - The Add-Member dialog's switch to AI showing the AI
+    form, and that form's disabled-until-Model Create
+    gate (AA4, AA7a) — Layer 2;
+    `tests/browser/member-create.test.ts` drives the
+    Human default and the switch to Service, and no
+    test drives the AI form
   - The live membership-derived roster and the Ideas list's
     membership and counts against the real mock seed —
     which humans and which idea titles render on Stark
@@ -1702,10 +1858,14 @@ Off the critical path; each with its oracle.
     chaining `postIdeaConversion` into
     `getProjects().length` in
     `tests/adapters-projects.test.ts`
-  - The flow designer's toolbar and header chrome — Undo,
-    Redo, Zoom −/+, Delete, and
-    the Locked / Auto Layout / Auto Fit switches (AA26) —
-    Layer 2; no presenter test enumerates these labels
+  - The flow designer's toolbar and header chrome as
+    specified — the visible labels, Zoom −, the trash
+    icon, and the Locked / Auto Layout / Auto Fit
+    switches sitting in the header (AA26) — Layer 2;
+    browser tests click Undo, Zoom +, and the three
+    switches, which proves each present, and
+    `tests/presenter-misc.test.ts` pins the Undo, Redo,
+    and Delete buttons
   - Every member unassigned on a brand-new node, the
     `memberIds: []` shape (AA28) — Layer 1, one more
     assertion in `tests/presenter-misc.test.ts`'s
@@ -1714,17 +1874,6 @@ Off the critical path; each with its oracle.
   - The 800 ms auto-save debounce timing itself (AA29,
     AA40) — Layer 2, measuring the delay between a
     properties-panel edit and the resulting PUT
-  - A renamed node's own name surviving a save and reread
-    (AA29, AA40, F30) — Layer 1, an assertion on
-    `graph.nodes` by id in
-    `tests/adapters-flow-mutations.test.ts`'s `'putFlow
-    persists every FlowSaveShape field'`
-  - The Create-node edge group's deliberate lack of a
-    `data-edge-id`, which is what keeps it
-    non-interactive (AA30) — Layer 1, an absence
-    assertion over `web-app/app/flow-graph.ts:903-917`;
-    its `data-edge-ref` is pinned
-    (`tests/flow-graph-xss.test.ts:119`)
   - The auth form's client-side validation messages —
     "Email is required", "Please enter a valid email
     address", "Password must be at least 6 characters"
@@ -1747,16 +1896,16 @@ Off the critical path; each with its oracle.
     `tests/browser/sidebar.test.ts` or
     `tests/browser/sign-in.test.ts`; the sidebar and the
     dashboard load are pinned, these two are not
-  - The sidebar's 12 links in the stated order, labeled
-    (C2) — Layer 1, asserting `PAGE_REGISTRY`'s
-    `inSidebarNav` titles equal the 12-item order
-    verbatim; one exclusion is checked today, never the
-    order or the full set
-  - The header's search bar and stats tiles, and the
-    retired greeting and org `<select>` being truly
-    absent from the live DOM (C3) — Layer 2;
-    `mutateHeaderInfo` mutates `document` directly and
-    has no pure-function seam
+  - The sidebar's 12 links' visible labels (C2) — Layer
+    1; `tests/nav-items.test.ts` pins the five headings
+    and the twelve `data-page-link` keys in order, never
+    the link text
+  - The header's search bar, and the retired greeting
+    being truly absent from the live DOM (C3) — Layer
+    2; `tests/header-organization.test.ts` pins the
+    stat tiles and the organization control, which
+    renders a `<select>` for two or more organizations
+    by design
   - The visual order of the four dashboard surfaces and
     the painted dual-concentric and bipolar arcs (C4) —
     Layer 2, reading the rendered SVG arc paths
@@ -1787,10 +1936,11 @@ Off the critical path; each with its oracle.
     `makeRecordingContainer`
     (`tests/presenter-project-detail-impact.test.ts:28`)
     already renders a DOM-slot shell under `deno test`
-  - The Edit → editable-inputs toggle and Cancel
-    restoring the original (D12, D14) — Layer 2;
-    `handleIdeaActions`'s edit and cancel branches are
-    driven by nothing
+  - Cancel restoring the original after an edit (D12,
+    D14) — Layer 2; `tests/browser/ideas.test.ts`
+    drives Edit into editable inputs, and its one
+    Cancel press follows no typing, so a Cancel that
+    kept an edit passes
   - The composed header action-button SET per idea state
     — Send Back / Approve / Edit together for
     `in_review`, only Edit otherwise, and only Cancel /
@@ -1816,9 +1966,8 @@ Off the critical path; each with its oracle.
     each a click then `navigateTo` (D4, D9) — Layer 2; no
     test clicks either
   - A live drag on any list but projects — the ideas list
-    (D36, D37) and an objective row (K6) — and a new
-    objective's own "appears at bottom" placement (K2) —
-    Layer 2; `tests/browser/list-reorder.test.ts` drags
+    (D36, D37) and an objective row (K6) — Layer 2;
+    `tests/browser/list-reorder.test.ts` drags
     `[data-project-card]` and nothing else
   - The org-scoped projects list count landing at its
     stated lower bound with the paint-timing wait honored
@@ -1834,11 +1983,12 @@ Off the critical path; each with its oracle.
     zeroing one baseline; the only candidate today
     searches the whole rendered shell and finds Impact's
     em-dash whatever Cost holds
-  - The live status-badge click and its active/pressed
-    styling (E2) — Layer 2
-  - A modified click on a project card's title
+  - The status badge's active or pressed styling (E2) —
+    Layer 2; the live badge click is pinned
+    (`tests/browser/projects.test.ts`)
+  - A live modified click on a project card's title
     opening a new tab on `projects/?id=<id>` (E3) —
-    Layer 2
+    Layer 2; the title's `href` is pinned
   - The open project's dates and progress bar
     rendering with data (E4) — Layer 1, extending
     `ProjectDetailPresenter`'s coverage in
@@ -1855,11 +2005,6 @@ Off the critical path; each with its oracle.
     Create / Cancel — and the live navigation into the
     designer after Create (E7, AA26) — Layer 2, driving
     the dialog on an approved open project
-  - Edit then Cancel restoring the original, unmodified
-    data (E10) — Layer 2; the cancel branch is
-    `closeEditForm`, mutating a module-level
-    `state` variable, unlike the exported, tested
-    `reduceProjectSave`
   - `#project-review-actions` and
     `#project-lifecycle-actions` carrying `hidden` while
     editing and reappearing on Cancel (E10a) — Layer 1;
@@ -1868,23 +2013,10 @@ Off the critical path; each with its oracle.
     following the pointer mid-drag (E11) — Layer 2,
     extending `tests/browser/list-reorder.test.ts` past
     the before/after order
-  - Which node kind wears which colour, the Archive
-    node's red 3-px border, the centred special label,
-    and the attribute-count subtitle (F8, F40, AA26) —
-    Layer 1, per-node `buildGraphSvg` assertions in
-    `tests/flow-graph-locked.test.ts`; `'an unlocked
-    canvas keeps per-type strokes'` renders all three
-    kinds into one blob and asserts each token appears
-    somewhere, so a green-for-red swap survives it, and
-    cycle amber (`WARN`,
-    `web-app/app/flow-graph.ts:48`) is asserted nowhere
-  - The cycle edge's rendered `stroke-dasharray` and
-    `url(#flow-arrow-warn)` marker (F9, F21) — Layer 1, a
-    `buildGraphSvg` assertion on a graph with a back-edge
-  - `canShowPort`'s three-way rule and the port's
-    `<title>` copy (F10) — Layer 1, `buildGraphSvg` with
-    a wired and an unwired Create node, locked and
-    unlocked
+  - `canShowPort`'s third branch, an unwired Create
+    node showing its port (F10) — Layer 1,
+    `buildGraphSvg` with a Create node that has no
+    outgoing edge; the golden SVG pins the other two
   - A second press that lands on a node centering slid
     under the first press's point (F13) — Layer 2,
     `tests/browser/canvas-gestures.test.ts`, beside 'a
@@ -1932,9 +2064,10 @@ Off the critical path; each with its oracle.
     locked or when nothing is free (F40, F71) — Layer 1,
     `tests/flow-designer-presenter.test.ts` and
     `tests/presenter-misc.test.ts`
-  - The canvas itself changing after each Undo, as
-    distinct from the server state (F45, F46) — Layer 2,
-    `tests/browser/canvas-*.test.ts`
+  - The canvas reverting after each of several Undos
+    (F45) and after leaving and reopening the designer
+    (F46), as distinct from the server state — Layer 2,
+    `tests/browser/canvas-*.test.ts`; one Undo is pinned
   - Pan mode surviving a second drag in one session (F49)
     — Layer 2, `tests/browser/canvas-pan.test.ts`
   - The `if (ke.repeat) return` auto-repeat guard (F50) —
@@ -1949,22 +2082,6 @@ Off the critical path; each with its oracle.
     `#prop-node-attribute-picker` (F63, F64) — Layer 1,
     `assert.doesNotMatch` in
     `tests/presenter-misc.test.ts`
-  - The rendered hazard badge — `<g
-    class="flow-node-danger">` / `.flow-node-warning` and
-    its `<title>` copy (F73) — Layer 1, `buildGraphSvg`;
-    only the predicate is pinned
-  - The Workbox page's title, subtitle, and tab shell
-    text (WB1) — Layer 1 or 2; no presenter or browser
-    test asserts the shell copy
-  - `emptyStateFor`'s rendered copy (WB2) — Layer 1; it
-    is unexported page glue in `web-app/workbox/index.ts`
-  - The seeded completed-work-order count, 129 of the
-    145 across `buildWorkOrders()` and
-    `buildLeadToCloseWorkload()` (WB3) — Layer 1, an
-    exact-count test in the shape of
-    `tests/mock-data-objectives.test.ts`, so a seed drift
-    goes red instead of surprising a live count; the 145
-    is pinned (`tests/mock-data-pairs.test.ts:1056`)
   - The NOT READY row — its subtitle copy and
     `aria-disabled` (Layer 1; the adapter test pins
     `problemCount` and nothing connects that to the page
@@ -1973,15 +2090,8 @@ Off the critical path; each with its oracle.
   - The relative-timestamp formatting, a newly created
     work order's tab, and the Left and Right keys between
     the tabs (WB10) — Layer 2
-  - The message plane's append-only invariant — no app
-    code path mutates an existing pair (WB16, WB19) —
-    Layer 1 in its closest expressible form: a test that
-    attempts a mutation through the storage adapter's own
-    API and asserts it is refused or impossible
   - Workbox data surviving a page navigation (WB17) —
     Layer 2
-  - The second tab's rendered read-only, already-claimed
-    view (WB18) — Layer 2
   - The client-side 412 recovery in the workbox's work
     order box — re-GET, conflict notice, warning toast, no
     auto-retry (WB19a) — Layer 1 first:
@@ -1989,12 +2099,17 @@ Off the critical path; each with its oracle.
     parameter carries no rendering test, unlike
     `RecordInstancesPresenter`'s; then Layer 2 for the
     live sequence
-  - AI-only-member and zero-member node visibility in the
-    inbox (WB20) — Layer 1; no fixture in
-    `tests/workbox-inbox.test.ts` uses either
-  - Archive-tab visibility being independent of which
-    members the final transition referenced (WB21) —
-    Layer 1; no fixture varies this
+  - Available listing a work order whatever its node's
+    members, an AI-only or a zero-member node included
+    (WB20, "any node") — Layer 1; `partitionInboxItems`
+    reads no node `memberIds`, so it holds by
+    construction, and no fixture in
+    `tests/workbox-inbox.test.ts` uses either node
+  - "Archived by Me" listing work by the member who made
+    the archive transition alone, whatever the node's
+    members (WB21) — Layer 1; `partitionInboxItems`
+    reads only `transition.memberId`, and no fixture
+    varies the node's members
   - The stats page shell's absences — no left toolbar, no
     slide-in props panel, no marquee — and the pointer
     cursor over a node (FS1) — Layer 2, reading computed
@@ -2017,10 +2132,10 @@ Off the critical path; each with its oracle.
     `tests/mock-data-stats-window.test.ts:20`, a
     `getFlowStats` test on the real Customer Onboarding
     flow that asserts only its visit heat
-  - The live click-to-pin, click-to-unpin, and re-pin
-    transitions (FS5) — Layer 2; pin state is mutated
-    inline in the click handler and only the
-    `renderCard(container, null)` primitive is tested
+  - The live click-to-unpin on empty canvas and the
+    re-pin to another node (FS5) — Layer 2;
+    click-to-pin is pinned
+    (`tests/browser/flow-stats-pan-zoom.test.ts`)
   - Data Capture's two seeded members with an outgoing
     edge — the premise beneath FS6's "no triangle on any
     of the four nodes" (FS6) — Layer 1, the same
@@ -2031,9 +2146,10 @@ Off the critical path; each with its oracle.
     `tests/mock-flow-readiness.test.ts` pins Customer
     Onboarding READY, which excludes zero-member and
     dead-end nodes but not the one-member `warning` case
-  - The live click advancing the stepper, the lit path's
-    normal paint, and the dimmed opacity's painted ~30%
-    (FS7) — Layer 2
+  - The lit path's normal paint and the dimmed
+    opacity's painted ~30% (FS7) — Layer 2; the live
+    stepper click is pinned, and the presenter test
+    pins only `data-dim` and `data-on-path`
   - The painted contrast of the hover card's text
     (FS8) — Layer 2, reading computed contrast; the node
     text on the tints is pinned
@@ -2055,48 +2171,44 @@ Off the critical path; each with its oracle.
     whose edit-form test already calls
     `toGeneralInfoDraft` (`web-app/app/organization-view.ts:44`)
     and makes no `value=` assertion
-  - The sidebar member chip's click-to-profile navigation
-    (G12) — Layer 2; `web-app/app/sidebar-member.ts`
-    carries no test, and the browser tests read the
-    chip's name only
-  - The search match-fields — humans on name, email,
-    title, or department; AIs on name or description and
-    NOT provider or model (G13) — Layer 1, via
-    `HumanMember.matchesSearch`; only "a term narrows the
-    sections" is decided today
+  - The sidebar member chip's live click to the profile
+    (G12) — Layer 2; `tests/sidebar-member.test.ts`
+    pins the destination, and no browser test clicks
+    `.sidebar-member`
+  - The search match-fields for AI members on name,
+    skill focus, and model id (G13) — Layer 1, the
+    members QUERY in `tests/api-memberships-query.test.ts`,
+    which pins the human fields and an AI's description
   - The AI dialog's "Model is required" toast-then-no-POST
     gate (G14, G14a) — Layer 1 or 2; `submitAIForm`
     (`web-app/members/index.ts`) carries no test
-  - A Model-field edit persisting (G24b) — Layer 1;
-    `aiDraft()` fixes `model` to `firstProviderModel().id`
-    in both the seed and the update, so `'putAIMember
-    updates the agent document'` never changes it
   - An event's `jti`, `parentJti`, `action`, and `at`
     reaching the presenter through one real adapter call
-    (G25) — Layer 1; the adapter tests assert each
-    event's `jti` and `parentJti` and their order by
-    `at`, never an event's `action` or `at` value, and
-    the presenter test that renders `parentJti`
-    hand-builds its fixture
+    (G25) — Layer 1; the two adapter tests that call
+    `getTokenChainsFor` each assert a refusal, the test
+    G25 cites ('getTokenChainsFor groups one identity's
+    tokens') is gone, and the presenter test that
+    renders `parentJti` hand-builds its fixture
   - The Remove PII button absent for a service (G45) —
     Layer 1; `presenter-identity-detail.test.ts` asserts
     its presence for a person ('a person with PII offers
     Remove PII, never erase'), but no service fixture
     asserts `#identity-remove-btn` absent
-  - The sent invitation row's "Invited {date}" sub-line
-    (`buildSentRow`,
-    `web-app/app/presenters/invitation-list.ts:76`) and
-    a pending row's badge (V8) — Layer 1,
-    `presenter-invitation-list.test.ts`, whose declined
-    and revoked badges are pinned (`:152`, `:170`)
+  - A pending sent row's own state badge (V8) — Layer 1,
+    `presenter-invitation-list.test.ts`, scoped to the
+    row, since the sent filter chips also render
+    Pending; the "Invited {date}" sub-line and the
+    declined and revoked badges are pinned
   - The not-found page's rendered message and link (H2) —
     Layer 2, a CDP test navigating to an unknown route
-  - `initState` hydrating a VALID stored
+  - `initState`'s own hydration of a VALID stored
     `fusion-angle:sidebar-collapsed` value, and the
     sidebar storage-event listener (I8, I28) — Layer 1,
     `tests/state-init.test.ts` (only the corrupt-value
     rejection is tested) and a synthetic `storage`
-    event for `STORAGE_KEY_SIDEBAR` after `initListeners`
+    event for `STORAGE_KEY_SIDEBAR` after
+    `initListeners`; a page load keeping a valid value
+    is pinned
   - `.mobile-header` going hidden again after the
     viewport is restored to ≥768px (I10) — Layer 2, one
     more assertion beside the `#desktop-sidebar` restore
@@ -2107,14 +2219,15 @@ Off the critical path; each with its oracle.
     (`web-app/app/mobile-drawer.ts`) carries no test but
     `tests/browser/viewport.test.ts`'s breakpoint check,
     a different concern
-  - The command palette's Cmd+K / Ctrl+K binding, Escape
-    close, and arrow-key and Enter navigation (I16, I18,
-    I19) — Layer 2; `tests/command-palette-init.test.ts`
-    is a does-not-throw smoke test and the key-index
-    logic is unexported inside the DOM listeners
-  - The toast's top-center position and its ~6-second
-    auto-dismiss (I23) — Layer 2, reading computed
-    position and waiting out `TOAST_DURATION_MS`
+  - The command palette's Cmd+K binding, Escape close,
+    and arrow-key and Enter navigation (I16, I18, I19)
+    — Layer 2; Ctrl+K open and close are pinned
+    (`tests/browser/command-palette-search.test.ts`),
+    and the key-index logic is unexported inside the
+    DOM listeners
+  - The toast's top-center position (I23) — Layer 2,
+    reading its computed position; the ~6-second
+    auto-dismiss is pinned (`tests/toast-pause.test.ts`)
   - The newest-on-top `prepend` order and the
     specifically OLDEST toast being the one evicted at
     the cap (I25) — Layer 2; today's browser test raises
@@ -2147,18 +2260,20 @@ Off the critical path; each with its oracle.
   - The project action bar's per-state button set —
     Decline and Send back present on `sent_back`, the
     View history button (`data-action="view-history"`)
-    present at all (K16, K30) and absent where the case
-    says so (K9), and no Score button or modal at
-    `under_review` (K10) — Layer 1,
+    present on approved or archived (K16, K30) and
+    absent on `sent_back` (K9), and no Score button or
+    modal at `under_review` (K10) — Layer 1,
     `tests/presenter-project-action-bar.test.ts`
     fixtures for the states nothing feeds;
     `buildReviewActions` and `buildLifecycleActions` are
     different methods and only some states are covered
-  - Dirty-tracking resetting after Save and staying reset
-    across a re-render (K14) — Layer 1; no test renders,
-    saves, and re-renders in sequence
+  - Dirty-tracking staying reset across a re-render
+    after Save (K14) — Layer 1; a browser test pins
+    Save disabling again, but cannot tell a repaint
+    from the typed value staying in the input
   - The no-payload-save guard — an unmoved slider never
-    calls `postProjectBaselineScoring` (K18) — Layer 1
+    calls `postProjectBaselineScoring` (K18) — Layer 1;
+    only the disabled Save on actual sliders is pinned
   - The actual slider's own `value` attribute pre-filling
     with the latest actual (K21) — Layer 1, extracting
     that attribute and asserting on it; `'shows latest
@@ -2174,10 +2289,10 @@ Off the critical path; each with its oracle.
     gradients, and swapping `gauge.ts:108-110`'s
     assignment keeps the suite green
   - The always-present muted `gauge-arc-track` at every
-    value, including zero and undefined, and the actual
-    tick's visual distinctness from the baseline area
-    (K28) — Layer 1 in `gauge.ts`, or a DESIGN-SYSTEM CSS
-    check
+    value, including zero and undefined, and the
+    Baseline and Actual arcs told apart by radius and
+    by the legend's dots (K28) — Layer 1 in `gauge.ts`,
+    or a DESIGN-SYSTEM CSS check
   - The production temporal-name resolver (K7, K30) — an
     inline, unexported closure in
     `web-app/projects/project-panel.ts` that the presenter's
@@ -2185,24 +2300,22 @@ Off the critical path; each with its oracle.
     once it is extracted as a named pure function
   - `RecordListPresenter` and `RecordPresenter`
     (`web-app/app/presenters/record-list.ts`) carry ZERO
-    tests — the sidebar Records entry, its live
-    navigation, and the org-scoped list's contents,
-    Customer Profile visible and Project Brief hidden
-    (R1), and the "Record archived" toast
-    with the Archived chip beside Active,
-    numeric-count-free chips, and the toggle hiding the
-    card (R15) — Layer 1, a new
-    `tests/presenter-records-list.test.ts`
-  - The whole record edit-mode form — name and
-    description inputs, per-attribute rows, type picker,
-    options textarea, constraint editor, add and remove
-    attribute, and the absent drag handle (R4–R9) — Layer
+    tests — the sidebar Records entry and its live
+    navigation, Project Brief hidden (R1), and the list
+    card reading Archived, the Archived chip beside
+    Active, numeric-count-free chips, and the toggle
+    hiding the card (R15) — Layer 1, a new
+    `tests/presenter-records-list.test.ts`; Customer
+    Profile listed first and the "Record archived"
+    toast are pinned (`tests/browser/records.test.ts`)
+  - The record edit-mode form's description input, type
+    picker, options textarea, constraint editor, remove
+    attribute, and absent drag handle (R4–R9) — Layer
     1; `recordDraftFromView` and `formatConstraint`
     (`web-app/app/presenters/record-detail.ts`) are
-    exported and untested, and only the constraint
-    picker's kinds are pinned
-    (`tests/presenter-record-detail.test.ts:104`, `:123`,
-    `:142`)
+    exported and untested; the name input, add
+    attribute, and the constraint picker's kinds are
+    pinned
   - Returning to read mode after Save, and the rendered
     constraint summaries (R10) — Layer 1, extending
     `tests/records-detail-reduce.test.ts`, which pins
@@ -2250,18 +2363,18 @@ Off the critical path; each with its oracle.
   - `localStorage` holding neither
     `fusion-angle:authorization` nor `refresh_token`
     during a real cookie session (SV3) — Layer 2, reading
-    `localStorage` after sign-in
-  - `bootAuthGate`'s cookie-session branch
-    (`cookieRefreshAndInstall` / `isCookieSession`)
-    firing on a real reload (SV4) — Layer 2, reloading a
-    signed-in page and confirming no bounce; only the
-    server-side refresh grant is pinned
+    `localStorage` after sign-in; the client adapter's
+    cookie mode is pinned at Layer 1
+    (`tests/adapters-session-credentials.test.ts`)
   - The pre-navigation staleness itself (SV10) — Layer 2,
     a third test in `tests/browser/two-jars.test.ts`: B
     sits on `ideas/`, A writes, B's DOM is unchanged
     until B navigates
+  Rank: 4 · V · C3
 - SP-6 sign-up (`web-app/auth/index.ts:642-655`)
+  Rank: 3 · II · C3
 - Billing (`web-app/billing/`)
+  Rank: 3 · I · C3
 - Table migrations — wait on their trigger: the ledger
   store holds the table's DDL final, and wipe and reseed
   stays the only upgrade until this lands (the
@@ -2281,7 +2394,8 @@ Off the critical path; each with its oracle.
   request is a genesis PUT `fa_owner` writes — the nil
   latch, `if-none-match: *`, `content-type:
   application/sql` (RFC 6922), `user-agent:
-  fusion-angle/<sha>` (item 0g's `userAgentOf`) — with
+  fusion-angle/<sha>` (`userAgentOf`,
+  `docs/superpowers/specs/fa-git-sha-design.md`) — with
   the receipt as body; the response is the root's 201
   shape with `sha256` hex of the receipt (the root's is
   the digest of zero bytes). Nothing executes SQL read
@@ -2295,11 +2409,14 @@ Off the critical path; each with its oracle.
   option), refuses a gap, an unknown head, a changed
   digest, or a missing bootstrap, and treats any outcome
   but `land` — 23505 or `stale` — as a refusal: the
-  loser exits 1, a rerun exits 0. Item 0f's insert
-  policy narrows so `fa_api` cannot insert at
+  loser exits 1, a rerun exits 0. The ledger fence's
+  insert policy
+  (`docs/superpowers/specs/ledger-fence-design.md`)
+  narrows so `fa_api` cannot insert at
   `/migrations/`. Boot compares the `/migrations/`
   heads' names and digests with the binary's, refusing
-  on any difference. The full check item 6 builds, with
+  on any difference. The full check "Operable" builds,
+  with
   its `check` verb, gains `seed` and `migrate` as
   callers; it compares the live catalog (columns,
   constraint, index, function, and view definitions, row
@@ -2323,7 +2440,7 @@ Off the critical path; each with its oracle.
   never a rewind. Named limits: a large index cannot
   ride the one-transaction step and needs two, build
   then record; boot's strict equality needs a declared
-  set of digests once item 13 runs two processes; and
+  set of digests once "Two processes" ships; and
   pairs are hashed and never rewritten, so a new
   envelope column sits outside every old `pair_hash`.
   The scripture names this gap among its unwritten
@@ -2333,6 +2450,7 @@ Off the critical path; each with its oracle.
   and the loser's DDL gone; a second applies a table step
   to a database seeded from an older binary, and the new
   binary boots.
+  Rank: 4 · X · C3
 - Seed through the API. The seed writes beneath the
   gate: it forms each pair itself and runs its ops on
   a scratch memory backend (`rehearse`,
@@ -2386,6 +2504,7 @@ Off the critical path; each with its oracle.
   or SCHEMA.md names the seed as the axiom's one
   exception; either way SCHEMA.md's index entry
   matches what a seed pair stores
+  Rank: 4 · III · C2
 - Immutable document types. A family declares itself
   immutable where it declares its conditional; every
   write is a genesis under the never-written latch, so a
@@ -2399,10 +2518,11 @@ Off the critical path; each with its oracle.
   with no latch, so a second PUT at a join's name replaces
   what it joins. Oracle: a second PUT at a written join
   name stores nothing and answers 409 or 412.
+  Rank: 1L · VI · C2
 - DELETE cascade. No one policy says what a delete does
   to the documents that name the deleted one. Four
   references refuse the delete today (the last
-  accepted admin membership, the record-type and
+  accepted `admin` membership, the record-type and
   attribute RESTRICTs, and the
   instance placement RESTRICT under a work-order
   binding), each checked in a read that closes before
@@ -2417,12 +2537,14 @@ Off the critical path; each with its oracle.
   dependent reads it gone; each RESTRICT refuses a
   racing delete under one statement; no reference is
   unlisted.
+  Rank: 2 · X · C3
 - The memory backend's sort coerces `response_at`
   with `?? ''` on a NOT NULL column
   (`byResponseAtThenId`, `api/backend-buffer-tx.ts:
   35-36`; examination report). Oracle: the sort
   helper takes the same string the keyed path does;
   a missing stamp throws
+  Rank: 4 · I · C1
 - Roster map mints `{ deleted: true }` before the PII
   fill. `buildHumanMemberMap` plants a tombstone on
   every seat (`client/members.ts:128`);
@@ -2430,10 +2552,12 @@ Off the critical path; each with its oracle.
   standing in for absence. A fill that throws leaves seats looking
   erased. Oracle: `buildHumanMemberMap` carries no
   PII placeholder; a row is filled or absent
+  Rank: 4 · IV · C1
 - `./bin/measure` harvests error-page timings;
   `page:ready` carries no status —
   `web-app/app/page-performance.ts:27`, harvested by
   `harvestReady` (`web-app/app/browser-drive.ts:45-60`)
+  Rank: 4 · IV · C1
 - A trend candle's box can overtop its whisker.
   `trendAxisMax` (`web-app/app/measure-viz-core.ts`)
   takes each point's median, its candle's max, and the
@@ -2451,6 +2575,7 @@ Off the critical path; each with its oracle.
   mark says less. Oracle: a `Deno.test` on the box
   geometry under that fixture, asserting the box top
   never rises above the whisker top, red today.
+  Rank: 4 · IV · C1
 - I21's walk probe reads the page at the first paused
   `/api/organizations/*` request, and that request need
   not be the page's. The first GETs a walk holds are
@@ -2471,6 +2596,7 @@ Off the critical path; each with its oracle.
   this bullet.
   Oracle: TEST-PLAN I21's probe step and its
   `### Driving notes` twin
+  Rank: 4 · IV · C1
 - The advisory-lock module holds no lock the product
   takes.
   `api/advisory-lock.ts` holds the notify channel, its
@@ -2482,6 +2608,7 @@ Off the critical path; each with its oracle.
   bites nothing. Oracle: the module's name says what it holds,
   `advisoryKey` leaves with its tests, and the race test
   holds only what the product holds
+  Rank: 4 · IV · C1
 - The If-Match race holds a row the product never locks.
   'If-Match race: one 200, one 412'
   (`tests/pg-races.test.ts:681-760`) takes `SELECT … FOR
@@ -2496,6 +2623,7 @@ Off the critical path; each with its oracle.
   to read the head before either statement lands, through
   a seam and a count-bound probe as the paused-flow pins
   do, with no timer and no lock the product does not take
+  Rank: 4 · IV · C1
 - Undo restores a graph the flow write law never sees.
   `postFlowUndoOp` (`api/routes.ts:1447-1495`) lands an
   earlier version's graph through `runStateWrite` with
@@ -2513,6 +2641,7 @@ Off the critical path; each with its oracle.
   graph naming a removed agent is refused, and a race pin
   in `tests/pg-races.test.ts` that a seat removal under a
   paused undo lands after it or refuses it
+  Rank: 1 · I · C1
 - The no-bypass guard names sites, not calls. 'every
   product append is a named site'
   (`tests/ledger-writers.test.ts:105-134`) keys each
@@ -2530,6 +2659,7 @@ Off the critical path; each with its oracle.
   occurrence count, a destructured or aliased `append` is
   an offender, and a scratch second `tx.append` in
   `store-history-entity.ts` turns the pin red
+  Rank: 4 · I · C1
 - The fail-closed oracle reads a file's literals, not
   what its spawns are handed. 'scripts that reach Render
   spawn only through the fail-closed tools'
@@ -2556,6 +2686,7 @@ Off the critical path; each with its oracle.
   string of a file that spawns is an offender; and a
   sentinel source of each of the three shapes turns the
   pin red
+  Rank: 4 · II · C1
 - The genesis tolerance trusts any organization PUT.
   `ownOrganizationDocumentsOf`
   (`api/organization-hold.ts:93-112`) names every
@@ -2573,6 +2704,7 @@ Off the critical path; each with its oracle.
   Oracle: the excuse admits only a PUT that creates the
   genesis (supersedes the nil uuid), pinned on both twins
   when a live writer first composes the two
+  Rank: 4 · I · C1
 - Three names spell the organizations path.
   `ORGANIZATIONS_PATH` (`api/organization-hold.ts:19`),
   `ORGANIZATIONS_PREFIX` (`api/derive-organizations.ts:66`)
@@ -2584,6 +2716,7 @@ Off the critical path; each with its oracle.
   derive module into the hold inverts the dependency
   direction. Oracle: one exported constant in a module
   all four import, and no other literal of the path
+  Rank: 4 · III · C1
 - The hold's program path parse takes any organization.
   `programOrganizationOf` (`api/organization-hold.ts:76-91`)
   returns the path's organization segment unchecked,
@@ -2593,6 +2726,7 @@ Off the critical path; each with its oracle.
   Oracle: the parse returns only an identifier, pinned
   in `tests/organization-hold.test.ts`, with a case for a
   path of the wrong segment count
+  Rank: 4 · I · C1
 - A race pin's probe cap leaves its requests in flight.
   When `racedUnderPausedFlow`
   (`tests/pg-races.test.ts:522-590`) or the paused-take
@@ -2604,6 +2738,7 @@ Off the critical path; each with its oracle.
   releases its seams and settles both requests before it
   ends a client, and a capped run reports the probe
   message alone
+  Rank: 4 · I · C1
 - The paused-flow seam pauses one read.
   `pausedAfterRosterRead` (`tests/pg-races.test.ts:302-345`)
   intercepts only `getCollectionHeadPairsBatch`, the
@@ -2613,6 +2748,7 @@ Off the critical path; each with its oracle.
   ('the flow write answered … before its roster read',
   `:545-549`) though the product is right. Oracle: the
   seam pauses after whichever roster read the law makes
+  Rank: 4 · I · C1
 - The organization fixture would PUT over a deleted one.
   `seedOrganizationDocument`
   (`tests/root-admin-fixture.ts:72-112`) skips an
@@ -2622,6 +2758,7 @@ Off the critical path; each with its oracle.
   today. Oracle: the fixture skips any organization with
   a head, live or deleted, or refuses a deleted one
   loudly
+  Rank: 4 · I · C1
 - The ledger root's body is JSON. `/migrations/0000-root`
   (`api/ledger-root.ts:16-17`) is the one head whose
   response body is not a JSON object: 64 hex characters of
@@ -2636,6 +2773,7 @@ Off the critical path; each with its oracle.
   fresh, so nothing stored migrates. Oracle: the root
   head's response parses as a JSON object whose `id` is
   `0000-root`, in both backends.
+  Rank: 4 · III · C1
 - Test ids are identifiers. Every id a
   test stores or sends — an identity, an
   organization, a document, an etag — is a canonical
@@ -2655,6 +2793,7 @@ Off the critical path; each with its oracle.
   walks the ids the suite stores and fails when
   `isIdentifier` rejects one, with named exceptions
   for display names and search text.
+  Rank: 4 · III · C2
 - The code's word `erased` became `deleted` with the
   ledger fence (the PII union's discriminant, every
   identifier, comment, and test name), and the page says
@@ -2673,6 +2812,7 @@ Off the critical path; each with its oracle.
   terms appear in `api/`, `client/`, `server/`,
   `shared/`, and `web-app/` only where the eraser
   bullet's own words do.
+  Rank: 4 · III · C1
 - Collection reads call
   `db.messagePairs.getCollectionHeadPairs` directly —
   `api/derive-identity-tokens.ts:121`,
@@ -2690,6 +2830,7 @@ Off the critical path; each with its oracle.
   tombstone decision in one layer. Oracle: every
   collection read goes through the store seam,
   `./bin/test validate` and `./bin/test postgres` green.
+  Rank: 4 · I · C2
 - The app reads the server. The contract lives in
   `shared/`, yet four modules outside the client import
   `api/`: the documentation
@@ -2709,6 +2850,7 @@ Off the critical path; each with its oracle.
   in `shared/`; the generator is a tool and may read
   the server. Oracle: an import-graph walk from every
   `PAGE_REGISTRY` entry finds no module under `api/`
+  Rank: 4 · I · C1
 - Idea-create toasts an incomplete submit; convert
   still sets `btn.disabled` — two forms, one
   directory, opposite validation voices
@@ -2717,10 +2859,12 @@ Off the critical path; each with its oracle.
   a defect: TEST-PLAN D6/D7 pin the toast, and the
   D6 mitigation stub files the voice question as its
   separate finding
+  Rank: 2 · III · C1
 - `render.yaml` Blueprint as a second source of
   truth for the dashboard service. Oracle: a
   committed `render.yaml` that matches the live
   service without a dashboard PATCH.
+  Rank: 4 · III · C1
 - The client hands the app three shapes. A verb that
   reads a wire row answers `HttpMessage<Row>`, or an array of them
   for a collection's parts. The five named values
@@ -2748,9 +2892,11 @@ Off the critical path; each with its oracle.
   message, an array of messages, or a value whose
   `message` members name every response it was built
   from
+  Rank: 4 · III · C2
 - Profile as its own document,
   `identities/:id/profile`, 404 = no profile — closes
   whole-or-none — `tests/api-identity-document.test.ts`
+  Rank: 3 · VII · C2
 - Store the `default-organization` singleton as PII is
   stored. The SET document is a collection-shaped
   path with empty name (`path
@@ -2762,6 +2908,7 @@ Off the critical path; each with its oracle.
   `getDocumentHistory('/identities/<id>/',
   'default-organization')` is the SET document, and the
   empty-name prefix is gone after wipe
+  Rank: 4 · III · C1
 - Store `client_registration` as PII is stored.
   Registration is a collection-shaped path with empty
   name: `path =
@@ -2774,6 +2921,7 @@ Off the critical path; each with its oracle.
   `getDocumentHistory('/identities/<id>/',
   'registration')` is the SET document, and the
   empty-name prefix is gone after wipe
+  Rank: 4 · III · C1
 - CRUD verbs out of names, comments, and test titles. This
   is an HTTP application on a SQL database: a state change
   is PUT, POST, PATCH, or DELETE at the HTTP layer and
@@ -2813,6 +2961,7 @@ Off the critical path; each with its oracle.
   store. Each rename is its own commit. Oracle: a test
   sweeps identifiers for the four verbs and fails on any
   that is not in its named-exception list.
+  Rank: 4 · III · C3
 - JEV joins the list of available AI agents, and that
   list becomes one. `api/provider-models.ts` calls
   `PROVIDER_MODELS` the single source of truth, and the
@@ -2842,6 +2991,7 @@ Off the critical path; each with its oracle.
   no model name is spelled outside
   `api/provider-models.ts` but in test fixtures;
   TEST-PLAN.md prose counts as a spelling
+  Rank: 3 · III · C2
 - Cachability — the static server serves hashed names
   under `HASHED_CACHE_CONTROL` and gzip sidecars, and
   its `HEAD` reports GET's
@@ -2861,6 +3011,11 @@ Off the critical path; each with its oracle.
   additions (`servedResponse`,
   `api/served-response.ts:74`; no route is parted), so
   `HEAD` is that function without the body.
+  `/api/status` answers through its own path,
+  `systemStatusResponse` (`api/system-status.ts:33`),
+  which refuses every method but `GET`; some uptime
+  monitors probe with `HEAD` and read its 405 as an
+  outage.
   `last-modified` makes `If-Modified-Since` possible.
   No handler reads it. A read never honors
   `If-None-Match` or `If-Modified-Since` and never
@@ -2881,33 +3036,26 @@ Off the critical path; each with its oracle.
   `server/http-server.ts` `NO_STORE` and
   `CONTENT_SECURITY_POLICY`. Oracle: a measured
   `./bin/measure` repeat-load delta naming the header
-  that earned it; an API `HEAD` answers its GET's
-  status and headers with no body, and a 405 carries
+  that earned it; an API `HEAD`, on `/api/status` and
+  every other GET-only route included, answers its
+  GET's status and headers with no body, and a 405
+  carries
   `Allow`; a GET whose `If-None-Match` names the
   current strong etag answers 304 with no body, and
   `If-Modified-Since` at or after `last-modified`
   does the same; a miss answers 200.
-- Every GET-only route refuses `HEAD`.
-  `systemStatusResponse` (`api/system-status.ts:33`)
-  refuses every method but `GET`, and the API's method
-  switch has no `HEAD` case, so `HEAD /api/status` and
-  every other GET-only route answers 405, where RFC 9110
-  §9.1 expects a server to support `HEAD` wherever it
-  supports `GET`. Some uptime monitors probe with `HEAD`
-  and read the 405 as an outage. Oracle: `HEAD` on
-  `/api/status` answers its GET's status and headers
-  with no body, and the same holds for every GET-only
-  route.
+  Rank: 2 · XII · C2
 - A 401 omits `WWW-Authenticate`. RFC 9110 §15.5.2
   requires the header (MUST), and RFC 6750 §3
   requires the Bearer challenge on a resource
   server. The bearer refusal
   (`unauthorizedBearerResponse`,
-  `api/request-auth.ts:87-95`) and the grant
-  refusal both return JSON and a status and no
+  `api/request-auth.ts:87-95`) and the token
+  endpoint's refusal both return JSON and a status and no
   challenge. Oracle: every 401
   carries `WWW-Authenticate`, Bearer on the
   resource door.
+  Rank: 2 · IV · C1
 - The not-found page answers 200. A document
   navigation to a path no file serves gets
   `not-found/index.html` through `serveStatic`, whose
@@ -2924,6 +3072,7 @@ Off the critical path; each with its oracle.
   first asserts the navigation answers 404 with the
   page as its HTML body; the pin above then flips to
   the new truth.
+  Rank: 2 · IV · C1
 - One strong `etag` serves projections that
   differ by reader. The stored line quotes the
   pair id (`api/message-pair.ts:322-323`) and
@@ -2945,33 +3094,39 @@ Off the critical path; each with its oracle.
   set none (`server/http-server.ts:770-774`),
   so a shared cache does not store the API
   response today. A conditional GET, in
-  Cachability above, would 304 one reader's
+  "Cachability", would 304 one reader's
   bytes for another. Oracle: a projected
   representation's strong etag changes with
   the bytes, or the response sends `Vary`
   naming what selected them.
+  Rank: 4 · IV · C1
 - A write carrying both `If-Match` and
   `If-None-Match` is refused 412
   (`preconditionRefusal`).
   RFC 9110 §13.2.2 evaluates the two in order,
   `If-Match` first on an unsafe method, then
   `If-None-Match`, so the pair is a request the
-  server can honor. No test sends both. Oracle:
-  a request carrying both is evaluated in that
-  order, and a test pins the outcome.
+  server can honor.
+  `tests/request-header-states.test.ts` pins the pair
+  as 412 /cannot both hold/; that pin flips with the
+  fix. Oracle: a request carrying both is evaluated in
+  that order, and a test pins the outcome.
+  Rank: 2 · IV · C1
 - An origin timeout is answered 504. `statusOf`
   (`api/errors-postgres.ts:90-94`) maps every
   code in `TIMEOUT_CODES` (`:15-34`), `57014`
   included, to `HTTP_GATEWAY_TIMEOUT`. RFC 9110
   §15.6.5 defines 504 as a gateway or proxy that
   waited out an upstream; the server's own
-  statement timeout fits 503 (§15.6.4). Item 0f
+  statement timeout fits 503 (§15.6.4). The ledger
+  fence (`docs/superpowers/specs/ledger-fence-design.md`)
   already records that lock starvation ends as
   this 504. The pin 'timeout and connection loss
   are 504' (`tests/errors-postgres.test.ts:94`)
   ties connection loss to the same status.
   Oracle: a statement timeout answers 503, and
   the pin says which connection codes stay 504.
+  Rank: 2 · IV · C1
 - A unique violation other than succession is a
   500, and the buffer's 412 for one never fires.
   `mapStatementError`
@@ -3003,16 +3158,17 @@ Off the critical path; each with its oracle.
   catch and its throw are gone, or a declared
   unique column reaches one status on both
   backends and a test pins it.
+  Rank: 4 · VIII · C1
 - 422 is declared and never sent.
   `HTTP_UNPROCESSABLE_ENTITY`
-  (`shared/http-errors.ts:69`) is re-exported and
-  documented
-  (`api/http-status-documents.ts:53-56`).
-  Nothing builds a response at that status, and
-  no test asserts it. Oracle: the constant and
-  the status document are gone, or a refusal
-  that means 422 emits it and a test asserts
+  (`shared/http-errors.ts:69`) is re-exported from
+  `api/api.ts`; its status document is already gone
+  from `api/http-status-documents.ts`. Nothing builds
+  a response at that status, and no test asserts it.
+  Oracle: the constant and its re-export are gone, or
+  a refusal that means 422 emits it and a test asserts
   the status.
+  Rank: 4 · VIII · C1
 - The flow gate's create-and-archive refusal rests
   on two orderings no test pins. The refusal is
   pinned for the creating POST and the genesis PUT
@@ -3038,14 +3194,18 @@ Off the critical path; each with its oracle.
   another undoes onto a stored target whose graph
   breaks the rule and asserts 400 and an unchanged
   head.
+  Rank: 4 · I · C1
 - ACL-editing UI for record attributes (`read_roles` /
   `write_roles`) — R21's restricted branches are
   seed-produced today; setting an ACL is
   `PUT …/attributes/:id` only, and no page reaches it.
-  Oracle: an admin edits an ACL through the UI and a
-  member-perspective New-instance form flips live;
-  TEST-PLAN R21 gains the write path as a user gesture
+  Oracle: an organization admin edits an ACL through
+  the UI and a member-perspective New-instance form
+  flips live; TEST-PLAN R21 gains the write path as a
+  user gesture
+  Rank: 3 · II · C2
 - Attribute drag-reorder (TEST-PLAN R8)
+  Rank: 3 · V · C2
 - The default-organization client still says the PUT
   must name a live seat
   (`client/identity-default-organization.ts:9`), and a
@@ -3058,6 +3218,7 @@ Off the critical path; each with its oracle.
   accepted membership is 201
   (`api/organization-requests.ts:120-129`). Oracle:
   neither comment names a seat document.
+  Rank: 4 · V · C1
 - Comments name absent code. Comments cite
   `appendMessagePairOnce` and `appendMessagePairAlways`,
   which do not exist:
@@ -3111,31 +3272,7 @@ Off the critical path; each with its oracle.
   breaks, names code that runs, as
   `tests/backend-postgres.test.ts:12-13`'s driver
   Buffer path does
-- The 2026-09-15 examination report still describes
-  a tree this one replaced. It names `message_pairs`
-  and `message_pairs_*`
-  (`docs/superpowers/specs/`
-  `2026-09-15-one-table-examined-report.md:10`,
-  `:33`, `:154`) and treats advisory locks as
-  present (`:21-22`, `:643-650`: `lockRequest`,
-  `lockDocument`, `lockHead`). The table is
-  `fa_message_pairs` (`api/schema-postgres.ts:4`)
-  and its indexes are `fa_message_pairs_*`
-  (`:262-275`). `advisoryKey` runs only in tests
-  (`tests/advisory-lock.test.ts:42`,
-  `tests/pg-races.test.ts:629`); `begin` takes no
-  lock (`api/postgres-client.ts:66-79`). The
-  comment that says it does is the absent-code
-  bullet's. `## Sequencing` still hands this
-  report's findings to 6, 9, 11, and 13. Mark
-  the report historical, or revise the names and
-  drop the locks that left; a finding the code
-  still matches, the head read's method filter
-  (`:195-198`), stays. Oracle: the report's table
-  names are `fa_message_pairs` or the report says
-  it describes a past tree, and it does not
-  prescribe an advisory lock the code no longer
-  takes.
+  Rank: 4 · V · C1
 - Stale-history comment cleanup as one pass — comments
   still describe a past state as present. Sampled:
   `web-app/app/measure-cli.ts` names a Node harness;
@@ -3152,27 +3289,22 @@ Off the critical path; each with its oracle.
   "remove the comment … when done" and "revise both
   comments when done" pointers other entries carry are
   those entries' property, not this pass's
-- Reword the exact-read plan's regex constraint.
-  `docs/superpowers/plans/2026-09-15-exact-read-folds.md`
-  Global Constraints say "No regex over the ledger's
-  paths anywhere under `api/`", which over-claims:
-  `ORGANIZATION_NESTED_URI_PREFIX.exec(path)` in
-  `api/derive-states.ts` (`ownerFromPath`) parses the
-  path of one pair already fetched by an exact document
-  read to extract its organization segment — a parse of
-  a known pair, not a read by pattern. The spec's axiom
-  (a read is an exact `path`, or an exact `path` and
-  `name`) holds. Say "no read discovers pairs by
-  pattern" instead. Oracle: the reworded line, and the
-  one `.exec` named as the sanctioned parse
-- The message-plane spec cites a TODO.md line. Its
-  token section sends readers to "The cross-party
-  delegation bullet (`TODO.md:1580`)"
-  (`docs/superpowers/specs/2026-09-23-message-plane-design.md:177`);
-  that bullet has moved, and every edit above it moves
-  it again. Oracle: the spec names the
-  bullet by its title, "The cross-party delegation
-  ledger", and no line number
+  Rank: 4 · V · C2
+- The message-plane spec cites a TODO.md line. It
+  cites five, in
+  `docs/superpowers/specs/2026-09-23-message-plane-design.md`:
+  `:135` (`TODO.md:1313-1324`, the retries), `:136`
+  and `:885` (`TODO.md:1340`, the latched write),
+  `:177` (`TODO.md:1580`, the cross-party delegation),
+  and `:274` (`TODO.md:2726`, the `FA_GIT_SHA`
+  bullet). Each has moved, and every edit to TODO.md
+  moves it again. Oracle: the spec names each by title
+  and no line number: "API retries, unified"; "A
+  latched write aligned to RFC 9110 §13.1.1"; "The
+  cross-party delegation ledger"; and, for the
+  `FA_GIT_SHA` bullet, which has shipped,
+  `docs/superpowers/specs/fa-git-sha-design.md`
+  Rank: 4 · V · C1
 - `./bin/measure --record` writes the literal `'unknown'` as
   `cpuModel` (`web-app/app/measure.ts:956`). Deno exposes
   no CPU-model API — `navigator.hardwareConcurrency` is a
@@ -3185,6 +3317,7 @@ Off the critical path; each with its oracle.
   `measure-viz.ts:1052`, whose `|| ''` is itself the
   default-value sin. Oracle: a row with no `cpuModel`
   key renders without the separator.
+  Rank: 4 · V · C1
 - The seed landing probe has drifted from the ledger,
   and no gate sees it. `measurements/probes/seed/landing.ts:112`
   binds `row.secret`, a field `StatementBind` no longer
@@ -3199,6 +3332,7 @@ Off the critical path; each with its oracle.
   its live run lands its rows; `measurements/probes`
   joins a check root, and `./bin/test check` is red on a
   probe that reads a field the ledger no longer has.
+  Rank: 4 · I · C1
 - TEST-PLAN.md's Pin lines lag their pins. R4's says
   `RecordDetailEditPresenter` carries no CLI test
   (`:7185`) and R6's omits 'a select attribute renders
@@ -3212,6 +3346,7 @@ Off the critical path; each with its oracle.
   "No pending invitations." instead. Oracle: each named
   Pin line names its test, and each named claim matches
   the code
+  Rank: 4 · V · C1
 - Four phrases of the double-click text leave a reader
   to guess. FLOW-CANVAS.md `## Camera rules` says a
   press on the same element "keeps its own path"
@@ -3236,35 +3371,18 @@ Off the critical path; each with its oracle.
   paragraph says what the same-element path does and
   what restarts at the second press, and F13 and
   Scoring say "closed or does not name that node"
-- The double-click spec and plan keep texts the branch
-  replaced. In
-  `docs/superpowers/specs/2026-10-07-double-click-under-panel-design.md`,
-  § 4 says the matching press "starts no gesture" (a
-  press on the same element keeps its own path), calls
-  the re-fit "against the Camera rules" (the section
-  disagrees with itself), and scores a delivered
-  double-click "that misses" BLOCKED (the shipped text
-  defers to the Layer 2 pin, which fails when the panel
-  is closed or does not name the double-clicked node);
-  `## Sequence` lists the close before the TEST-PLAN
-  pin, which the branch swapped; and § 3's "more than
-  4 px apart" reads against its scenarios 2, 3, and 8,
-  which put another element at the first press point on
-  purpose. The plan's Tasks 5, 6, and 7 and its Review
-  Focus items 3 and 9 carry the first texts, and Task
-  8's Check names TODO.md line numbers that the shipped
-  entry moved. Oracle: the spec and plan quote the
-  shipped texts and order, and the 4 px sentence says
-  it speaks of accidental proximity
+  Rank: 4 · V · C1
 - The small bipolar gauge's `display` text has no
   legend or caption. Oracle: the gauge names what its number is, for the
   eye and for a screen reader
+  Rank: 2 · V · C1
 - `schema-svg.ts`'s `parseStores` still carries a dead
   `StateStore`-matching branch
   (`web-app/app/schema-svg.ts:163-169`): it cannot
   match, since `DbStores` holds only `messagePairs`.
   Oracle: `./bin/test schema` green with the dead branch
   gone, and `SCHEMA.svg` byte-identical.
+  Rank: 4 · VIII · C1
 - `documentLifecycleEvents`
   (`api/derive-documents.ts:190`) keeps an
   `if (messagePair.method === DELETE_METHOD) continue`
@@ -3272,6 +3390,7 @@ Off the critical path; each with its oracle.
   reach — flows' `:id` route has get and put only.
   Oracle: delete the guard, or pin it with a
   flow-shaped fixture.
+  Rank: 4 · VIII · C1
 - TODO.md and TEST-PLAN.md still spell British.
   TODO.md's "Unpinned but pinnable" bullet says
   "colour" in three of its sub-bullets (F8/F40/AA26,
@@ -3284,6 +3403,7 @@ Off the critical path; each with its oracle.
   both). Oracle: `grep -n -i -e centre -e colour -e
   labelled -e neighbour -e honour -e recognis TODO.md
   TEST-PLAN.md` prints nothing once this entry is gone
+  Rank: 4 · III · C1
 - Test-only list oracles. `documentCollectionGetHandler` and
   `documentGetHandler` (`api/document-family.ts`) and the
   `GetHandler` type (`api/routes.ts`) serve no route; sixteen
@@ -3292,6 +3412,7 @@ Off the critical path; each with its oracle.
   at least as strong, then delete all three. Oracle: `git
   grep -nw` finds none of the three names under `api/` or
   `tests/`.
+  Rank: 4 · IV · C2
 - Deno-only tooling modules still live under
   `web-app/app/` — `measure.ts`,
   `generate-api-documentation.ts`, `compose.ts`,
@@ -3302,12 +3423,14 @@ Off the critical path; each with its oracle.
   would make browser membership by rule and is the
   exclusion the `Deno.*` fence still needs. Oracle:
   those eight files are not under `web-app/app/`
+  Rank: 4 · VIII · C2
 - The `exists()` helper is duplicated five times, byte
   for byte, all under `web-app/app/` — `compose.ts`,
   `generate-api-documentation.ts`, `measure-viz.ts`,
   `cdp-client.ts`, `measure.ts`. Commandment IX's
   threshold is three. Oracle: one definition, five importers,
   `./bin/test validate` green.
+  Rank: 4 · IX · C1
 - Genericity — DRY, even once (the indulgence); spec
   away every nit. Includes: `putRecordInstance` PATCHes
   (name lie —
@@ -3334,7 +3457,8 @@ Off the critical path; each with its oracle.
   `preventDefault` with nothing selected. Oracle: each
   named site collapsed to one definition, `./bin/test
   validate` green; the canvas entries retire with
-  product-path item 11.
+  "Processes".
+  Rank: 4 · IX · C2
 - One gate for the write. Every write is one ledger
   statement (`runLedgerStatement`,
   `api/ledger-statement.ts:48`), but each handler still
@@ -3344,10 +3468,11 @@ Off the critical path; each with its oracle.
   because each handler owns its own storage instead of
   returning its pairs for one place to store. A handler
   returns `MessagePair[]`; the gate lands them once, with
-  one notification. Lands beside item 11, which
+  one notification. Lands beside "Processes", which
   rewrites the largest handlers. Oracle: one `runWrite`
   site in `api/api.ts`, and no `runWrite` or
   `runStateWrite` in `api/routes.ts`.
+  Rank: 4 · VIII · C3
 - Simulated latency by environment — when
   `FA_ENVIRONMENT` is exactly `local` and
   `FA_LATENCY` is a millisecond count,
@@ -3362,6 +3487,7 @@ Off the critical path; each with its oracle.
   `FA_LATENCY=200` under `local` lifts every
   `./bin/measure` median by about 200 ms; unset leaves
   the no-op.
+  Rank: 4 · XII · C1
 - One rehearsal per test process: decided for the memory
   suite, and built per test file. The operator's ruling,
   2026-11-23: "I'll take your recommendations on per-file
@@ -3392,6 +3518,7 @@ Off the critical path; each with its oracle.
   a probe that seeds directly (`seed-time.ts` and
   `seed-pair.ts` time copies from the per-file change
   on)
+  Rank: 4 · XII · C1
 - The memory backend copies its whole table for every
   bare statement (`const copy = [...this.#rows]`,
   `api/backend-memory.ts:154`), a cost every test write
@@ -3404,6 +3531,7 @@ Off the critical path; each with its oracle.
   Oracle: `./bin/test` measured before and after a copy
   only a failing statement pays, and the change lands
   only if that number earns it
+  Rank: 4 · XII · C1
 - `selectHead` filters on method after the index.
   The document index is `(path, name, response_at,
   id)` (`api/schema-postgres.ts:262-263`) and the
@@ -3420,6 +3548,7 @@ Off the critical path; each with its oracle.
   and the SQL still matches it. Oracle: the method
   predicate is an index condition, or a measurement
   says a long POST tail costs nothing a person sees.
+  Rank: 4 · XII · C1
 - `selectAll`, behind `getAll()`, is a test oracle
   the product backend still carries. The postgres
   read selects every column of every row
@@ -3435,6 +3564,7 @@ Off the critical path; each with its oracle.
   `getAll` and `selectAll` are gone from the
   product backend, and a test that needs the whole
   plane reads through a test seam.
+  Rank: 4 · I · C1
 - Contention and a table-per-entity baseline are
   unmeasured. The probes that exist are
   single-writer `EXPLAIN ANALYZE` medians on local
@@ -3442,17 +3572,20 @@ Off the critical path; each with its oracle.
   the store probe; `:156-179`, the invitations
   GIN). Nothing times overlapping writers, and
   nothing builds the same workload as one table
-  per entity on that machine. The ledger sweep,
-  below, plans tmpfs timings and two hundred
+  per entity on that machine. "The ledger sweep"
+  plans tmpfs timings and two hundred
   writes and does not name that baseline. Oracle:
   one machine reports this table and a
   table-per-entity schema under the same writers,
   and the sweep's JSON keeps the comparison.
+  Rank: 4 · XII · C2
 - Growth: bytes per pair with two wire messages stored, heap
   against index bytes, `pg_dump` size at 1M, and autovacuum's
   insert-threshold behavior on the insert-only table. Oracle:
-  numbers in the sweep's JSON and a backup-size line item 6
+  numbers in the sweep's JSON and a backup-size line
+  "Operable"
   can plan against.
+  Rank: 4 · XII · C2
 - Dependency-warm Docker layer. `COPY . .` busts
   later layers; `deno compile` fetches `denort`.
   Cold-build reliability is not the problem.
@@ -3460,6 +3593,7 @@ Off the critical path; each with its oracle.
   then a layer that caches `deno.json` /
   `deno.lock` / `denort` only if that number is
   the bottleneck.
+  Rank: 4 · XI · C1
 - The ledger sweep, a mode of `./bin/measure` as
   `./bin/deploy` has modes. A ledger mode that subsumes a
   generator and a loader: the mock seed as the base, a modeled
@@ -3482,6 +3616,7 @@ Off the critical path; each with its oracle.
   JSON under `measurements/ledger/`. Oracle: committed JSON per
   size and a report section per statement naming its 30 ms
   crossing or "beyond 1M".
+  Rank: 4 · XII · C3
 - Request statistics in `./bin/measure`, with
   visualizations. `handleRequest` (`api/api.ts:507`) is
   the one seam: `server/http-server.ts:758-762` routes the
@@ -3507,6 +3642,7 @@ Off the critical path; each with its oracle.
   page, so per-route budgets need a key space it lacks.
   Oracle: `--visualize` draws the three charts; `--check`
   gates per-route p90 against `measurements/budgets.json`.
+  Rank: 4 · XII · C2
 - The slowest pages' content fetches. In the recorded full
   run at `3869450` (25 runs, median ms, 28 pages,
   `measurements/history.jsonl`'s last line) the three
@@ -3556,6 +3692,7 @@ Off the critical path; each with its oracle.
   either a fix with its red test and a tighter budget in
   `measurements/budgets.json`, or a stated reason the
   figure cannot be lower.
+  Rank: 4 · XII · C2
 - Filtering other collections by a body field. The
   partial index `fa_message_pairs_body` reaches
   `path = '/invitations/'` only
@@ -3568,6 +3705,7 @@ Off the critical path; each with its oracle.
   versions view. Oracle: a body field on another
   collection selects through an index the statement
   names, or the read says it scans
+  Rank: 4 · XII · C2
 - Collections page, and their order is the caller's to
   ask. A collection read answers all its parts in one
   response, in the order the server keeps; whether a
@@ -3578,6 +3716,7 @@ Off the critical path; each with its oracle.
   outgrows one response. Oracle: a collection read
   returns a bounded page and a way to the next, in a
   client-chosen order where the brainstorm allows one
+  Rank: 3 · XI · C2
 - Flow stats read every work order's `versions/`, one
   collection read per work order
   (`web-app/app/flow-stats.ts:59`), to chart whole
@@ -3587,6 +3726,7 @@ Off the critical path; each with its oracle.
   with the flow, not with its work orders, or the
   measurement says the fan-out costs nothing a person
   sees
+  Rank: 4 · XII · C2
 - Fewer body decodes. Three list pages read slower
   than their baseline (readyMs medians of 25,
   `measurements/history.jsonl` rows `4a540f3` →
@@ -3639,6 +3779,7 @@ Off the critical path; each with its oracle.
   projects, and records names
   the cost before any change, and each reduction lands
   with its readyMs before and after
+  Rank: 4 · XII · C2
 - Fewer JSON parse/stringify — byte-stream header
   setting, mechanical sympathy and simplicity for
   the processor; measured first
@@ -3650,6 +3791,7 @@ Off the critical path; each with its oracle.
   `./bin/measure --profile` run placing parse/stringify
   above the budgets' noise — the item activates on that
   number, not before.
+  Rank: 4 · XII · C2
 - Replace `npm:postgres@4.1.1` with `jsr:@db/postgres`
   behind `api/postgres-client.ts` (spec:
   `docs/superpowers/specs/2026-08-21-deno-postgres-driver-design.md`),
@@ -3661,35 +3803,45 @@ Off the critical path; each with its oracle.
   'npm:' deno.json deno.lock` prints nothing;
   `./bin/test postgres` green; `./bin/measure --check` green
   against the committed budgets.
+  Rank: 4 · I · C2
 - A person identity is created only by its person.
   Retire the members statement's identity and PII
   geneses and `POST identities/`'s `kind: 'person'`,
-  with SP-6 and item 5; SP-6 decides the route and the
+  with SP-6 and "A person's first sign-in"; SP-6
+  decides the route and the
   status. Until then an organization admin's
   `POST identities/` with a person body mints an
   orphan no view lists.
+  Rank: 2 · II · C2
 - A person identity's genesis also creates that
   person's personal organization, an organization like
   any other, with an accepted `admin` membership, in
-  the same statement; with SP-6 and item 5. Open: the
+  the same statement; with SP-6 and "A person's first
+  sign-in". Open: the
   default organization, since PRIMARY takes the
   earliest join and the personal organization would be
   every person's earliest.
+  Rank: 3 · VIII · C2
 - A members-page control to reinstate a removed member.
   The API already reinstates one through the item PUT
   (`removed` → `accepted`); the page offers Remove only.
   Oracle: a removed AI, service, or human member
   restores from the Former members view, as `type:
   'member'`.
+  Rank: 3 · III · C1
 - Rewrite bare prose "admin" in the living docs as
-  "organization admin" or "operator".
+  "organization admin" or "operator"; TODO.md holds
+  none.
+  Rank: 4 · III · C1
 - Move items and versions under `memberships/`, with
   `identities/:id/memberships/` subsuming
   `identities/:id/organizations/`.
+  Rank: 4 · III · C2
 - A derived map of every storage prefix, gated by
   `--check`.
-- Retire the leftover role-grant identifiers.
+  Rank: 4 · V · C1
 - Delete a pending invitation after `expires_at`.
+  Rank: 4 · IV · C1
 - A whitespace-only name passes the members page check
   (`web-app/members/index.ts:682` tests the untrimmed
   value, then trims), and `validateServiceDocumentBody`
@@ -3697,11 +3849,13 @@ Off the critical path; each with its oracle.
   (`asString`, `shared/json-assert.ts:54`). Oracle: both
   gates refuse an empty name, and the page checks the
   trimmed values.
+  Rank: 2 · I · C1
 - Membership reads make 1+N sequential identity head
   reads (`api/derive-identity-spine.ts:448-455`); the
   memory median went 0.432 to 0.563 ms, and Postgres is
   unmeasured. Oracle: measure on Postgres before
   batching.
+  Rank: 4 · XII · C1
 - `buildShell` and the action-button builders are
   byte-identical in `human-member-detail.ts`,
   `ai-member-detail.ts` and `service-member-detail.ts`
@@ -3709,18 +3863,21 @@ Off the critical path; each with its oracle.
   `service-member-detail.ts:62`). Share the member
   detail chrome. Oracle: one definition of each
   remains under `web-app/app/presenters/`.
+  Rank: 4 · IX · C1
 - Tests: no client-verb pin that a second
   `postAIMemberCreation` of one id is 409;
   `tests/api-memberships.test.ts:727-810` never
   asserts the pair count is unchanged after its
   refused retype, reinstatement and direct seat. Oracle: both pins
   exist and are red when the refusal writes a pair.
+  Rank: 4 · I · C1
 - `postServiceDocumentOp` (`api/routes.ts:2640-2657`)
   and the AI op answer an entity and write nothing when
   given no pair; `tests/mock-data-pairs.test.ts:84-170`'s
   count addends do not sum to 2553. Oracle: the ops
   refuse a missing pair, and the addends sum to
   `EXPECTED_MESSAGE_PAIR_COUNT`.
+  Rank: 4 · IV · C1
 - Create a new record instance at its first Save.
   "New instance" on the Records page sends the creating
   PATCH (`putRecordInstance`) on the click
@@ -3734,6 +3891,7 @@ Off the critical path; each with its oracle.
   pin, 'a cancelled new instance writes nothing',
   counts no request with
   `tests/fixtures/recording-fetch.ts`.
+  Rank: 2 · I · C1
 - Offer Remove PII only while the PII exists. Identity
   detail offers the button on `isPerson()` alone
   (`web-app/app/presenters/identity-detail.ts:298-305`),
@@ -3746,6 +3904,7 @@ Off the critical path; each with its oracle.
   PII', in `tests/presenter-identity-detail.test.ts`,
   renders `pii: { deleted: true }` and finds no
   `data-identity-action="remove"`.
+  Rank: 2 · V · C1
 - Inline the API elevation without its style block.
   The page inlines the generated elevation SVG
   (`setHtml`, `web-app/api-documentation/index.ts:133`),
@@ -3759,6 +3918,7 @@ Off the critical path; each with its oracle.
   keeps it. Oracle: 'the inlined elevation carries no
   style element' asserts `API_ELEVATION_SVG` holds no
   `<style`.
+  Rank: 4 · II · C1
 - Render a sent invitation's invited date in local
   time. `sentInviteeSub`
   (`web-app/app/presenters/invitation-list.ts:95-97`)
@@ -3779,6 +3939,7 @@ Off the critical path; each with its oracle.
   date is local', renders
   `invitedAt: '2026-01-01T00:00:00.000000Z'` and finds
   "Invited Dec 31, 2025".
+  Rank: 2 · III · C1
 - Give the root redirect page an icon. `web-app/
   index.html` (the `/` document that runs
   `root-redirect.js`) links no `rel="icon"`, so
@@ -3793,6 +3954,7 @@ Off the critical path; each with its oracle.
   favicon', reads each `web-app/**/*.html` that
   opens `<html>` and finds `rel="icon"`; it is red on
   `web-app/index.html` today.
+  Rank: 4 · III · C1
 - Word a page's load failure for a person, not the
   wire. `loadInto` (`web-app/app/loading-states.ts:
   250-283`) paints the rejected fetch's
@@ -3814,6 +3976,7 @@ Off the critical path; each with its oracle.
   text', rejects with a `RequestError` whose message
   holds a URL and finds neither the message nor the
   URL in the container.
+  Rank: 2 · V · C1
 - Offer the organization's Edit only to its
   organization admins.
   `OrganizationPresenter.buildPage`
@@ -3834,8 +3997,10 @@ Off the critical path; each with its oracle.
   member sees no organization Edit', in
   `tests/presenter-projects-organization.test.ts`,
   renders the page for a member and finds no
-  `data-org-action="edit"`; the admin render keeps
+  `data-org-action="edit"`; the organization admin's
+  render keeps
   it.
+  Rank: 2 · V · C1
 - Scope the saved active organization to the identity
   that chose it. `fusion-angle:active-organization-id`
   is one key per browser profile; boot prefers it
@@ -3856,6 +4021,7 @@ Off the critical path; each with its oracle.
   default', resolves the active organization for
   identity B with a key A wrote and lands on B's
   default; A's own key still wins for A.
+  Rank: 2 · IV · C1
 - A mouse-focused `select.input` glows at 0.3, not
   0.2. The dark-only fold moved the dark 0.3 glow
   from `.input:focus-visible` onto `.input:focus`
@@ -3866,15 +4032,19 @@ Off the critical path; each with its oracle.
   owner keeps 0.3 and deletes this bullet, or a
   `.input:focus-visible` rule carries 0.3 and
   `.input:focus` 0.2.
+  Rank: 2 · III · C1
 - DESIGN-SYSTEM.md:308 names the cascade's builder
   `./build`; the script is `./bin/build`. Oracle:
   `grep -n '\./build' DESIGN-SYSTEM.md` is empty.
+  Rank: 4 · III · C1
 - Three dark-only changes no screenshot compared: the
   skeleton shimmer, now animating
   (`web-app/app/styles/components-feedback.css:36-52`);
-  the select glow above; and the design-system do/don't
+  the select glow ("A mouse-focused `select.input`
+  glows at 0.3, not 0.2"); and the design-system do/don't
   card borders at 390px, below the 8000px capture cap.
   Oracle: the walk scores each by eye.
+  Rank: 4 · I · C1
 - A two-way pair's return edge follows array order.
   `findCycleEdgeIds` (`web-app/app/flow-cycle-edges.ts`)
   walks the nodes and edges as given. The server sorts
@@ -3884,6 +4054,7 @@ Off the critical path; each with its oracle.
   the lens, its cycle dash) can swap then. Oracle:
   `findCycleEdgeIds` orders its inputs by id itself,
   and one pin shuffles both arrays to the same result.
+  Rank: 2 · IV · C1
 - Declare and prove handler role narrowing. Each rule
   that narrows a tier (self only; invitee or
   organization admin) is declared beside its route, a
@@ -3893,19 +4064,26 @@ Off the critical path; each with its oracle.
   every narrowing rule has a declaration beside its
   route, a test that is red when the wrong person is
   admitted, and a line on the page.
+  Rank: 4 · II · C2
 - A machine-readable OpenAPI file, once body shapes
   exist as schemas. The documentation's catalog names
   routes, statuses and headers but not body shapes.
   Oracle: a generated OpenAPI file validates against
   the OpenAPI schema and names every catalog route.
+  Rank: 3 · III · C3
 - Mark uncacheable what carries a reader's credential.
   When the documentation page fills a signed-in
   reader's real credentials into a sample (the live
   layer), every response and every page rendering that
   can carry that credential is marked uncacheable with
   standard caching headers (`Cache-Control: no-store`).
+  Every `/api` answer and every HTML page already
+  default to `no-store` (`withApiResponseDefaults`,
+  `staticCacheControl`, `server/http-server.ts`); the
+  dedicated test waits on the live layer.
   Oracle: a test fetches each such response and page
   and asserts the header, red when one lacks it.
+  Rank: 4 · II · C1
 - `./bin/worktree-add` cuts every branch from the main
   checkout's HEAD. It takes a slug alone, so a spec
   that names a feature branch or its worktree as its
@@ -3922,6 +4100,7 @@ Off the critical path; each with its oracle.
   no base named it is cut at the main checkout's HEAD;
   a base that names no branch is refused before
   anything is created.
+  Rank: 4 · I · C1
 - Other routes into a stuck canvas gesture.
   `bindInteractions`
   (`web-app/app/flow-interactions.ts:418`) listens for
@@ -3939,6 +4118,7 @@ Off the critical path; each with its oracle.
   canvas, presses Space, and finds pan toggled and no
   move stored that the person did not finish; a
   second presses Undo mid-drag and finds the same.
+  Rank: 2 · I · C1
 - Back into `/` after a header switch has no Layer 2
   pin. The `pageswap` skip
   (`web-app/app/adapters/location.ts:33-45`) reads only
@@ -3951,6 +4131,7 @@ Off the critical path; each with its oracle.
   presses Back on the Dashboard, and collects no
   `Runtime.exceptionThrown` from any document on the
   way.
+  Rank: 4 · I · C1
 - `claimedByName` is a dead field. Both inbox item
   types declare it
   (`web-app/app/presenters/workbox-inbox.ts:98`,
@@ -3958,6 +4139,7 @@ Off the critical path; each with its oracle.
   no presenter renders it; three test files still
   build it. Oracle: `grep -rn claimedByName web-app/`
   finds nothing and Layer 1 is green.
+  Rank: 4 · VIII · C1
 - The Workbox flow-pill test fails now and then.
   "pressing a flow pill narrows both lists and
   pressing it again restores them"
@@ -3976,38 +4158,39 @@ Off the critical path; each with its oracle.
   measured beyond those runs. Oracle: the cause is
   named, and a test that holds it in place is red on
   every run before the change and green after.
+  Rank: 4 · I · C2
+- Cited line numbers drift. TODO.md cites code as
+  `file:line`, and most of those lines have moved
+  since they were written, so a cited line is a place
+  to start looking, not an address. Oracle: every
+  `file:line` in TODO.md names a line that holds the
+  symbol cited beside it, or the citation names the
+  file and symbol without a line.
+  Rank: 4 · V · C2
 
 ## Sequencing
 
-- The examination report
-  (`docs/superpowers/specs/2026-09-15-one-table-examined-report.md`)
-  → 6, 9, 11, 13 (its findings are their oracles).
-- 0d is shipped: an organization's admin stops at its
-  own identities
-- 6 → 13 (item 4 shipped: health, then per process)
-- 14 (item 0i shipped: the member kinds move storage,
-  and its wipe and reseed landed the ledger store that
-  move rides; a storage move after a tenant's data
-  exists waits on "Table migrations")
-- 6 → Table migrations (item 6 builds the full check
-  that "Table migrations" reuses)
-- 7 → 11, 12 (the designer roster and AI seats read the
-  profile)
-- 9 → 10 → 11 → 11a → 12 (the bell, then chats, then
-  processes, then the assigned workbox pool, then
-  the worker)
-- Items 6, 9, and 13, and the later-work XSS,
-  password-rotation, and physical-erasure bullets,
-  close KNOWN seams (the
-  erasure bullet "Removed PII persists as superseded
-  pairs in the owner-only ledger") — the closer removes
-  the ARCHITECTURE.md bullet and this file's line in one
-  commit; item 0f rewords two and closes none
+- Operable → Two processes (a backup, its restore
+  drill, and alerting come before a second replica)
+- The bell reaches the browser → Two processes (LISTEN
+  in each process)
+- Unify the three member kinds: "Table migrations"
+  starts only on a change to the table or the fence;
+  the item carries the operator's call on a tenant's
+  data that predates it
+- Operable → Table migrations (Operable builds the
+  full check that "Table migrations" reuses)
+- The bell reaches the browser → Chats → Processes;
+  Assigned workbox pool → Headless AI worker; The bell
+  reaches the browser, Chats, and Processes → Headless
+  AI worker. Assigned workbox pool may land before
+  Processes
 - The claim-expiry event, succeeding
   `isClaimUnlapsedAt`'s request-stamp judgment, lands
   before any multi-process deployment
-  — item 13's first commit, or item 12's if the worker
-  is a second process
+  — the first commit of "Two processes", or of
+  "Headless AI worker" if the worker is a second
+  process
 
 ## Close protocol
 
@@ -4015,5 +4198,4 @@ The pin flips red → fix the test to the new truth (or
 delete it if the old incomplete behavior is gone) →
 remove the bullet here → remove the named comment at
 its `file:line` → for a KNOWN seam, remove the
-ARCHITECTURE.md bullet in the same commit → AUDIT-PLAN.md's
-`m` is the new seam count.
+ARCHITECTURE.md bullet in the same commit.

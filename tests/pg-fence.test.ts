@@ -1483,8 +1483,9 @@ if (OWNER_URL === undefined || OWNER_URL === ''
         }
     });
 
-    // Boot's root-row gate (item 0h), as the api login,
-    // through the row policy.
+    // Boot's root-row gate
+    // (docs/superpowers/specs/ledger-migrations-design.md),
+    // as the api login, through the row policy.
     Deno.test('oracle: api reads the root row', async () => {
         const api = connectOracleApi();
         try {
@@ -1933,9 +1934,10 @@ if (OWNER_URL === undefined || OWNER_URL === ''
         });
     });
 
-    // Boot's root-row gate (item 0h) still reads after a
-    // pii DELETE: the policy hides only pii rows under
-    // /identities/.
+    // Boot's root-row gate
+    // (docs/superpowers/specs/ledger-migrations-design.md)
+    // still reads after a pii DELETE: the policy hides
+    // only pii rows under /identities/.
     Deno.test('pii: api reads the root row after a pii DELETE',
     async () => {
         await withPiiFence('root', async ({ db, api }) => {
