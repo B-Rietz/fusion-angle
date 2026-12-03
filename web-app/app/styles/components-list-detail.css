@@ -188,14 +188,18 @@
         padding: var(--space-2);
     }
 
+    /* The heading takes the box's top padding, so it sticks
+        flush with the box's top. Content without one, as
+        the loading placeholder, takes it instead: the
+        content's box holds still when the heading arrives. */
     .list-detail-panel {
-        padding: var(--space-6);
+        padding: 0 var(--space-6) var(--space-6);
     }
 
-    /* A panel with a heading gives its top padding to the
-        heading, which sticks flush with the box's top. */
-    .list-detail-panel:has(.list-detail-head) {
-        padding-top: 0;
+    .list-detail-panel > :first-child:not(
+        .list-detail-head, :has(.list-detail-head)
+    ) {
+        padding-top: var(--space-6);
     }
 
     .list-detail-head {
