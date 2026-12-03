@@ -370,6 +370,30 @@ creates a login or handles a database password.
   columns. Beyond these rights it holds only what PUBLIC
   keeps. `serve` connects as a member of `fa_api`.
 
+`fa_api` reads rows through one policy, `fa_api_select`,
+which hides the PII pairs that precede a DELETE at their
+document. SCHEMA.md `## The fence` states the policies,
+and SCHEMA.svg draws each role's read and write of every
+column.
+
+A login belongs to the deployment, and the role it is a
+member of decides what it sees of `fa_message_pairs`:
+
+| Deployment | Login | URL in | Member of | Connects for | Sees |
+|---|---|---|---|---|---|
+| compose | `fa_root` | `FA_POSTGRES_ROOT_URL` | none: the image's superuser | the first-login SQL and the Postgres suite | everything: a superuser bypasses the fence |
+| compose | `fa_owner_compose` | `FA_POSTGRES_OWNER_URL` | `fa_owner` | `seed`, `wipe`, and creating the api login | every column of every row |
+| compose | `fa_api_compose` | `FA_POSTGRES_API_URL` | `fa_api` | `serve` | twelve columns, and every row but the hidden PII pairs |
+| Render | `fusion_angle` | `FA_POSTGRES_HOST_URL` | `fa_owner`, keeping ADMIN alone | the host step's one job | nothing: it cannot connect after the first seed |
+| Render | the owner login | `FA_POSTGRES_OWNER_URL` | `fa_owner` | the `seed` and `wipe` jobs on OWNER | every column of every row |
+| Render | the api login | `FA_POSTGRES_API_URL` | `fa_api` | `serve` on WEB | twelve columns, and every row but the hidden PII pairs |
+
+The operator names Render's owner and api logins in
+their URLs. The fence gives no other role a right on the
+table, and boot refuses a serving login that reads a
+fenced column, so neither a superuser nor an owner login
+can serve (`server/postgres-gate.ts`).
+
 The host's first login runs two fixed steps once
 (`compose-host-init.sql`, then
 `compose-superuser-init.sql`): it creates `fa_owner` and

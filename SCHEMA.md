@@ -1,7 +1,8 @@
 # Database Schema
 
 This file is the capability map of the one table. Columns,
-keys, and indexes live in `SCHEMA.svg` (generated from
+keys, indexes, and each role's read and write of every
+column live in `SCHEMA.svg` (generated from
 `api/db.ts`, `shared/types.ts`, and `api/schema-postgres.ts`;
 `./bin/test validate` fails on drift). Families, routes, and
 alphabets live in code; this file does not restate them.
@@ -184,8 +185,13 @@ refused at the gate.
 ## The fence
 
 Two roles read and write the table; ARCHITECTURE.md
-`## Ledger roles` says who holds them. `fa_owner` owns
-everything below and is exempt from the policies.
+`## Ledger roles` says who holds them and lists each
+login. `SCHEMA.svg` draws the fence column by column: a
+dot where a role holds the right, a bar where `fa_api`
+cannot read, and a keyhole where a definer function
+reads for it. `fa_owner` owns everything below, and row
+security is enabled, not forced, so no policy binds the
+owner.
 Beside CONNECT on the database and USAGE on schema
 `public`, which seed grants it, and what PUBLIC keeps,
 `fa_api` holds on the ledger's objects only INSERT on
