@@ -116,7 +116,7 @@ export class RecordPresenter {
     buildCard(showGrip: boolean): SafeHtml {
         return html`
     <div class="${
-        'card card-hover p-5 cursor-pointer'
+        'list-detail-row cursor-pointer'
     }"
         data-record-card="${
             this.#record.idForLink()
@@ -125,7 +125,7 @@ export class RecordPresenter {
             this.#record.positionSortKey()
         }">
         <div class="${
-            'flex items-center gap-4'
+            'flex items-start gap-3'
         }">
             ${showGrip ? html`<button
                 type="button"
@@ -137,7 +137,7 @@ export class RecordPresenter {
                     'Reorder '
                     + this.#record.nameText()
                 }">${
-                iconGripVertical(ICON_SIZE.xl, '')
+                iconGripVertical(ICON_SIZE.base, '')
             }</button>` : html``}
             <div class="flex-fill min-w-0">
                 ${this.#buildHeading()}
@@ -153,9 +153,7 @@ export class RecordPresenter {
         ];
         return html`
         <h3 class="${
-            'font-display'
-            + ' font-semibold'
-            + ' truncate'
+            'list-detail-row-title truncate'
         }">
             <a href="${
                 buildPageUrl(
@@ -167,42 +165,35 @@ export class RecordPresenter {
                 )
             }">${this.#record.nameText()}</a>
         </h3>
-        <p class="${
-            'text-sm text-muted truncate'
-            + ' mt-1'
-        }">
-            ${this.#record.descriptionText()}
-        </p>
-        <span class="${
-            'badge '
-            + cfg.className
-            + ' text-xs badge-fixed-w mt-2'
-        }">${
-            STATE_ICONS[
-                this.#record.stateValue()
-            ]!(14, '')
-        } ${cfg.label}</span>`;
+        <div class="list-detail-row-badges">
+            <span class="${
+                'badge '
+                + cfg.className
+                + ' text-xs badge-fixed-w'
+            }">${
+                STATE_ICONS[
+                    this.#record.stateValue()
+                ]!(14, '')
+            } ${cfg.label}</span>
+        </div>`;
     }
 
     #buildMetadata(): SafeHtml {
         return html`
-        <div class="${
-            'flex flex-wrap gap-3'
-            + ' text-xs text-muted mt-2'
-        }">
+        <p class="list-detail-row-meta">
             <span>${String(this.#attributeCount)}
             attribute${
                 this.#attributeCount === 1
                     ? ''
                     : 's'
-            }</span>
+            }</span> ·
             <span>${String(this.#boundFlowCount)}
             bound flow${
                 this.#boundFlowCount === 1
                     ? ''
                     : 's'
             }</span>
-        </div>`;
+        </p>`;
     }
 }
 

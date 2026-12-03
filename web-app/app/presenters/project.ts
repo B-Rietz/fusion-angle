@@ -5,14 +5,12 @@ import {
     type IconSize,
     ICON_SIZE,
     iconClock,
-    iconDollarSign,
     iconGripVertical,
     iconCheckCircle2,
     iconXCircle,
     iconLightbulb,
     iconClipboardCheck,
     iconArrowLeft,
-    iconTrendingUp,
 } from '../icons.ts';
 import {
     toggleStatusFilter,
@@ -29,8 +27,6 @@ import {
 import {
     type Project,
     type ProjectState,
-    COST_DIVISOR,
-    MS_PER_DAY,
 } from '../../../shared/types.ts';
 import {
     formatSigned, toneForScore,
@@ -103,7 +99,7 @@ export class ProjectPresenter {
             this.#project.stateValue()
         ];
         return html`
-    <div class="card card-hover p-5"
+    <div class="list-detail-row"
         data-project-card="${
             this.#project.idForLink()
         }"
@@ -111,7 +107,7 @@ export class ProjectPresenter {
             this.#project.positionSortKey()
         }">
         <div class="${
-            'flex flex-wrap items-center gap-3'
+            'flex items-start gap-3'
         }">
             ${showGrip ? html`<button
                 type="button"
@@ -123,38 +119,54 @@ export class ProjectPresenter {
                     'Reorder ' + this
                         .#project.titleText()
                 }">${
-                iconGripVertical(ICON_SIZE.xl, '')
+                iconGripVertical(ICON_SIZE.base, '')
             }</button>` : html``}
-            <div class="project-card-title">
-                <h3 class="${
-                    'font-display font-semibold'
-                }"><a href="${
-                    buildPageUrl(
-                        'projects',
-                        {
-                            id: this
-                                .#project
-                                .idForLink(),
-                        },
-                    )
-                }">${
-                    this.#project
-                        .titleText()
-                }</a></h3>
-                <span class="${
-                    'badge '
-                    + cfg.className
-                    + ' text-xs'
-                    + ' badge-fixed-w mt-1'
-                }">${
-                    stateIcon(
-                        14, '',
-                    )
-                } ${cfg.label}</span>
+            <div class="flex-fill min-w-0">
+                <div class="${
+                    'flex items-start gap-3'
+                }">
+                    <h3 class="${
+                        'list-detail-row-title'
+                        + ' flex-fill min-w-0'
+                    }"><a href="${
+                        buildPageUrl(
+                            'projects',
+                            {
+                                id: this
+                                    .#project
+                                    .idForLink(),
+                            },
+                        )
+                    }">${
+                        this.#project
+                            .titleText()
+                    }</a></h3>
+                    ${this.#buildScoreCell(score)}
+                </div>
+                <div class="list-detail-row-badges">
+                    <span class="${
+                        'badge '
+                        + cfg.className
+                        + ' text-xs'
+                        + ' badge-fixed-w'
+                    }">${
+                        stateIcon(
+                            14, '',
+                        )
+                    } ${cfg.label}</span>
+                </div>
+                <p class="list-detail-row-meta">${
+                    score
+                        ? html`${
+                            score.baselineCount
+                        }/${
+                            score.totalActiveObjectives
+                        } objectives scored · `
+                        : html``
+                }${
+                    this.#project.timelineProgress()
+                }% of timeline</p>
             </div>
-            ${this.#buildMetrics(score)}
-            ${this.#buildScoreCell(score)}
-            ${this.#buildProgressRing()}
         </div>
     </div>`;
     }
@@ -178,156 +190,10 @@ export class ProjectPresenter {
         }">
         <strong data-tone="${tone}">${
             display
-        }</strong>${score ? html`
-        <span class="meta">${
-            score.baselineCount
-        }/${
-            score.totalActiveObjectives
-        }</span>` : html``}
+        }</strong>
     </div>`;
     }
 
-    #buildProgressRing(): SafeHtml {
-        const percent = this.#project.timelineProgress();
-        const radius = 20;
-        const center = 24;
-        const circumference =
-            2 * Math.PI * radius;
-        return html`
-    <div class="progress-ring">
-        <svg width="48" height="48"
-            class="progress-ring-svg">
-            <circle
-                cx="${center}"
-                cy="${center}"
-                r="${radius}"
-                stroke="${
-                    'hsl(var(--muted))'
-                }"
-                stroke-width="4"
-                fill="none"/>
-            <circle
-                cx="${center}"
-                cy="${center}"
-                r="${radius}"
-                stroke="${
-                    'hsl(var(--primary))'
-                }"
-                stroke-width="4"
-                fill="none"
-                stroke-dasharray="${
-                    percent
-                    * circumference / 100
-                } ${circumference}"/>
-        </svg>
-        <span class="progress-ring-text"
-            >${percent}%</span>
-    </div>`;
-    }
-
-    #buildMetrics(score?: ScoreRow): SafeHtml {
-        const project = this.#project;
-        const startDateMs = new Date(
-            project.startDateValue(),
-        ).getTime();
-        const endDateMs = new Date(
-            project.targetEndDateValue(),
-        ).getTime();
-        const timeBaseline =
-            isNaN(startDateMs) || isNaN(endDateMs)
-                ? 0
-                : Math.max(0, Math.ceil(
-                    (endDateMs - startDateMs)
-                    / MS_PER_DAY,
-                ));
-        const timeElapsed = isNaN(startDateMs)
-            ? 0
-            : Math.max(0, Math.floor(
-                (Date.now() - startDateMs)
-                / MS_PER_DAY,
-            ));
-        const costBaseline =
-            project.estimatedCostAmount()
-            / COST_DIVISOR;
-        const costActual =
-            project.actualCostAmount()
-            / COST_DIVISOR;
-        const impactBaseline = score?.baselineAvg;
-        const impactActual = score?.latestActualAvg;
-        const metricLabelClasses = 'text-xs text-muted';
-        return html`
-    <div class="project-metric-grid">
-        <div class="${
-            'flex items-center gap-2'
-        }">
-            <div class="metric-icon-box hidden-mobile">${
-                iconClock(
-                    ICON_SIZE.base, 'text-primary',
-                )
-            }</div>
-            <div>
-                <p class="${
-                    metricLabelClasses
-                }">Time</p>
-                <p class="${
-                    'text-sm font-medium'
-                }">${timeBaseline
-                    ? html`${timeElapsed}d <span
-                        class="${metricLabelClasses}"
-                        >/ ${timeBaseline}d</span>`
-                    : html`&mdash;`
-                }</p>
-            </div>
-        </div>
-        <div class="${
-            'flex items-center gap-2'
-        }">
-            <div class="metric-icon-box hidden-mobile">${
-                iconDollarSign(
-                    ICON_SIZE.base, 'text-primary',
-                )
-            }</div>
-            <div>
-                <p class="${
-                    metricLabelClasses
-                }">Cost</p>
-                <p class="${
-                    'text-sm font-medium'
-                }">${costBaseline
-                    ? html`${'$' + costActual}k
-                        <span class="${
-                            metricLabelClasses
-                        }">/ ${'$'
-                        + costBaseline}k</span>`
-                    : html`&mdash;`
-                }</p>
-            </div>
-        </div>
-        <div class="${
-            'flex items-center gap-2'
-        }">
-            <div class="metric-icon-box hidden-mobile">${
-                iconTrendingUp(
-                    ICON_SIZE.base, 'text-primary',
-                )
-            }</div>
-            <div>
-                <p class="${
-                    metricLabelClasses
-                }">Impact</p>
-                <p class="${
-                    'text-sm font-medium'
-                }">${impactBaseline !== undefined
-                    ? html`${impactActual ?? '—'}
-                        <span class="${
-                            metricLabelClasses
-                        }">/ ${impactBaseline} pts</span>`
-                    : html`&mdash;`
-                }</p>
-            </div>
-        </div>
-    </div>`;
-    }
 }
 
 export type ProjectListFilter =

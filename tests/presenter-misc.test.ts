@@ -539,20 +539,17 @@ Deno.test(
 );
 
 Deno.test(
-    'FlowPresenter shows a project badge only when'
-    + ' a project name is supplied',
+    'FlowPresenter leads the row\'s line with the project'
+    + ' only when a project name is supplied',
     () => {
         const withName = new FlowPresenter(
             makeFlowSummary(), 'Apollo',
         ).render().toString();
-        assertMatch(withName, /badge-outline/);
-        assertMatch(withName, /Apollo/);
+        assertMatch(withName, /row-meta">Apollo · \d/);
         const without = new FlowPresenter(
             makeFlowSummary(), undefined,
         ).render().toString();
-        assertStrictEquals(
-            /badge-outline/.test(without), false,
-        );
+        assertMatch(without, /row-meta">\d/);
     },
 );
 
