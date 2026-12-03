@@ -35,6 +35,7 @@ import { trimStrings } from '../app/format.ts';
 import {
     closeDialog,
     handleDialogClick,
+    isDialogOpen,
 } from '../app/dialog.ts';
 import {
     RequestError,
@@ -515,7 +516,7 @@ function onContainerKeydown(
 function onDocumentKeydown(
     e: KeyboardEvent,
 ): void {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || isDialogOpen()) return;
     if (!state || state.kind !== 'editing') {
         return;
     }

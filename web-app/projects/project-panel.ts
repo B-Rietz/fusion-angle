@@ -26,6 +26,7 @@ import {
     closeDialog,
     handleDialogClick,
     initTabs,
+    isDialogOpen,
 } from '../app/dialog.ts';
 import {
     getProjectEntity,
@@ -593,7 +594,7 @@ function onContainerKeydown(
 function onDocumentKeydown(
     e: KeyboardEvent,
 ): void {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || isDialogOpen()) return;
     if (!state || state.kind !== 'editing') {
         return;
     }

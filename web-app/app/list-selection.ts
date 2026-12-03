@@ -5,6 +5,7 @@ import {
 import {
     closeDialog,
     handleDialogClick,
+    isDialogOpen,
     openDialog,
 } from './dialog.ts';
 import { reportFault } from './error-helpers.ts';
@@ -202,7 +203,7 @@ export class ListSelection<T> {
         }, { signal });
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape' || !this.#isGroup()) return;
-            if (document.querySelector('dialog[open]')) return;
+            if (isDialogOpen()) return;
             this.clear();
         }, { signal });
         root.addEventListener('click', (e) => {
