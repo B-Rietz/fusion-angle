@@ -146,9 +146,25 @@ list, `.list-detail-panel` the panel, and
 one track, `--list-detail-list-track`, `min(26rem, 40%)`.
 The panel sits under the list until `lg`, or until `md`
 where the page adds `.list-detail-from-md`, as the Workbox
-does. A hidden panel leaves the list the whole row. The
-header heights are `--height-top-header` and
+does. The header heights are `--height-top-header` and
 `--height-mobile-header` in `tokens.css`.
+
+**One item stays open.** A list page opens on the item its
+address names, or its first where none is listed; a click
+opens another, and the panel has no close button. A filter
+or search that hides the open item keeps it open. Under
+the list the same item sits below it, and a pick scrolls
+there. Only a page with no item to open hides the panel,
+and a hidden panel leaves the list the whole row.
+
+Pin: tests/browser/ideas.test.ts 'the ideas page opens
+the first idea beside the list', 'an address naming no
+listed idea opens the first card', and 'a filter that
+hides the open card keeps its idea open';
+tests/browser/workbox-box.test.ts 'arriving opens the
+first row and leaves the address';
+tests/browser/flows.test.ts 'with no flows the empty
+state takes the row and no panel shows'.
 
 **Window fit.** Beside the list, in a window at least
 600px tall, the page fills the window: its heading and
