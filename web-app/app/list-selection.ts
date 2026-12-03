@@ -408,10 +408,8 @@ export class ListSelection<T> {
         const frame = this.#selecting.list.closest('.list-detail')
             ?? this.#selecting.list;
         const r = frame.getBoundingClientRect();
-        this.#bar.style.setProperty(
-            '--list-selection-center',
-            `${Math.round(r.left + r.width / 2)}px`,
-        );
+        const center = `${Math.round(r.left + r.width / 2)}px`;
+        this.#bar.style.setProperty('--list-selection-center', center);
     }
 
     #buildBar(): SafeHtml {

@@ -12,7 +12,8 @@ const INDICATOR_COLOR =
     'hsl(var(--primary))';
 const INDICATOR_BORDER_RADIUS = '2px';
 const INDICATOR_MARGIN = '2px 0';
-const DRAGGING_OPACITY = '0.4';
+// A card being dragged; the stylesheet dims it.
+const LIFTING = 'data-lifting';
 const DRAG_HANDLE_SELECTOR = '.drag-handle';
 
 type CardRect = {
@@ -217,8 +218,7 @@ export function initDragReorder(
                 startClientY: e.clientY,
                 card,
             };
-            card.style.opacity =
-                DRAGGING_OPACITY;
+            card.setAttribute(LIFTING, '');
             const group = grouping.group();
             if (!group.includes(id)) return;
             for (const c of cards()) {
@@ -226,8 +226,7 @@ export function initDragReorder(
                     c, idAttribute,
                 );
                 if (group.includes(cid)) {
-                    c.style.opacity =
-                        DRAGGING_OPACITY;
+                    c.setAttribute(LIFTING, '');
                 }
             }
         },
@@ -297,7 +296,7 @@ export function initDragReorder(
                 committedIdx,
             );
             for (const c of items) {
-                c.style.opacity = '';
+                c.removeAttribute(LIFTING);
             }
             const group = grouping.group();
             if (group.includes(draggedId)) {
@@ -327,7 +326,7 @@ export function initDragReorder(
             card.style.transform = '';
             drag = { kind: 'idle' };
             for (const c of cards()) {
-                c.style.opacity = '';
+                c.removeAttribute(LIFTING);
             }
         },
     );
