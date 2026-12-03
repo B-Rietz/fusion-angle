@@ -264,7 +264,7 @@ export const PAGE_REGISTRY: Record<
         icon: iconShield,
         searchable: false,
         cssBundles: ['pages-identities'],
-        loader: () => import('../identities/detail.ts'),
+        loader: () => import('../identities/identity-panel.ts'),
     },
     'identity-providers': {
         organizationScoped: false,
