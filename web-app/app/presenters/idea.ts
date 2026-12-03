@@ -520,7 +520,7 @@ function buildProblemSolutionReadonlyCard(
     idea: Idea,
 ): SafeHtml {
     return html`
-<div class="card p-6">
+<section>
     <h2 class="${
         'text-lg font-display'
         + ' font-semibold mb-4'
@@ -549,14 +549,14 @@ function buildProblemSolutionReadonlyCard(
             idea.successMetricsText(),
         )}
     </div>
-</div>`;
+</section>`;
 }
 
 function buildProblemSolutionEditableCard(
     draft: IdeaDraftFields,
 ): SafeHtml {
     return html`
-<div class="card p-6">
+<section>
     <h2 class="${
         'text-lg font-display'
         + ' font-semibold mb-4'
@@ -595,7 +595,7 @@ function buildProblemSolutionEditableCard(
             draft.successMetrics,
         )}
     </div>
-</div>`;
+</section>`;
 }
 
 export class IdeaPresenter {
