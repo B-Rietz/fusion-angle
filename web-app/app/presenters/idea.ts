@@ -161,13 +161,13 @@ function buildShell(
     <div class="entity">
         <div class="${
             'list-detail-head flex flex-wrap items-start'
-            + ' justify-between gap-4 mb-6'
+            + ' justify-between gap-4 mb-4'
         }">
-            <div class="idea-title-slot min-w-0">
+            <div class="list-detail-title idea-title-slot min-w-0">
             </div>
             <div class="${
-                'flex flex-wrap items-center gap-2'
-                + ' idea-actions-slot'
+                'list-detail-actions flex flex-wrap'
+                + ' items-center gap-2 idea-actions-slot'
             }"></div>
         </div>
         <div class="${
@@ -204,17 +204,16 @@ function buildReadonlyTitleSection(
 ): SafeHtml {
     const cfg = IDEA_STATE_CONFIG[idea.stateValue()];
     return html`
-        <div class="${
-            'flex flex-wrap items-center'
-            + ' gap-3 mb-2'
+        <h2 class="${
+            'text-xl'
+            + ' font-display'
+            + ' font-bold mb-2'
         }">
-            <h2 class="${
-                'text-xl'
-                + ' font-display'
-                + ' font-bold'
-            }">
-                ${idea.titleText()}
-            </h2>
+            ${idea.titleText()}
+        </h2>
+        <div class="${
+            'flex flex-wrap items-center gap-3'
+        }">
             <span class="${
                 'badge '
                 + cfg.className
@@ -223,8 +222,8 @@ function buildReadonlyTitleSection(
                 ${cfg.label}
             </span>
             ${buildIdeaReadinessSlot(idea, submission)}
-        </div>
-        ${buildSubmittedByLine(submission)}`;
+            ${buildSubmittedByLine(submission)}
+        </div>`;
 }
 
 function buildEditableTitleSection(

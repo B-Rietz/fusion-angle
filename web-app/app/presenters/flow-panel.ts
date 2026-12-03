@@ -66,9 +66,9 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
     );
     return html`<div class="${
         'list-detail-head flex flex-wrap items-start'
-        + ' justify-between gap-4 mb-6'
+        + ' justify-between gap-4 mb-4'
     }">
-        <div class="min-w-0 flex flex-col gap-2">
+        <div class="list-detail-title min-w-0 flex flex-col gap-2">
             <h2 class="text-xl font-display font-bold">${
                 v.name
             }</h2>
@@ -106,7 +106,7 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
                 }</span>
             </div>
         </div>
-        <div class="flex gap-2">
+        <div class="list-detail-actions flex gap-2">
             <button class="btn btn-outline gap-2"
                 data-flow-stats="${v.id}"
                 >${

@@ -45,13 +45,13 @@ function buildShell(container: HTMLElement): void {
     <div class="entity">
         <div class="${
             'list-detail-head flex flex-wrap items-start'
-            + ' justify-between gap-4 mb-6'
+            + ' justify-between gap-4 mb-4'
         }">
-            <div class="identity-title-slot min-w-0">
+            <div class="list-detail-title identity-title-slot min-w-0">
             </div>
             <div class="${
-                'flex flex-wrap items-center gap-2'
-                + ' identity-actions-slot'
+                'list-detail-actions flex flex-wrap'
+                + ' items-center gap-2 identity-actions-slot'
             }"></div>
         </div>
         <div class="${
