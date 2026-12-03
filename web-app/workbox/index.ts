@@ -83,7 +83,7 @@ const { signal } = createPageAbort();
 // sends its QUERY.
 const SEARCH_PAUSE_MS = 200;
 // Where pages-workbox.css gives the header its phone grid.
-const PHONE_HEADER_QUERY = '(max-width: 767px)';
+
 
 const NO_FILTER: InboxFilter = { kind: 'none' };
 
@@ -155,7 +155,7 @@ export async function init(
     ]);
 
     const ctx = sessionContext();
-    bindPhoneOrder();
+    
     const memberId = (await getCurrentHumanMember(ctx)).id;
     currentMemberId = memberId;
     // The box's events reach the page it belongs to.
@@ -277,30 +277,7 @@ function searchText(searchEl: HTMLInputElement): string {
     return searchEl.value.trim();
 }
 
-// CSS order moves no focus, and the DOM puts the search
-// before the button and the claimed list before the
-// available one, so a phone's stacked order is the DOM's
-// own.
-function bindPhoneOrder(): void {
-    const phone = matchMedia(PHONE_HEADER_QUERY);
-    followPhoneOrder(phone.matches);
-    phone.addEventListener('change', e => {
-        followPhoneOrder(e.matches);
-    }, { signal });
-}
 
-function followPhoneOrder(phone: boolean): void {
-    const search = $(
-        '.workbox-header > .search-wrapper', document,
-    );
-    const actions = $('#workbox-header-actions', document);
-    if (!search || !actions) return;
-    if (phone) {
-        actions.after(search);
-    } else {
-        actions.before(search);
-    }
-}
 
 // Every list is built after init resolves the caller.
 function requireCurrentMemberId(): string {
