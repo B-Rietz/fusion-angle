@@ -6,6 +6,7 @@ import { stateBadge } from './state-badge.ts';
 import {
     buildStateFilterBadges,
     filteredSortedList,
+    searchedItems,
 } from './list-choreography.ts';
 import {
     type IconSize,
@@ -43,6 +44,7 @@ export type RecordListFilter =
 export type RecordListState = {
     records: RecordWithCounts[];
     filter: RecordListFilter;
+    search: string;
 };
 
 export function buildInitialRecordListState(
@@ -51,6 +53,7 @@ export function buildInitialRecordListState(
     return {
         records,
         filter: { kind: 'all' },
+        search: '',
     };
 }
 
@@ -89,6 +92,13 @@ export class RecordPresenter {
 
     idForLink(): string {
         return this.#record.idForLink();
+    }
+
+    searchFields(): readonly string[] {
+        return [
+            this.#record.nameText(),
+            this.#record.descriptionText(),
+        ];
     }
 
     positionSortKey(): number {
@@ -197,9 +207,17 @@ export class RecordPresenter {
     }
 }
 
+export function applyRecordSearch(
+    state: RecordListState,
+    search: string,
+): RecordListState {
+    return { ...state, search };
+}
+
 export class RecordListPresenter {
     #records: RecordPresenter[];
     #filter: RecordListFilter;
+    #search: string;
 
     constructor(state: RecordListState) {
         this.#records = state.records.map(
@@ -210,6 +228,7 @@ export class RecordListPresenter {
             ),
         );
         this.#filter = state.filter;
+        this.#search = state.search;
     }
 
     activeFilter(): RecordState | null {
@@ -236,7 +255,7 @@ export class RecordListPresenter {
     // badge leaves no card.
     firstId(): string | null {
         const filter = this.#filter;
-        const [first] = this.#records
+        const [first] = this.#searched()
             .filter((r) => filter.kind === 'all'
                 || r.matchesState(filter.status))
             .toSorted(
@@ -245,6 +264,13 @@ export class RecordListPresenter {
                     - b.positionSortKey(),
             );
         return first === undefined ? null : first.idForLink();
+    }
+
+    #searched(): readonly RecordPresenter[] {
+        return searchedItems(
+            this.#records, this.#search,
+            r => r.searchFields(),
+        );
     }
 
     #buildBadges(): SafeHtml {
@@ -259,9 +285,10 @@ export class RecordListPresenter {
     }
 
     #buildList(): SafeHtml {
-        const hasGrip = this.#filter.kind === 'all';
+        const hasGrip = this.#filter.kind === 'all'
+            && this.#search.trim() === '';
         return filteredSortedList(
-            this.#records,
+            this.#searched(),
             this.#filter,
             (r, status) => r.matchesState(status),
             items => items.toSorted(

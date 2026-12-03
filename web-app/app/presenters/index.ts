@@ -5,6 +5,7 @@ export {
     buildInitialIdeaListState,
     applyIdeaListUpdate,
     applyIdeaFilterToggle,
+    applyIdeaSearch,
     applyIdeaSubmission,
     buildIdeaReadinessSlot,
     buildIdeaSubmitterSlot,
@@ -40,6 +41,7 @@ export {
     buildInitialProjectListState,
     applyProjectListUpdate,
     applyProjectFilterToggle,
+    applyProjectSearch,
     applyProjectSortToggle,
     type ProjectListState,
     type ProjectListFilter,
@@ -185,6 +187,7 @@ export {
     buildInitialRecordListState,
     applyRecordListUpdate,
     applyRecordFilterToggle,
+    applyRecordSearch,
     type RecordListState,
     type RecordListFilter,
 } from './record-list.ts';
@@ -223,3 +226,4 @@ export {
 export {
     IdentityTokensPresenter,
 } from './identity-tokens.ts';
+export { searchedItems } from './list-choreography.ts';
