@@ -328,10 +328,9 @@ function failMembersRead(
 ): void {
     if (!membersState || sequence !== membersSequence) return;
     pressMembershipState(membersState.membership);
-    showToast(
-        failure + ': ' + extractErrorMessage(err),
-        'error',
-    );
+    // A removal reloads the page under this read; a read
+    // the reload aborts is not a fault to toast.
+    reportFault(sessionContext(), failure, err);
 }
 
 function rerenderMembers(): void {
