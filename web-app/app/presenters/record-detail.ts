@@ -566,7 +566,7 @@ export class RecordDetailPresenter {
         return html`${this.#buildArchiveButton()}
                     <button
                         id="record-edit-btn"
-                        class="btn btn-primary">
+                        class="btn btn-outline gap-2">
                         ${iconEdit(ICON_SIZE.base, '')}
                         Edit
                     </button>`;
