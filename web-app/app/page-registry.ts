@@ -254,18 +254,7 @@ export const PAGE_REGISTRY: Record<
         cssBundles: ['pages-identities'],
         loader: () => import('../identities/index.ts'),
     },
-    'identity-detail': {
-        organizationScoped: true,
-        title: 'Identity',
-        layout: 'sidebar',
-        sidebarKey: 'identities',
-        sourceDir: 'identities',
-        sourceFile: 'detail',
-        icon: iconShield,
-        searchable: false,
-        cssBundles: ['pages-identities'],
-        loader: () => import('../identities/identity-panel.ts'),
-    },
+    
     'identity-providers': {
         organizationScoped: false,
         title: 'Identity Providers',

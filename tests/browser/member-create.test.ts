@@ -203,7 +203,7 @@ Deno.test(
                 }).scrollIntoView({block: 'center'})`);
                 await page.click(row);
                 const identityLink = 'a[href="' + buildPageUrl(
-                    'identity-detail', { identityId: memberId },
+                    'identities', { id: memberId },
                 ) + '"]';
                 await page.until(
                     `document.querySelector(${
