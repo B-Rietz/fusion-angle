@@ -2376,7 +2376,10 @@ its submission was not recorded.)
 ### Idea Panel (`ideas/index.html?id=<id>`)
 
 The open idea sits beside the list on `ideas/`; below
-1024px it stacks under the list. `ideas/detail.html` is
+1024px it stacks under the list. Beside it in a window at
+least 600px tall, the list and the panel each scroll on
+their own and the page does not; in a shorter window the
+page scrolls (tests/browser/list-fit.test.ts). `ideas/detail.html` is
 gone.
 
 - [ ] **D10** Navigate to
