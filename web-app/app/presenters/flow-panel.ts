@@ -39,10 +39,11 @@ const PROBLEM_LINES: readonly {
     { kind: 'dead_end', label: 'No way out' },
 ];
 
-// The problems on one line along the drawing's top, cut
-// short where they run past it: the whole of it is the
-// line's title, and stays in the text for screen readers.
-// The heading's badge already counts the states.
+// The problems on one line along the drawing's top. Where
+// they run past it the line scrolls, by swipe or by the
+// arrow keys, so every state is reachable; the whole of it
+// is also the line's title. The heading's badge counts the
+// states.
 function buildProblems(
     problems: readonly FlowPanelProblem[],
 ): SafeHtml {
@@ -56,7 +57,7 @@ function buildProblems(
     const whole = entries
         .map(e => `${e.label}: ${e.names.join(', ')}`)
         .join(' · ');
-    return html`<p class="flow-preview-problems"
+    return html`<p class="flow-preview-problems" tabindex="0"
         title="${whole}">${entries.map(({ kind, label, names }) =>
             html`<span data-flow-problem="${kind}"><span
                 class="font-semibold">${label}:</span> ${
