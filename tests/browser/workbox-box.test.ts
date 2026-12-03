@@ -537,6 +537,8 @@ Deno.test(
                 'id=' + SEED_RECORD_TYPE_ID,
             ));
             await page.ready('records');
+            // The links live on the record's Work orders tab.
+            await page.click('[data-tab="record-work-orders"]');
             await page.waitFor('.record-wo-link');
             const id = await page.evaluate<string>(
                 `document.querySelector('.record-wo-link')`

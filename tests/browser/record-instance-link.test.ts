@@ -24,52 +24,44 @@ async function openRecordDetail(
     await page.waitFor(ROW);
 }
 
-function rowTopFromViewport(page: Page): Promise<number> {
-    return page.evaluate<number>(
-        `document.querySelector(${JSON.stringify(ROW)})`
-        + `.getBoundingClientRect().top`,
-    );
+// Shown and inside the window: a row on a tab not shown, or
+// below the fold, is out of view.
+function rowInView(page: Page): Promise<boolean> {
+    return page.evaluate<boolean>(`(() => {
+        const box = document.querySelector(${
+            JSON.stringify(ROW)
+        }).getBoundingClientRect();
+        return box.height > 0 && box.top >= 0
+            && box.top < innerHeight;
+    })()`);
 }
 
 Deno.test(
-    'an instance link scrolls its row into view',
+    'an instance link brings its row into view',
     async () => {
         await withAdminPage(
             browser.get(),
             async (page, origin) => {
-                // A short viewport puts the row well below
-                // the fold, so the precondition holds with
-                // room to spare.
+                // A short viewport, and a record that opens on
+                // its attributes, keep the row out of view
+                // until the link asks for it.
                 await page.setViewport(1280, 400, false);
-                const viewportHeight =
-                    await page.evaluate<number>(
-                        'innerHeight',
-                    );
                 await openRecordDetail(
                     page, origin.baseUrl,
                     'id=' + SEED_RECORD_TYPE_ID,
                 );
-                const unlinkedTop =
-                    await rowTopFromViewport(page);
                 assert(
-                    unlinkedTop >= viewportHeight,
-                    `the row starts below the fold`
-                    + ` (${unlinkedTop} vs`
-                    + ` ${viewportHeight})`,
+                    !await rowInView(page),
+                    'the row starts out of view',
                 );
                 await openRecordDetail(
                     page, origin.baseUrl,
                     'id=' + SEED_RECORD_TYPE_ID
                     + '&instance=' + SEED_INSTANCE_ID,
                 );
-                const linkedTop =
-                    await rowTopFromViewport(page);
                 assert(
-                    linkedTop >= 0
-                    && linkedTop < viewportHeight,
-                    `the linked row is in view`
-                    + ` (${linkedTop} vs`
-                    + ` ${viewportHeight})`,
+                    await rowInView(page),
+                    'the linked row is in view',
                 );
             },
         );

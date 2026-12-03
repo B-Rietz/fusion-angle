@@ -11,6 +11,7 @@ import { navigateTo } from '../app/navigation.ts';
 import {
     handleDialogClick,
     closeDialog,
+    initTabs,
 } from '../app/dialog.ts';
 import {
     getRecordModel,
@@ -34,6 +35,7 @@ import {
     RecordDetailPresenter,
     RecordDetailEditPresenter,
     recordDraftFromView,
+    isRecordTab,
     allowedConstraintKinds,
     projectInstanceFields,
     instanceListItems,
@@ -41,6 +43,7 @@ import {
     type RecordDetailDraft,
     type AttributeDraft,
     type RecordDetailView,
+    type RecordTab,
     type InstancesSectionView,
     type InstanceFieldView,
 } from '../app/presenters/index.ts';
@@ -89,6 +92,8 @@ let currentView: RecordDetailView | null = null;
 let recordId: string | null = null;
 let saveInProgress = false;
 let pendingDeleteInstanceId: string | null = null;
+// The view the person left showing; a repaint keeps it.
+let shownTab: RecordTab = 'record-attributes';
 let loadedInstances: RecordInstance[] = [];
 
 let panelEl: HTMLElement | null = null;
@@ -129,6 +134,8 @@ export async function openRecord(
     currentView = null;
     pendingDeleteInstanceId = null;
     loadedInstances = [];
+    // A link to one instance opens on the instances.
+    shownTab = instanceId ? 'record-instances' : 'record-attributes';
     const next = createElement('div');
     // The id names this load's phases in the page's
     // measurements.
@@ -286,13 +293,26 @@ function render(root: HTMLElement): void {
         workOrders: currentView.workOrders,
         roles: currentView.roles,
     });
+    rememberTab(root);
     const presenter =
         new RecordDetailPresenter(currentView);
-    paint(root, presenter.buildPage());
+    paint(root, presenter.buildPage(shownTab));
 }
 
 function paint(root: HTMLElement, page: SafeHtml): void {
-    repaintPanel(requirePanel(), () => setHtml(root, page));
+    repaintPanel(requirePanel(), () => {
+        setHtml(root, page);
+        initTabs('[data-tab]', '.tab-panel', 'active');
+    });
+}
+
+// Read off the page before it is replaced; the edit form
+// has no tabs and leaves the last one standing.
+function rememberTab(root: HTMLElement): void {
+    const shown = $('[data-tab].active', root)?.dataset['tab'];
+    if (shown !== undefined && isRecordTab(shown)) {
+        shownTab = shown;
+    }
 }
 
 // A record opens only in the panel the page bound.
