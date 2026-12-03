@@ -346,8 +346,13 @@ Deno.test(
     },
 );
 
+// Under the heading and the tabs, only the body scrolls.
+const PANEL_BODY = JSON.stringify(
+    '#project-panel .list-detail-body',
+);
+
 Deno.test(
-    'the project heading stays while the panel scrolls',
+    'the project heading stays while its body scrolls',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await page.setViewport(1280, 600, false);
@@ -356,16 +361,16 @@ Deno.test(
                 + `'.list-detail-head')`
                 + `.getBoundingClientRect().top`;
             await page.evaluate(
-                `document.getElementById('project-panel')`
+                `document.querySelector(${PANEL_BODY})`
                 + `.scrollTop = 40`,
             );
             const held = await page.evaluate<number>(headTop);
             await page.evaluate(
-                `document.getElementById('project-panel')`
+                `document.querySelector(${PANEL_BODY})`
                 + `.scrollTop = 400`,
             );
             assert(await page.evaluate<boolean>(
-                `document.getElementById('project-panel')`
+                `document.querySelector(${PANEL_BODY})`
                 + `.scrollTop > 40`,
             ));
             assertStrictEquals(

@@ -779,6 +779,9 @@ Deno.test('a lists repaint keeps the page where it is', async () => {
 
 Deno.test('a pills repaint keeps the page where it is', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
+        // Under 600px tall the list and box no longer fit the
+        // window, so the page scrolls as a whole.
+        await page.setViewport(1280, 500, false);
         await openWorkbox(page, origin);
         // Scrolled to the bottom, the pills sit above the
         // window; one holds focus without the page moving.
