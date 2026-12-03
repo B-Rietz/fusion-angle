@@ -131,14 +131,42 @@ function buildShell(
         </div>
     </div>
 
-    <div class="stack-lg">
+    ${buildTabButtons()}
+    <div class="tab-panel stack-lg"
+        id="tab-project-overview">
         <div class="project-summary-slot"></div>
         <div class="project-metrics-slot"></div>
+    </div>
+    <div class="tab-panel hidden"
+        id="tab-project-objectives">
         <div id="project-objectives-section"></div>
+    </div>
+    <div class="tab-panel hidden"
+        id="tab-project-flows">
         <div class="project-sidebar-slot"></div>
     </div>
     ${buildNewFlowDialog()}
 </div>`);
+}
+
+// The project's views: one shows at a time, so its
+// objectives and flows are a click away, not a scroll.
+const PROJECT_TABS = [
+    { id: 'project-overview', label: 'Overview' },
+    { id: 'project-objectives', label: 'Objectives' },
+    { id: 'project-flows', label: 'Flows' },
+] as const;
+
+function buildTabButtons(): SafeHtml {
+    return html`<div class="list-detail-tabs"
+        aria-label="Project views">${PROJECT_TABS.map(
+            ({ id, label }, index) => html`<button
+                type="button"
+                class="list-detail-tab${
+                    index === 0 ? ' active' : ''
+                }"
+                data-tab="${id}">${label}</button>`,
+        )}</div>`;
 }
 
 function buildSubtitle(
