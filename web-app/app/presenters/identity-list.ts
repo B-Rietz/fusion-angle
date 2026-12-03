@@ -69,7 +69,7 @@ function buildRow(row: IdentityRosterRow): SafeHtml {
     const sub = subOf(row);
     return html`
         <div class="${
-            'card card-hover p-4 cursor-pointer'
+            'list-detail-row cursor-pointer'
             + ' flex items-center gap-4'
         }"
             data-identity-id="${row.id}">

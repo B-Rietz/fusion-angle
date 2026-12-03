@@ -56,7 +56,7 @@ export class HumanMemberRowPresenter {
             : pii.email;
         return html`
         <div class="${
-            'card card-hover p-4 cursor-pointer'
+            'list-detail-row cursor-pointer'
             + ' flex items-center gap-4'
         }"
             data-self="${
@@ -135,7 +135,7 @@ export class AIMemberRowPresenter {
     buildRow(): SafeHtml {
         return html`
         <div class="${
-            'card card-hover p-4 cursor-pointer'
+            'list-detail-row cursor-pointer'
             + ' flex items-center gap-4'
         }"
             data-member-id="${
@@ -204,7 +204,7 @@ export class ServiceMemberRowPresenter {
     buildRow(): SafeHtml {
         return html`
         <div class="${
-            'card card-hover p-4 cursor-pointer'
+            'list-detail-row cursor-pointer'
             + ' flex items-center gap-4'
         }"
             data-member-id="${
