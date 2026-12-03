@@ -185,6 +185,33 @@ name: specs, plans, and code comments cite it.
   if `FA_TRUSTED_PROXY_HOPS` is wrong; refresh/exchange
   unlimited" (`tests/http-throttle.test.ts`).
   Rank: 1L · I · C3
+- **Rotate the owner and api logins' passwords** —
+  after the first seed. The trigger is a password that
+  must change
+  once the ledger is live: a leak, or an operator's
+  rotation. The host step (`bin/render-host-step.ts`)
+  sets both passwords on every run, so it is rerunnable
+  only before the first seed. Afterwards the host login,
+  `fusion_angle`, cannot connect to the app database: it
+  owns it no longer, its `fa_owner` membership inherits
+  nothing, and the seed revokes CONNECT from PUBLIC
+  (`postDatabaseReduction`, `api/backend-postgres.ts`).
+  So the step is refused at connect
+  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
+  Decision 12 and "Open for the operator" item 3). The
+  local rehearsal of the wipe and reseed
+  (`docs/superpowers/specs/ledger-wipe-reseed-design.md`)
+  measured that `fusion_angle` keeps
+  ADMIN on the owner login it created and can still
+  reach the `postgres` maintenance database, so a
+  rotation route exists from there; ADMIN on the api
+  login is `fa_owner`'s, which created it. Closes KNOWN
+  seam "No route rotates a Render login's password
+  after the first seed". Oracle: after a seed, a
+  rotation leaves each login signing in with its new
+  password and refused with its old one, and the
+  seeded ledger unchanged
+  Rank: 1L · II · C2
 - **The membership profile** — an organization-side profile
   per membership, so the identity "Tony Stark, CEO"
   holding a contractor membership elsewhere appears
@@ -1135,33 +1162,6 @@ Everything else: fixes at harm 2 and below,
 capabilities, work that waits on a trigger or a
 measurement, and internal work.
 
-- **Rotate the owner and api logins' passwords** —
-  after the first seed. The trigger is a password that
-  must change
-  once the ledger is live: a leak, or an operator's
-  rotation. The host step (`bin/render-host-step.ts`)
-  sets both passwords on every run, so it is rerunnable
-  only before the first seed. Afterwards the host login,
-  `fusion_angle`, cannot connect to the app database: it
-  owns it no longer, its `fa_owner` membership inherits
-  nothing, and the seed revokes CONNECT from PUBLIC
-  (`postDatabaseReduction`, `api/backend-postgres.ts`).
-  So the step is refused at connect
-  (docs/superpowers/specs/ledger-wipe-reseed-design.md,
-  Decision 12 and "Open for the operator" item 3). The
-  local rehearsal of the wipe and reseed
-  (`docs/superpowers/specs/ledger-wipe-reseed-design.md`)
-  measured that `fusion_angle` keeps
-  ADMIN on the owner login it created and can still
-  reach the `postgres` maintenance database, so a
-  rotation route exists from there; ADMIN on the api
-  login is `fa_owner`'s, which created it. Closes KNOWN
-  seam "No route rotates a Render login's password
-  after the first seed". Oracle: after a seed, a
-  rotation leaves each login signing in with its new
-  password and refused with its old one, and the
-  seeded ledger unchanged
-  Rank: 1L · II · C2
 - A click right after an in-page navigation is lost.
   `@view-transition { navigation: auto }`
   (`web-app/app/styles/base.css:128-130`) opens every
