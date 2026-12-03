@@ -226,7 +226,7 @@ function buildUsageCard(
     return html`
         <div class="card card-hover p-6">
             <h3
-                class="font-display
+                class="text-lg font-display
                        font-semibold mb-4
                        flex items-center gap-2"
             >
