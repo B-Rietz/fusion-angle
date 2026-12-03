@@ -57,11 +57,6 @@
     margin-left: auto;
     margin-right: auto;
 }
-.overview {
-    max-width: var(--width-overview);
-    margin-left: auto;
-    margin-right: auto;
-}
 
 .workspace {
     max-width: var(--width-workspace);
