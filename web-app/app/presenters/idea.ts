@@ -660,13 +660,13 @@ export class IdeaPresenter {
     ): SafeHtml {
         return html`
     <div class="${
-        'card card-hover p-5 cursor-pointer'
+        'list-detail-row cursor-pointer'
     }"
         data-idea-card="${this.#idea.idForLink()}"
         data-position="${
             this.#idea.positionSortKey()}">
         <div class="${
-            'flex items-center gap-4'
+            'flex items-start gap-3'
         }">
             ${showGrip ? html`<button
                 type="button"
@@ -678,14 +678,14 @@ export class IdeaPresenter {
                     'Reorder '
                     + this.#idea.titleText()
                 }">${
-                iconGripVertical(ICON_SIZE.xl, '')
+                iconGripVertical(ICON_SIZE.base, '')
             }</button>` : html``}
-            <div class="flex-fill">
+            <div class="flex-fill min-w-0">
                 ${this.#buildHeading()}
             </div>
             <div class="${
                 'flex flex-col items-end'
-                + ' gap-2 ml-6'
+                + ' gap-2'
             }">
                 ${this.#buildActions()}
             </div>
@@ -699,9 +699,7 @@ export class IdeaPresenter {
         ];
         return html`
         <h3 class="${
-            'font-display'
-            + ' font-semibold'
-            + ' truncate'
+            'list-detail-row-title truncate'
         }">
             <a href="${
                 buildPageUrl(
@@ -710,14 +708,7 @@ export class IdeaPresenter {
                 )
             }">${this.#idea.titleText()}</a>
         </h3>
-        <p class="${
-            'text-sm text-muted mt-1'
-        }" data-idea-submitter="${
-            this.#idea.idForLink()
-        }">${buildIdeaSubmitterSlot(this.#submission)}</p>
-        <div class="${
-            'flex items-center gap-2 mt-1'
-        }">
+        <div class="list-detail-row-badges">
             <span class="${
                 'badge '
                 + cfg.className
@@ -732,7 +723,11 @@ export class IdeaPresenter {
             }">${buildIdeaReadinessSlot(
                 this.#idea, this.#submission,
             )}</span>
-        </div>`;
+        </div>
+        <p class="list-detail-row-meta"
+            data-idea-submitter="${
+                this.#idea.idForLink()
+            }">${buildIdeaSubmitterSlot(this.#submission)}</p>`;
     }
 
     #buildActions(): SafeHtml {

@@ -431,6 +431,9 @@ Deno.test(
 );
 
 const PHONE = { width: 375, height: 600 };
+// Short enough that the four seeded flows' compact rows
+// push the open flow below the fold.
+const SHORT_PHONE = { width: PHONE.width, height: 480 };
 
 // An element's edge, as the viewport sees it.
 function edgeOf(selector: string, edge: 'top' | 'bottom'): string {
@@ -467,7 +470,9 @@ Deno.test(
     'on a phone a card click scrolls to the open flow',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
-            await page.setViewport(PHONE.width, PHONE.height, true);
+            await page.setViewport(
+                SHORT_PHONE.width, SHORT_PHONE.height, true,
+            );
             await openFlows(page, origin);
             const top = edgeOf('#flow-panel', 'top');
             assert(
@@ -489,6 +494,8 @@ Deno.test(
 // Between md and lg the panel sits under the list, beside
 // the sidebar.
 const UNDER = { width: 900, height: 600 };
+// As SHORT_PHONE, under the list.
+const SHORT_UNDER = { width: UNDER.width, height: 450 };
 // layout.css's .top-header: 4rem at a 16px root.
 const TOP_HEADER_PX = 64;
 
@@ -496,7 +503,9 @@ Deno.test(
     'under the list a card click scrolls to the open flow',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
-            await page.setViewport(UNDER.width, UNDER.height, false);
+            await page.setViewport(
+                SHORT_UNDER.width, SHORT_UNDER.height, false,
+            );
             await openFlows(page, origin);
             const top = edgeOf('#flow-panel', 'top');
             assert(

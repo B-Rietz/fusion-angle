@@ -32,6 +32,44 @@
     outline-offset: -2px;
 }
 
+/* A list's row: its name, its badges, one line of detail. */
+.list-detail-row {
+    display: block;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    transition: background-color var(--duration-fast)
+        var(--ease-default);
+}
+
+.list-detail-row:hover {
+    background-color: hsl(var(--muted) / 0.5);
+}
+
+.list-detail-row[aria-current="true"] {
+    background-color: hsl(var(--primary-soft));
+}
+
+.list-detail-row-title {
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--leading-tight);
+}
+
+.list-detail-row-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.list-detail-row-meta {
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+    color: hsl(var(--muted-foreground));
+}
+
 /* The item's name, state, and buttons stay in view while the
     rest of it scrolls. Under the list the page scrolls, so
     the heading sticks below the page's header. */
