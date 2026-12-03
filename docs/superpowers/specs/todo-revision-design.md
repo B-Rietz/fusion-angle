@@ -78,9 +78,9 @@ without a meeting.
   one comment's wording.
 - Editing a dated record under `docs/superpowers/` or
   `measurements/probes/README.md`.
-- Refreshing line numbers in entries this revision does
-  not otherwise rewrite (one new entry records the drift
-  instead).
+- Refreshing cited line numbers. One new entry records
+  the drift; a rewrite corrects a citation only where
+  the Rewrites list names it.
 - Applying the American-spelling sweep to TODO.md: the
   rule is stated nowhere but the entry that asks for it
   (decision D9).
@@ -361,8 +361,13 @@ of `**6.**`:
 | 14 | Unify the three member kinds |
 | (L1029) | Rotate the owner and api logins' passwords |
 
-No name is shortened: every citer can carry the full
-title. "Assigned workbox pool" was 11a's own title.
+No existing title is shortened: every citer can carry
+the full title. "Assigned workbox pool" was 11a's own
+title. Rotation's bold lead is the opening words of its
+first sentence; the rest of that sentence follows the
+dash the product path uses:
+`- **Rotate the owner and api logins' passwords** —
+after the first seed. …`.
 
 **Decoder of old numbers, for dated records only.**
 TODO.md carries none. Numbering since `d765d6633`
@@ -765,7 +770,11 @@ handle, not new wording; the leading tag is the
 | Later work | 161 | 132 | 6 | 18 | 5 |
 
 Later's five closes are one Duplicate, three
-Record-not-debt, and one Stale. Of the nine Sequencing
+Record-not-debt, and one Stale. The No-oracle column
+counts verdicts; D5 lists those entries and three more
+that lack an oracle under another verdict: L1210
+(Partly), and L3664 and L3671 (Open; their oracle waits
+on SP-6). Of the nine Sequencing
 bullets, three are True, three Partly, and three False;
 four leave (L3982, L3985, L3994, L3999). Every row, with
 its evidence, is in the companion.
@@ -826,10 +835,14 @@ closes a KNOWN seam).
 
 ## Rewrites
 
-Each keeps the entry's first sentence, but rotation's,
-which becomes its bold title. Line numbers are
-refreshed only inside these entries. Number re-points
-and shipped-number re-points are listed under their own
+No rewrite changes a first sentence that a living doc,
+test, or comment cites (Constraints 3). Six change a
+first sentence nothing living cites: L415, L1052, L1147,
+L1193, L3872, and rotation's, whose opening words become
+its bold lead. No line number is refreshed, but where an
+item below names a citation to correct; the new entry
+records the drift for the rest. Number re-points and
+shipped-number re-points are listed under their own
 commit classes, not here.
 
 Product path:
@@ -871,23 +884,26 @@ Product path:
   option moves no storage. "(the bullet on the member
   detail chrome below)" → that entry's title.
 - **Rotate the owner and api logins' passwords**
-  (L1029): its first sentence becomes the bold title
-  lead the product path uses, before it moves; "The 0i
-  local rehearsal" → the wipe-and-reseed spec.
+  (L1029): the opening words of its first sentence
+  become the bold lead the product path uses (Names,
+  above), before it moves; "The 0i local rehearsal" →
+  the wipe-and-reseed spec.
 
 Critical functionality and promoted entries:
 
 - **L373**: "the grant's issue instant" uses `grant`
   as a noun; say the instant the token was issued.
 - **L415**: "the last accepted admin" → "the last
-  accepted organization admin" (both places); "A
-  grant reads", "Two grants of one email", "two grants
-  of one email" use `grant` as a noun; say an
-  invitation.
+  accepted organization admin" (both places, the first
+  sentence included); "A grant reads", "Two grants of
+  one email", "two grants of one email", and "the grant
+  latches" (TODO.md:432) use `grant` as a noun; name
+  what each one is.
 - **L508**: "The retries bullet below" → "API retries,
   unified".
 - **L1052**: bare "admin" three times → "organization
-  admin".
+  admin", the first sentence included: "An organization
+  admin seats an identity without its consent."
 - **L1320**: "Item 11 lists" → "Processes lists" (in the
   numbers commit).
 
@@ -900,6 +916,20 @@ Later work:
   cascade".
 - **L1193** The reporter: "product-path item 0f" → the
   ledger fence spec.
+- **L1210** (Partly): refresh-chain jti reuse detection
+  has shipped (`api/authentication.ts` revokes the whole
+  chain on a rotated-away or unknown jti). The entry
+  says so and keeps `cnf` enforcement and
+  multi-audience; its first sentence changes with it.
+  Its oracle stays the operator's (D5). The companion's
+  action for it reads "decide"; the trim is this spec's
+  ruling.
+- **L1486** (Partly): `tests/test-plan-apple-menu.test.ts`
+  pins the selectors. The entry says so and keeps only
+  the click after a reload. Its first sentence stays:
+  TEST-PLAN.md:320 cites it. Whether Layer 2 can show
+  the fault stays the operator's (D6). The companion's
+  action reads "decide"; the trim is this spec's ruling.
 - **L2265** Table migrations: "item 0g's `userAgentOf`"
   and "Item 0f's insert policy" → their specs.
 - **L2845** Cachability: absorbs L2890 (above).
@@ -1011,9 +1041,9 @@ stay and are left as they are.
 The only entry this revision adds, in Later work:
 **Cited line numbers drift.** TODO.md cites code as
 `file:line`, and most citations the analysts resolved
-had moved; this revision refreshed them only inside the
-entries it rewrote, so a reader cannot tell which are
-true. Oracle: every `file:line` in TODO.md names a line
+had moved; this revision refreshed none, so a cited line
+is a place to start looking, not an address.
+Oracle: every `file:line` in TODO.md names a line
 that holds the symbol cited beside it, or the citation
 names the file and symbol without a line.
 `Rank: 4 · V · C2`. Its place is in the order above.
@@ -1028,7 +1058,10 @@ own; say no and that commit is dropped.
   pilot's first sign-in now waits behind high
   availability. Recommendation: keep the key's order.
 - **D2. Password rotation as a product item**
-  (applied; say no to undo). It adds to the roadmap.
+  (applied). It adds to the roadmap. It is tier 1L
+  either way, so it cannot return to Later work: say no
+  and it goes to Critical functionality instead,
+  directly after L1014, its first sentence restored.
   Recommendation: keep; it closes a KNOWN seam.
 - **D3. "Genericity — DRY, even once (the
   indulgence)"** (L3311) contradicts Commandment IX
@@ -1139,8 +1172,10 @@ clean tree.
       Operable (D2);
    e. the product path into its final order (D1), last,
       so dropping it is dropping the branch's last
-      commit. Dropping d alone means redoing e without
-      rotation, by the key.
+      commit. Refusing D2 is not a dropped commit:
+      rotation then moves to Critical functionality,
+      directly after L1014, in a pure move, and a
+      content commit restores its first sentence.
 
 At the squash, the branch keeps classes 1 to 8 as one
 content commit, 9a to 9c as one move commit, and 9d and
