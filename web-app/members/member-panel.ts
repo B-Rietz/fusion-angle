@@ -584,6 +584,7 @@ async function saveHumanMember(
         { kind: 'editing' }
     >,
 ): Promise<void> {
+    const container = pageContainer;
     const memberId = s.member.idForLink();
     const ctx = sessionContext();
     let profile;
@@ -644,6 +645,8 @@ async function saveHumanMember(
         );
         return;
     }
+    // Another member opened while this one saved.
+    if (pageContainer !== container) return;
     state = reduceSave(fresh);
     rerender();
 }
@@ -654,6 +657,7 @@ async function saveAIMember(
         { kind: 'editing' }
     >,
 ): Promise<void> {
+    const container = pageContainer;
     const memberId = s.member.idForLink();
     const ctx = sessionContext();
     let held;
@@ -701,6 +705,8 @@ async function saveAIMember(
         );
         return;
     }
+    // Another member opened while this one saved.
+    if (pageContainer !== container) return;
     state = reduceSave(fresh);
     rerender();
 }
@@ -711,6 +717,7 @@ async function saveServiceMember(
         { kind: 'editing' }
     >,
 ): Promise<void> {
+    const container = pageContainer;
     const patch = trimStrings(
         serviceMemberPatchFromDraft(s.draft),
     );
@@ -764,6 +771,8 @@ async function saveServiceMember(
         );
         return;
     }
+    // Another member opened while this one saved.
+    if (pageContainer !== container) return;
     state = reduceSave(fresh);
     rerender();
 }
