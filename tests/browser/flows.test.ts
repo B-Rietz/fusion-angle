@@ -139,6 +139,46 @@ Deno.test(
     },
 );
 
+Deno.test(
+    'the drawing opens showing the whole flow, and the zoom'
+    + ' bar steps it and fits it again',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openFlows(page, origin);
+            const id = await cardIdOf(page, LAYOUT_TEST);
+            await openFlows(page, origin, 'id=' + id);
+            await untilPanelNames(page, LAYOUT_TEST);
+            await untilDrawn(page);
+            const view = `document.querySelector('#flow-preview')`;
+            const whole = `${view}.scrollWidth <= ${view}.clientWidth`
+                + ` && ${view}.scrollHeight <= ${view}.clientHeight`;
+            const level = () => page.evaluate<string>(
+                `document.querySelector('[data-flow-zoom-level]')
+                    .textContent`,
+            );
+            const zoom = (step: string) => page.click(
+                `[data-flow-zoom="${step}"]`,
+            );
+            assert(await page.evaluate<boolean>(whole));
+            const fit = await level();
+            assert(parseInt(fit) < 100, fit);
+            assert(await page.evaluate<boolean>(
+                `document.querySelector('[data-flow-zoom="out"]')
+                    .disabled`,
+            ));
+            // Layout Test is larger than its box at full size.
+            await zoom('actual');
+            assertStrictEquals(await level(), '100%');
+            assert(!await page.evaluate<boolean>(whole));
+            await zoom('in');
+            assertStrictEquals(await level(), '110%');
+            await zoom('fit');
+            assertStrictEquals(await level(), fit);
+            assert(await page.evaluate<boolean>(whole));
+        });
+    },
+);
+
 // The colour each of the drawing's hazard glyphs of one
 // tone paints with, and the colour the tone's token names.
 function hazardColors(
@@ -554,8 +594,9 @@ Deno.test(
 );
 
 Deno.test(
-    'the open flow\'s heading stays in view while the rest'
-    + ' scrolls',
+    'beside the list the drawing runs to the panel\'s bottom,'
+    + ' one size for every flow; stacked, the heading stays'
+    + ' in view',
     async () => {
         await withAdminPage(browser.get(), async (page, origin) => {
             await openFlows(page, origin);
@@ -564,16 +605,34 @@ Deno.test(
             await untilDrawn(page);
             const headTop = edgeOf('.list-detail-head', 'top');
             const panelTop = edgeOf('#flow-panel', 'top');
-            // Beside the list, the body under the heading
-            // scrolls on its own.
-            const drawingTop = edgeOf('#flow-preview', 'top');
-            const before = await page.evaluate<number>(drawingTop);
+            // Beside the list nothing under the drawing waits
+            // to be scrolled to, and a flow with problems
+            // (Layout Test) draws in the same box as one
+            // without (Customer Onboarding), in a window where
+            // their headings take the same lines.
+            await page.setViewport(1512, 801, false);
+            await page.until(
+                `document.querySelector('#flow-preview')`
+                + `.offsetWidth > 600`,
+                'the drawing in the wider window',
+            );
             const body = `document.querySelector(`
                 + `'#flow-panel .list-detail-body')`;
-            await page.evaluate(
-                `${body}.scrollTop = ${body}.scrollHeight`,
+            assert(await page.evaluate<boolean>(
+                `${body}.scrollHeight <= ${body}.clientHeight`,
+            ));
+            const size = `(() => { const r = document`
+                + `.querySelector('#flow-preview')`
+                + `.getBoundingClientRect();`
+                + ` return r.width + 'x' + r.height; })()`;
+            const withProblems = await page.evaluate<string>(size);
+            const other = await cardIdOf(page, ONBOARDING);
+            await page.click(`[data-flow-card="${other}"] .flex-fill`);
+            await untilPanelNames(page, ONBOARDING);
+            await untilDrawn(page);
+            assertStrictEquals(
+                await page.evaluate<string>(size), withProblems,
             );
-            assert(await page.evaluate<number>(drawingTop) < before);
             assertStrictEquals(
                 await page.evaluate<number>(headTop),
                 await page.evaluate<number>(panelTop),
