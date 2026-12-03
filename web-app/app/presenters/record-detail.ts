@@ -533,23 +533,25 @@ export class RecordDetailPresenter {
                         .descriptionText()
                 }</p>
             ${buildTabButtons(shown)}
-            <div class="${panelClass('record-attributes', shown)}"
-                id="tab-record-attributes">
-                ${this.#buildAttributesCard()}
-            </div>
-            <div class="${panelClass('record-instances', shown)}"
-                id="tab-record-instances">
-                ${new RecordInstancesPresenter(
-                    this.#view.instances,
-                ).buildCard()}
-            </div>
-            <div class="${panelClass('record-flows', shown)}"
-                id="tab-record-flows">
-                ${this.#buildBoundFlowsCard()}
-            </div>
-            <div class="${panelClass('record-work-orders', shown)}"
-                id="tab-record-work-orders">
-                ${this.#buildWorkOrdersCard()}
+            <div class="list-detail-body">
+                <div class="${panelClass('record-attributes', shown)}"
+                    id="tab-record-attributes">
+                    ${this.#buildAttributesCard()}
+                </div>
+                <div class="${panelClass('record-instances', shown)}"
+                    id="tab-record-instances">
+                    ${new RecordInstancesPresenter(
+                        this.#view.instances,
+                    ).buildCard()}
+                </div>
+                <div class="${panelClass('record-flows', shown)}"
+                    id="tab-record-flows">
+                    ${this.#buildBoundFlowsCard()}
+                </div>
+                <div class="${panelClass('record-work-orders', shown)}"
+                    id="tab-record-work-orders">
+                    ${this.#buildWorkOrdersCard()}
+                </div>
             </div>
         </div>`;
     }
@@ -766,19 +768,21 @@ export class RecordDetailEditPresenter {
                     Save
                 </button>
             </div>
-            <div class="mb-6">
-                <label class="label"
-                    for="record-edit-desc"
-                    >Description</label>
-                <textarea
-                    id="record-edit-desc"
-                    class="input"
-                    rows="3"
-                    >${
-                        this.#draft.description
-                    }</textarea>
+            <div class="list-detail-body">
+                <div class="mb-6">
+                    <label class="label"
+                        for="record-edit-desc"
+                        >Description</label>
+                    <textarea
+                        id="record-edit-desc"
+                        class="input"
+                        rows="3"
+                        >${
+                            this.#draft.description
+                        }</textarea>
+                </div>
+                ${this.#buildAttributeEditor()}
             </div>
-            ${this.#buildAttributeEditor()}
         </div>`;
     }
 

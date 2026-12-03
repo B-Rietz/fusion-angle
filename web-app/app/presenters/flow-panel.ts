@@ -118,15 +118,17 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
                 )}">Open in designer</a>
         </div>
     </div>
-    ${ready
-        ? html``
-        : html`<div class="${
-            'flex flex-col gap-1 mb-6 text-sm text-warning'
-        }">${
-            buildProblems(v.problems)
-        }</div>`}
-    <div id="flow-preview" class="flow-preview"
-        role="img" aria-label="${
-            `Drawing of ${v.name}: ${states}, ${transitions}`
-        }"><div class="flow-preview-canvas" inert></div></div>`;
+    <div class="list-detail-body">
+        ${ready
+            ? html``
+            : html`<div class="${
+                'flex flex-col gap-1 mb-6 text-sm text-warning'
+            }">${
+                buildProblems(v.problems)
+            }</div>`}
+        <div id="flow-preview" class="flow-preview"
+            role="img" aria-label="${
+                `Drawing of ${v.name}: ${states}, ${transitions}`
+            }"><div class="flow-preview-canvas" inert></div></div>
+    </div>`;
 }

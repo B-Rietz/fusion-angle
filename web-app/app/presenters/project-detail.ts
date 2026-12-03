@@ -132,18 +132,20 @@ function buildShell(
     </div>
 
     ${buildTabButtons()}
-    <div class="tab-panel stack-lg"
-        id="tab-project-overview">
-        <div class="project-summary-slot"></div>
-        <div class="project-metrics-slot"></div>
-    </div>
-    <div class="tab-panel hidden"
-        id="tab-project-objectives">
-        <div id="project-objectives-section"></div>
-    </div>
-    <div class="tab-panel hidden"
-        id="tab-project-flows">
-        <div class="project-sidebar-slot"></div>
+    <div class="list-detail-body">
+        <div class="tab-panel stack-lg"
+            id="tab-project-overview">
+            <div class="project-summary-slot"></div>
+            <div class="project-metrics-slot"></div>
+        </div>
+        <div class="tab-panel hidden"
+            id="tab-project-objectives">
+            <div id="project-objectives-section"></div>
+        </div>
+        <div class="tab-panel hidden"
+            id="tab-project-flows">
+            <div class="project-sidebar-slot"></div>
+        </div>
     </div>
     ${buildNewFlowDialog()}
 </div>`);
