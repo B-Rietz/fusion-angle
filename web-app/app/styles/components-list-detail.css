@@ -134,6 +134,36 @@
         align-self: stretch;
         max-height: none;
     }
+
+    /* The list and the panel each sit in a bordered box. The
+        border is a ring, so it takes no room. */
+    .list-detail-list,
+    .list-detail-panel {
+        background-color: hsl(var(--card));
+        border-radius: var(--radius-lg);
+        box-shadow:
+            0 0 0 1px hsl(var(--border-strong)),
+            var(--shadow-card);
+    }
+
+    .list-detail-list {
+        padding: var(--space-2);
+    }
+
+    .list-detail-panel {
+        padding: var(--space-6);
+    }
+
+    /* A panel with a heading gives its top padding to the
+        heading, which sticks flush with the box's top. */
+    .list-detail-panel:has(.list-detail-head) {
+        padding-top: 0;
+    }
+
+    .list-detail-head {
+        padding-top: var(--space-6);
+        background: hsl(var(--card));
+    }
 }
 
 @media (min-width: 768px) and (min-height: 600px) {
@@ -169,6 +199,41 @@
         position: static;
         align-self: stretch;
         max-height: none;
+    }
+
+    /* The list and the panel each sit in a bordered box. The
+        border is a ring, so it takes no room. */
+    .list-detail-from-md > .list-detail-list,
+    .list-detail-from-md > .list-detail-panel {
+        background-color: hsl(var(--card));
+        border-radius: var(--radius-lg);
+        box-shadow:
+            0 0 0 1px hsl(var(--border-strong)),
+            var(--shadow-card);
+    }
+
+    .list-detail-from-md > .list-detail-list {
+        padding: var(--space-2);
+    }
+
+    .list-detail-from-md > .list-detail-panel {
+        padding: var(--space-6);
+    }
+
+    /* A panel with a heading gives its top padding to the
+        heading, which sticks flush with the box's top. */
+    .list-detail-from-md > .list-detail-panel:has(.list-detail-head) {
+        padding-top: 0;
+    }
+
+    /* A panel that is already a card keeps its own border. */
+    .list-detail-from-md > .list-detail-panel.card {
+        box-shadow: var(--shadow-card);
+    }
+
+    .list-detail-from-md .list-detail-head {
+        padding-top: var(--space-6);
+        background: hsl(var(--card));
     }
 }
 
