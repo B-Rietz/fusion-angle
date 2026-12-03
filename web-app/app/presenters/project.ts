@@ -20,6 +20,7 @@ import { stateBadge } from './state-badge.ts';
 import {
     buildStateFilterBadges,
     filteredSortedList,
+    searchedItems,
 } from './list-choreography.ts';
 import {
     PROJECT_STATE_CONFIG,
@@ -66,6 +67,13 @@ export class ProjectPresenter {
 
     idForLink(): string {
         return this.#project.idForLink();
+    }
+
+    searchFields(): readonly string[] {
+        return [
+            this.#project.titleText(),
+            this.#project.descriptionText(),
+        ];
     }
 
     positionSortKey(): number {
@@ -208,6 +216,7 @@ export type ProjectListState = {
     projects: Project[];
     filter: ProjectListFilter;
     sort: ProjectListSort;
+    search: string;
 };
 
 export function buildInitialProjectListState(
@@ -217,6 +226,7 @@ export function buildInitialProjectListState(
         projects,
         filter: { kind: 'all' },
         sort: { kind: 'position' },
+        search: '',
     };
 }
 
@@ -248,10 +258,18 @@ export function applyProjectSortToggle(
     return { ...state, sort: next };
 }
 
+export function applyProjectSearch(
+    state: ProjectListState,
+    search: string,
+): ProjectListState {
+    return { ...state, search };
+}
+
 export class ProjectListPresenter {
     #projects: ProjectPresenter[];
     #filter: ProjectListFilter;
     #sort: ProjectListSort;
+    #search: string;
     readonly #scoreMap: ReadonlyMap<
         string, ScoreRow
     >;
@@ -267,6 +285,7 @@ export class ProjectListPresenter {
         );
         this.#filter = state.filter;
         this.#sort = state.sort;
+        this.#search = state.search;
         this.#scoreMap = scoreMap;
     }
 
@@ -317,9 +336,13 @@ export class ProjectListPresenter {
 
     #buildList(): SafeHtml {
         const hasGrip = this.#filter.kind === 'all'
-            && this.#sort.kind === 'position';
+            && this.#sort.kind === 'position'
+            && this.#search.trim() === '';
         return filteredSortedList(
-            this.#projects,
+            searchedItems(
+                this.#projects, this.#search,
+                p => p.searchFields(),
+            ),
             this.#filter,
             (p, status) => p.stateGroup() === status,
             items => this.#sortProjects([...items]),

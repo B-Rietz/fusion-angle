@@ -9,6 +9,7 @@ import { stateBadge } from './state-badge.ts';
 import {
     buildStateFilterBadges,
     filteredSortedList,
+    searchedItems,
 } from './list-choreography.ts';
 import {
     displayText, formatDateTime,
@@ -614,6 +615,13 @@ export class IdeaPresenter {
         return this.#idea.idForLink();
     }
 
+    searchFields(): readonly string[] {
+        return [
+            this.#idea.titleText(),
+            this.#idea.problemStatementText(),
+        ];
+    }
+
     isReviewable(): boolean {
         return this.#idea.isReviewable();
     }
@@ -917,13 +925,17 @@ export type IdeaListState = {
     ideas: Idea[];
     submissions: ReadonlyMap<string, IdeaSubmission>;
     filter: IdeaListFilter;
+    search: string;
 };
 
 export function buildInitialIdeaListState(
     ideas: Idea[],
 ): IdeaListState {
     return {
-        ideas, submissions: new Map(), filter: { kind: 'all' },
+        ideas,
+        submissions: new Map(),
+        filter: { kind: 'all' },
+        search: '',
     };
 }
 
@@ -957,9 +969,17 @@ export function applyIdeaFilterToggle(
     return { ...listState, filter: next };
 }
 
+export function applyIdeaSearch(
+    state: IdeaListState,
+    search: string,
+): IdeaListState {
+    return { ...state, search };
+}
+
 export class IdeaListPresenter {
     #ideas: IdeaPresenter[];
     #filter: IdeaListFilter;
+    #search: string;
 
     constructor(state: IdeaListState) {
         this.#ideas = state.ideas.map(
@@ -970,6 +990,7 @@ export class IdeaListPresenter {
             ),
         );
         this.#filter = state.filter;
+        this.#search = state.search;
     }
 
     activeFilter():
@@ -1006,9 +1027,13 @@ export class IdeaListPresenter {
     }
 
     #buildList(): SafeHtml {
-        const hasGrip = this.#filter.kind === 'all';
+        const hasGrip = this.#filter.kind === 'all'
+            && this.#search.trim() === '';
         return filteredSortedList(
-            this.#ideas,
+            searchedItems(
+                this.#ideas, this.#search,
+                i => i.searchFields(),
+            ),
             this.#filter,
             (i, status) => i.matchesState(status),
             items => items.toSorted(
