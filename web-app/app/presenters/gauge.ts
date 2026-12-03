@@ -16,6 +16,7 @@ import type {
     GaugeIcon,
     GaugeTheme,
 } from '../dashboard.ts';
+import { formatSigned } from '../scoring-format.ts';
 
 type GaugeTone =
     'primary' | 'success' | 'warning';
@@ -458,6 +459,82 @@ function goalParts(
             ${buildGoalMark(baseline, scale)}`,
         words: named + ' · ' + verdict.words
             + lowerNote,
+    };
+}
+
+// A score row's gauge and its verdict: the card's half
+// circle at row size, filled to the latest actual score and
+// ticked at the baseline, and the same facts in words, with
+// an arrow, so the state never rests on color alone.
+export interface GoalRow {
+    readonly gauge: SafeHtml;
+    readonly words: SafeHtml;
+}
+
+const VERDICT_ARROW: Record<GaugeStatus, Record<'up' | 'down', string>> = {
+    success: { up: '↑', down: '↓' },
+    warning: { up: '→', down: '→' },
+    error: { up: '↑', down: '↓' },
+};
+
+export function buildGoalRow(
+    actual: number | undefined,
+    baseline: number | undefined,
+    elementId: string,
+): GoalRow {
+    if (actual === undefined || baseline === undefined) {
+        return {
+            gauge: html`
+            <svg class="gauge-goal gauge-goal-row"
+                viewBox="${GOAL_VIEWBOX}"
+                aria-hidden="true">
+            <path class="gauge-goal-zone"
+                d="${GOAL_ARC_D}"/>
+            </svg>`,
+            words: html`
+            <span class="score-row-words">
+                <span class="text-muted">Not scored yet</span>
+            </span>`,
+        };
+    }
+    const scale = goalScale(actual, baseline);
+    const verdict = goalVerdict(
+        actual, baseline, 'higher', 'baseline',
+    );
+    const shown = formatSigned(Math.round(actual));
+    const base = formatSigned(Math.round(baseline));
+    const arrow = VERDICT_ARROW[verdict.status][
+        actual < baseline ? 'down' : 'up'
+    ];
+    return {
+        gauge: html`
+            <svg class="gauge-goal gauge-goal-row"
+                data-status="${verdict.status}"
+                viewBox="${GOAL_VIEWBOX}"
+                role="img"
+                aria-label="${
+                    shown + ', baseline ' + base
+                    + ' · ' + verdict.words
+                }">
+            ${buildGoalZones(
+                baseline, 'higher', scale, elementId,
+            )}
+            ${buildGoalFill(actual, scale)}
+            ${buildGoalMark(baseline, scale)}
+            <text class="gauge-goal-value"
+                x="${GOAL_CX}" y="74"
+                text-anchor="middle">${shown}</text>
+            </svg>`,
+        words: html`
+            <span class="score-row-words">
+                <span class="score-row-verdict"
+                    data-status="${verdict.status}">${
+                    arrow + ' ' + verdict.words
+                }</span>
+                <span class="text-muted">${
+                    'baseline score ' + base
+                }</span>
+            </span>`,
     };
 }
 
