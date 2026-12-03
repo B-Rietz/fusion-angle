@@ -254,6 +254,15 @@ export class ListSelection<T> {
         return this.#selected.length > 1;
     }
 
+    // Whether the cards stand in the order people keep: a
+    // sorted, filtered or searched list draws no handles,
+    // and a position read off it would be wrong.
+    #isMovable(): boolean {
+        return this.#selecting.save !== null && this.#cards()
+            .every(card => card.querySelector(REORDER_HANDLE)
+                ?.checkVisibility() === true);
+    }
+
     #cards(): HTMLElement[] {
         return $$(
             `[${this.#selecting.cardAttribute}]`,
@@ -310,19 +319,22 @@ export class ListSelection<T> {
         this.#select([id], id);
     }
 
-    // The open item is where a first Shift or Cmd click
-    // starts from.
+    // The open item, when drawn, is where a first Shift or
+    // Cmd click starts from. With none to start from, the
+    // card clicked is where the next range does.
     #extend(id: string, gesture: SelectGesture): void {
-        const opened = this.#selecting.openId();
+        const order = this.#order();
+        const held = this.#selecting.openId();
+        const opened = held !== null && order.includes(held)
+            ? held
+            : null;
         const from = this.#selected.length === 0 && opened !== null
             ? [opened]
             : this.#selected;
+        const anchor = this.#anchor ?? opened;
         this.#select(
-            nextSelection(
-                this.#order(), from, this.#anchor ?? opened,
-                id, gesture,
-            ),
-            gesture === 'range' ? this.#anchor ?? opened : id,
+            nextSelection(order, from, anchor, id, gesture),
+            gesture === 'range' ? anchor ?? id : id,
         );
     }
 
@@ -376,6 +388,9 @@ export class ListSelection<T> {
     #mark(): void {
         const drawn = new Set(this.#order());
         this.#selected = this.#selected.filter(id => drawn.has(id));
+        if (this.#anchor !== null && !drawn.has(this.#anchor)) {
+            this.#anchor = null;
+        }
         const group = this.#isGroup();
         const chosen = new Set(this.#selected);
         this.#selecting.list.toggleAttribute('data-selecting', group);
@@ -434,7 +449,8 @@ export class ListSelection<T> {
                 off(ok === 0)
             }>${label}</button>`;
         };
-        const moves = s.save === null
+        const movable = this.#isMovable();
+        const moves = !movable
             ? html``
             : html`<button type="button" class="btn btn-outline btn-sm"
                 data-selection-move="top"${off(false)}
@@ -444,7 +460,7 @@ export class ListSelection<T> {
                 >Move to bottom</button>`;
         const hint = 'Shift-click selects a range · Cmd- or'
             + ' Ctrl-click adds or removes one'
-            + (s.save === null ? '' : ' · drag a handle to move them')
+            + (movable ? ' · drag a handle to move them' : '')
             + ' · Esc clears';
         return html`<div class="list-selection-bar" role="toolbar"
             aria-label="${what} selected">
