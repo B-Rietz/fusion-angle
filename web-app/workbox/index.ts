@@ -2,6 +2,10 @@ import {
     $, $$, $input, populateIcons, getRequiredAttribute,
 } from '../app/dom.ts';
 import {
+    RequestError,
+    HTTP_CONFLICT,
+} from '../../shared/http-errors.ts';
+import {
     html, setHtml, type SafeHtml,
 } from '../app/safe-html.ts';
 import { log } from '../app/logger.ts';
@@ -192,6 +196,13 @@ export async function init(
             workOrderBox.open(id, 'person');
         },
     }, signal);
+    const page: WorkboxPage = {
+        pills: pillsEl,
+        lists: listsEl,
+        box: boxEl,
+        workOrderBox,
+        picker,
+    };
     // Work orders are placed by their flows, not by hand: a
     // group claims or releases, and never moves.
     new ListSelection<WorkOrder>({
@@ -201,16 +212,13 @@ export async function init(
         openId: () => workOrderBox.openId(),
         itemsOf: listedWorkOrders,
         nameOf: wo => wo.flowGraph.name,
-        actions: WORK_ORDER_ACTIONS,
+        actions: workOrderActions(page),
         save: null,
+        reread: () => {
+            void refreshInboxLists(searchEl, page, ctx);
+            workOrderBox.reload();
+        },
     }, signal);
-    const page: WorkboxPage = {
-        pills: pillsEl,
-        lists: listsEl,
-        box: boxEl,
-        workOrderBox,
-        picker,
-    };
     bindRegions(page, searchEl, ctx);
     // The address names the work order to open: a reload
     // keeps the box, and a link can name one.
@@ -238,32 +246,59 @@ export async function init(
 }
 
 // What the bar offers a group of work orders: the box's
-// Claim and Release, under the box's own rule. A claim
-// someone took meanwhile is refused by the write.
-const WORK_ORDER_ACTIONS: readonly MassAction<WorkOrder>[] = [
-    {
-        id: 'claim',
-        label: 'Claim',
-        done: 'Claimed',
-        can: wo => !isArchived(wo)
-            && !requireInboxRows().activeClaimsByWo.has(wo.id),
-        why: 'claimed already, or complete',
-        run: wo => putWorkOrderClaim(sessionContext(), wo),
-        confirms: false,
-        danger: false,
-    },
-    {
-        id: 'release',
-        label: 'Release',
-        done: 'Released',
-        can: wo => requireInboxRows().activeClaimsByWo
-            .get(wo.id)?.memberId === requireCurrentMemberId(),
-        why: 'not claimed by you',
-        run: wo => deleteWorkOrderClaim(sessionContext(), wo),
-        confirms: false,
-        danger: false,
-    },
-];
+// Claim and Release, under the box's own rule. A written
+// claim moves its row as the box's does; one someone else
+// holds is passed over.
+function workOrderActions(
+    page: WorkboxPage,
+): readonly MassAction<WorkOrder>[] {
+    return [
+        {
+            id: 'claim',
+            label: 'Claim',
+            done: 'Claimed',
+            can: wo => !isArchived(wo)
+                && !rowsOnHand().activeClaimsByWo.has(wo.id),
+            why: 'claimed already, or complete',
+            run: async wo => onClaimMoved(
+                page,
+                await putWorkOrderClaim(sessionContext(), wo),
+            ),
+            warning: null,
+            passOver: heldByAnother,
+            danger: false,
+        },
+        {
+            id: 'release',
+            label: 'Release',
+            done: 'Released',
+            can: wo => rowsOnHand().activeClaimsByWo
+                .get(wo.id)?.memberId === requireCurrentMemberId(),
+            why: 'not claimed by you',
+            run: async wo => onClaimMoved(
+                page,
+                await deleteWorkOrderClaim(sessionContext(), wo),
+            ),
+            warning: null,
+            passOver: heldByAnother,
+            danger: false,
+        },
+    ];
+}
+
+function heldByAnother(err: unknown): string | null {
+    return err instanceof RequestError && err.status === HTTP_CONFLICT
+        ? 'someone else holds it'
+        : null;
+}
+
+// The rows the lists draw from: a search's answer while
+// one shows, else the last full read.
+function rowsOnHand(): InboxRows {
+    return inboxView.kind === 'matched'
+        ? inboxView.rows
+        : requireInboxRows();
+}
 
 function isArchived(wo: WorkOrder): boolean {
     return wo.flowGraph.nodes.some(
@@ -275,7 +310,7 @@ function listedWorkOrders(
     ids: readonly string[],
 ): readonly WorkOrder[] {
     if (inboxRows === null) return [];
-    const workOrders = inboxRows.workOrders;
+    const workOrders = rowsOnHand().workOrders;
     return ids.flatMap(id =>
         workOrders.filter(wo => wo.id === id));
 }

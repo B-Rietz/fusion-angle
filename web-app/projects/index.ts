@@ -25,6 +25,7 @@ import {
 import {
     getProjects,
     postProjectApproval,
+    ProjectNotReadyError,
     postProjectArchival,
     projectOf,
     putProjectPosition,
@@ -205,6 +206,7 @@ function onProjectsLoaded(
         nameOf: project => project.titleText(),
         actions: PROJECT_ACTIONS,
         save: saveProjectPosition,
+        reread: () => void refresh(),
     }, signal);
     initDragReorder(
         listEl,
@@ -241,7 +243,11 @@ const PROJECT_ACTIONS: readonly MassAction<Project>[] = [
         run: project => postProjectApproval(
             sessionContext(), project.message,
         ),
-        confirms: true,
+        warning: 'Approving records the baseline scores as'
+            + ' final and marks each project as approved.',
+        passOver: err => err instanceof ProjectNotReadyError
+            ? 'an objective has no baseline score'
+            : null,
         danger: false,
     },
     {
@@ -253,7 +259,11 @@ const PROJECT_ACTIONS: readonly MassAction<Project>[] = [
         run: project => postProjectArchival(
             sessionContext(), project.message,
         ),
-        confirms: true,
+        warning: 'Every baseline-scored objective must have'
+            + ' at least one actual measurement.',
+        passOver: err => err instanceof ProjectNotReadyError
+            ? 'a scored objective has no actual measurement'
+            : null,
         danger: true,
     },
 ];

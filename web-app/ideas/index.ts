@@ -256,6 +256,7 @@ function onIdeasLoaded(
         nameOf: idea => idea.titleText(),
         actions: IDEA_ACTIONS,
         save: saveIdeaPosition,
+        reread: () => void refresh(),
     }, signal);
     initDragReorder(
         listEl,
@@ -289,7 +290,8 @@ const IDEA_ACTIONS: readonly MassAction<Idea>[] = [
         run: idea => postIdeaStateChange(
             sessionContext(), idea.message, 'in_review',
         ),
-        confirms: false,
+        warning: null,
+        passOver: null,
         danger: false,
     },
     {
@@ -301,7 +303,8 @@ const IDEA_ACTIONS: readonly MassAction<Idea>[] = [
         run: idea => postIdeaStateChange(
             sessionContext(), idea.message, 'approved',
         ),
-        confirms: false,
+        warning: null,
+        passOver: null,
         danger: false,
     },
     {
@@ -313,7 +316,9 @@ const IDEA_ACTIONS: readonly MassAction<Idea>[] = [
         run: idea => postIdeaStateChange(
             sessionContext(), idea.message, 'archived',
         ),
-        confirms: true,
+        warning: 'Archived ideas leave the Ideas list. They'
+            + ' can\'t be restored from the app.',
+        passOver: null,
         danger: true,
     },
 ];

@@ -254,6 +254,7 @@ function paintObjectives(
         nameOf: m => objectiveName(data, m),
         actions: [],
         save: saveObjectivePosition,
+        reread: () => void renderObjectives(),
     }, painted);
     initDragReorder(
         activeList,
