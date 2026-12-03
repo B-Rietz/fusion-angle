@@ -348,7 +348,7 @@ function buildSubmitConvertButtons(
                     'submit-review'
                 }">
                 ${iconClipboardCheck(ICON_SIZE.base, '')}
-                Submit for Review
+                Submit for review
             </button>` : html``}
         ${idea.isConvertible()
             ? html`<button
@@ -376,7 +376,7 @@ function buildApprovalButtons(): SafeHtml {
                 'approval-send-back'
             }">
             ${iconXCircle(ICON_SIZE.base, '')}
-            Send Back
+            Send back
         </button>
         <button
             class="${
@@ -463,7 +463,7 @@ function buildApprovalDialogs(): SafeHtml {
                 data-idea-action="${
                     'send-back-confirm'
                 }">
-                Send Back
+                Send back
             </button>
         </div>
     </dialog>`;

@@ -825,7 +825,7 @@ export class RecordDetailEditPresenter {
                         'btn btn-ghost btn-sm'
                     }">
                     ${iconPlus(ICON_SIZE.sm, '')}
-                    Add Attribute
+                    Add attribute
                 </button>
             </div>
         </div>`;

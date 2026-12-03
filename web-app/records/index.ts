@@ -79,7 +79,7 @@ export async function init(
                 'Define a data shape to bind'
                 + ' to one or more flows.',
             action: {
-                label: 'Add Your First Record',
+                label: 'Add your first record',
                 href: 'create.html',
             },
             onEmpty: () => {

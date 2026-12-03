@@ -92,7 +92,7 @@ export async function init(
                 + ' from the project'
                 + ' detail page.',
             action: {
-                label: 'View Projects',
+                label: 'View projects',
                 href:
                     '../projects/'
                     + 'index.html',

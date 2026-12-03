@@ -112,7 +112,7 @@ export async function init(
             description:
                 'Ideas, when promoted, become a project.',
             action: {
-                label: 'Create Idea',
+                label: 'Create idea',
                 href: '../ideas/create.html',
             },
             onEmpty: () => {
