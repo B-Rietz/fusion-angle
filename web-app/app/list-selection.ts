@@ -151,10 +151,15 @@ export class ListSelection<T> {
         dialog.setAttribute(
             'aria-describedby', `${CONFIRM_DIALOG}-message`,
         );
-        // Esc, Cancel, or the backdrop: nothing runs.
+        // Esc, Cancel, or the backdrop: nothing runs. The
+        // event is queued, so the last question's may arrive
+        // after the next has opened.
         dialog.addEventListener('close', () => {
+            if (dialog.open) return;
             this.#pending = null;
-            this.#paintBar();
+            // A group's bar stays as drawn: repainting it
+            // here would swap a button out from under a press.
+            if (!this.#isGroup()) this.#paintBar();
         }, { signal });
         root.append(bar, dialog);
         document.body.append(root);
