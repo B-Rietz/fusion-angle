@@ -25,6 +25,7 @@ import {
     openDialog,
     closeDialog,
     handleDialogClick,
+    initTabs,
 } from '../app/dialog.ts';
 import {
     getProjectEntity,
@@ -286,6 +287,7 @@ export async function openProject(id: string): Promise<void> {
                 flows: data.flows,
             };
             buildPresenter().renderShell(next);
+            initTabs('[data-tab]', '.tab-panel', 'active');
             painted = paintActionBarAndObjectives(next, data);
         },
     });

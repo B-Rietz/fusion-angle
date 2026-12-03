@@ -515,12 +515,16 @@ const PANEL_PARTS = `(() => {
     const children = (selector) => [
         ...panel.querySelector(selector).children,
     ].slice(0, 2);
+    const metrics = layout(children('.score-grid'));
+    const dates = layout(children(
+        '.project-summary-slot .grid-cols-2',
+    ));
+    // The objectives live on their own tab.
+    panel.querySelector('[data-tab="project-objectives"]').click();
     const row = panel.querySelector('.project-objective-row');
     return {
-        metrics: layout(children('.score-grid')),
-        dates: layout(children(
-            '.project-summary-slot .grid-cols-2',
-        )),
+        metrics,
+        dates,
         objective: layout([
             '.project-objective-header',
             '.project-objective-gauge',
