@@ -93,7 +93,7 @@ export async function init(
                 + ' your first idea.',
             action: {
                 label: html`${iconPlus(ICON_SIZE.base, '')}
-                    Create Your First Idea`,
+                    Create your first idea`,
                 href: 'create.html',
             },
             onEmpty: () => {

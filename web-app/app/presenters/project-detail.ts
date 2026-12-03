@@ -722,7 +722,7 @@ function buildFlowsSection(
                         + ' btn-sm gap-2'
                     }">
                     ${iconPlus(ICON_SIZE.sm, '')}
-                    New Flow
+                    Create flow
                 </button>`
                 : html`<span class="${
                     'status-badge'

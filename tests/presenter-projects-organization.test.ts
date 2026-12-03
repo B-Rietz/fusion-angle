@@ -266,7 +266,7 @@ Deno.test(
 );
 
 Deno.test(
-    'ProjectDetailPresenter offers a New Flow'
+    'ProjectDetailPresenter offers a Create flow'
     + ' button for approved projects and a'
     + ' gating message otherwise',
     () => {
@@ -279,7 +279,7 @@ Deno.test(
             [],
         ).renderShell(approvedRec.container);
         const approved = approvedRec.allHtml();
-        assertMatch(approved, /New Flow/);
+        assertMatch(approved, /Create flow/);
         assertStrictEquals(
             approved.includes('Approve to add flows'),
             false,

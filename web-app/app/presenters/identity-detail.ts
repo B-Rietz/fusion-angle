@@ -221,7 +221,7 @@ function buildLinksCard(
                     data-identity-link="providers"
                     data-identity-id="${id}">
                     ${iconExternalLink(ICON_SIZE.base, '')}
-                    Identity Providers
+                    Identity providers
                 </button>
                 <button
                     class="btn btn-outline gap-2"
