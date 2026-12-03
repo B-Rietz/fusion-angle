@@ -564,13 +564,14 @@ Deno.test(
             await untilDrawn(page);
             const headTop = edgeOf('.list-detail-head', 'top');
             const panelTop = edgeOf('#flow-panel', 'top');
-            // Beside the list, the panel scrolls on its own.
+            // Beside the list, the body under the heading
+            // scrolls on its own.
             const drawingTop = edgeOf('#flow-preview', 'top');
             const before = await page.evaluate<number>(drawingTop);
+            const body = `document.querySelector(`
+                + `'#flow-panel .list-detail-body')`;
             await page.evaluate(
-                `document.querySelector('#flow-panel').scrollTop`
-                + ` = document.querySelector('#flow-panel')`
-                + `.scrollHeight`,
+                `${body}.scrollTop = ${body}.scrollHeight`,
             );
             assert(await page.evaluate<number>(drawingTop) < before);
             assertStrictEquals(
