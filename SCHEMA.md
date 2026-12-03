@@ -1,7 +1,8 @@
 # Database Schema
 
 This file is the capability map of the one table. Columns,
-keys, and indexes live in `SCHEMA.svg` (generated from
+keys, indexes, and each role's read and write of every
+column live in `SCHEMA.svg` (generated from
 `api/db.ts`, `shared/types.ts`, and `api/schema-postgres.ts`;
 `./bin/test validate` fails on drift). Families, routes, and
 alphabets live in code; this file does not restate them.
@@ -24,7 +25,7 @@ table is named once, here, and anchored to `TABLE_NAMES` in
 `api/db.ts` (length 1). The name is `fa_message_pairs`.
 
 The memory backend (`api/backend-memory.ts`) holds the
-same rows in an in-process Map keyed by table name.
+same rows in an in-process array.
 
 ## What the DDL buys you
 
@@ -92,14 +93,16 @@ same rows in an in-process Map keyed by table name.
     from the statement (`api/ledger-statement-sql.ts`),
     and only for a row that inserted. There is no
     LISTEN and no SSE client.
-11. **`fa_message_pairs_collection` remains** —
-    `(path, response_at, id)`, until the next spec's
-    walk is the collection read.
+11. **`fa_message_pairs_collection`** — `(path,
+    response_at, id)` serves the collection read
+    (`selectCollectionPairs`,
+    `api/backend-postgres.ts`). The head reads walk
+    `fa_message_pairs_document`.
 12. **`fa_request_id_of` and
     `fa_message_pairs_request_id`** — stored
     responses carry request-id, so `fa_request_id_of`
-    finds the pairs one request wrote. A seed pair
-    stores one. The root does not. The index is on
+    finds the pairs one request wrote. No seed pair
+    stores one, and neither does the root. The index is on
     `fa_request_id_of(response)`. Nothing in the
     product reads the index yet.
 13. **`fa_message_body_json` and
@@ -184,8 +187,13 @@ refused at the gate.
 ## The fence
 
 Two roles read and write the table; ARCHITECTURE.md
-`## Ledger roles` says who holds them. `fa_owner` owns
-everything below and is exempt from the policies.
+`## Ledger roles` says who holds them and lists each
+login. `SCHEMA.svg` draws the fence column by column: a
+dot where a role holds the right, a bar where `fa_api`
+cannot read, and a keyhole where a definer function
+reads for it. `fa_owner` owns everything below, and row
+security is enabled, not forced, so no policy binds the
+owner.
 Beside CONNECT on the database and USAGE on schema
 `public`, which seed grants it, and what PUBLIC keeps,
 `fa_api` holds on the ledger's objects only INSERT on
@@ -252,8 +260,8 @@ tombstone.
 `./bin/postgres-seed` (`--bootstrap`, `--mock-data`) runs
 in-process on a database with no `fa_message_pairs`, as a
 member of `fa_owner`. It rehearses the seed on scratch
-memory, then, in one owner transaction, creates the absent
-`fa_` roles, takes CONNECT, TEMPORARY, and the schema from
+memory, then, in one owner transaction, creates `fa_api`
+when absent, takes CONNECT, TEMPORARY, and the schema from
 PUBLIC (refusing if PUBLIC still holds one), and lands the
 DDL, the fence, the root, and every pair;
 a failed seed leaves no role, no revoke, and no table. Seed
@@ -262,12 +270,14 @@ refuses a database whose `fa_message_pairs` exists.
 (`POSTGRES_DROP_SCHEMA`), as `fa_owner`; the roles and the
 database revokes survive it, and it does not seed. The
 schema is `CREATE TABLE IF NOT EXISTS` and never
-alters a column, so the deploy that carries the one
-`timestamptz` stamp lands only on a database that was wiped
-(`./bin/postgres-wipe`) and reseeded after it; an unwiped
-database of that era holds `message_pairs` and
-`schema_marker`, which boot and the seed refuse as legacy
-tables, saying to wipe.
+alters a column, so a schema change lands only by wipe
+(`./bin/postgres-wipe`) and reseed. Every live database
+was wiped and reseeded onto `fa_message_pairs` on
+2026-12-02. Boot and the seed refuse a database that
+holds a legacy table — `pairs`, `requests`,
+`responses`, `message_pairs`, or `schema_marker` —
+saying to wipe (`assertNoLegacyMessageTables`,
+`server/postgres-gate.ts`).
 
 ## How we got here
 

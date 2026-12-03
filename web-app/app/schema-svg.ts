@@ -36,6 +36,28 @@ interface Table {
     columns: Column[];
     secondaryIndexes: Set<string>;
     indexes: IndexRow[];
+    fence: Fence | null;
+}
+
+// One role's view of the fenced table: a read cell and a
+// write cell per column. A column outside `readable` is
+// redacted; a definer function naming it is a keyhole.
+interface Lane {
+    role: string;
+    writeLabel: string;
+    readable: Set<string>;
+    keyholes: Map<string, string[]>;
+}
+
+interface FenceLine {
+    role: string;
+    text: string;
+}
+
+interface Fence {
+    lanes: Lane[];
+    keyholeFunctions: string[];
+    lines: FenceLine[];
 }
 
 const INDEX_FILL: Record<string, string> = {
@@ -507,6 +529,364 @@ function computeRanks(tables: Table[]): Map<string, number> {
     return rank;
 }
 
+// The fence (SCHEMA.md `## The fence`): what each role may
+// read and write of the fenced table, read from the GRANTs,
+// REVOKEs, policies, and definer functions that build it.
+// A mark the source cannot back throws instead of drawing.
+const FENCED_TABLE = 'fa_message_pairs';
+const FENCED_COLUMNS = 'FENCED_PAIR_COLUMNS';
+const API_ROLE = 'fa_api';
+const PUBLIC_ROLE = 'PUBLIC';
+
+const POLICY_CAPTION: Record<string, string> = {
+    fa_api_select:
+        'hides an /identities/:id/pii pair older than its DELETE',
+    fa_api_insert: 'admits every insert',
+};
+
+function policyCaption(name: string): string {
+    const caption = POLICY_CAPTION[name];
+    if (caption === undefined) {
+        throw new Error('no caption for policy ' + name);
+    }
+    return caption;
+}
+
+function identifier(name: string): RegExp {
+    return new RegExp(
+        '(?<![A-Za-z0-9_])' + name + '(?![A-Za-z0-9_])',
+    );
+}
+
+function oneLine(s: string): string {
+    return s.replace(/\s+/g, ' ').trim();
+}
+
+function parseColumnList(src: string, name: string): string[] {
+    const list = new RegExp(
+        'export const ' + name + ' = \\[([^\\]]*)\\]',
+    ).exec(src);
+    if (list === null) throw new Error('not found: ' + name);
+    const body = list[1]!;
+    if (body.replace(/'[a-z_]+'|[\s,]/g, '') !== '') {
+        throw new Error('not a list of column names: ' + name);
+    }
+    return [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
+}
+
+// The text of a string constant in src: its quoted
+// literals and the constants it names, joined by `+`.
+function resolveConstant(src: string, name: string): string {
+    const head = new RegExp(
+        '\\bconst ' + name + '\\s*=\\s*',
+    ).exec(src);
+    if (head === null) throw new Error('not found: ' + name);
+    let i = head.index + head[0].length;
+    let text = '';
+    for (;;) {
+        const quote = src[i];
+        if (quote === "'" || quote === '"') {
+            const end = src.indexOf(quote, i + 1);
+            const literal = src.slice(i + 1, end);
+            if (end < 0 || /[\\\n]/.test(literal)) {
+                throw new Error('cannot resolve ' + name);
+            }
+            text += literal;
+            i = end + 1;
+        } else {
+            const ref = /^[A-Za-z_]\w*/.exec(src.slice(i));
+            if (ref === null) {
+                throw new Error('cannot resolve ' + name);
+            }
+            text += resolveConstant(src, ref[0]);
+            i += ref[0].length;
+        }
+        const next = /^\s*([+;])\s*/.exec(src.slice(i));
+        if (next === null) {
+            throw new Error('cannot resolve ' + name);
+        }
+        if (next[1] === ';') return text;
+        i += next[0].length;
+    }
+}
+
+// Where the SQL statement at `from` ends: its `;` outside
+// quotes and $$ bodies, or its template's closing backtick.
+function statementEnd(src: string, from: number): number {
+    let dollar = false;
+    let quoted = false;
+    for (let i = from; i < src.length; i++) {
+        const ch = src[i];
+        if (!quoted && src.startsWith('$$', i)) {
+            dollar = !dollar;
+            i++;
+        } else if (!dollar && ch === "'") {
+            quoted = !quoted;
+        } else if (
+            !dollar && !quoted && (ch === ';' || ch === '`')
+        ) {
+            return i;
+        }
+    }
+    throw new Error('unterminated statement at ' + from);
+}
+
+// Each column a SECURITY DEFINER function's body names
+// reads with the owner's rights: the functions, by column.
+function definerKeyholes(
+    schemaSrc: string, redacted: string[],
+): Map<string, string[]> {
+    const keyholes = new Map<string, string[]>();
+    const re = /CREATE (?:OR REPLACE )?FUNCTION\s+(\w+)/g;
+    for (const m of schemaSrc.matchAll(re)) {
+        const statement = schemaSrc.slice(
+            m.index, statementEnd(schemaSrc, m.index),
+        );
+        if (!/\bSECURITY DEFINER\b/.test(statement)) continue;
+        const fn = m[1]!;
+        const body = statement.replace(
+            /\$\{([^}]*)\}/g,
+            (_, ref: string) => {
+                if (!/^\w+$/.test(ref)) {
+                    throw new Error(
+                        'cannot resolve ${' + ref + '} in ' + fn,
+                    );
+                }
+                return resolveConstant(schemaSrc, ref);
+            },
+        );
+        for (const column of redacted) {
+            if (!identifier(column).test(body)) continue;
+            const fns = keyholes.get(column);
+            if (fns === undefined) keyholes.set(column, [fn]);
+            else fns.push(fn);
+        }
+    }
+    return keyholes;
+}
+
+interface Privilege {
+    at: number;
+    privileges: string;
+    objects: string;
+    roles: string[];
+}
+
+// Each `VERB privileges ON objects TO|FROM roles;` in src;
+// one that does not parse throws.
+function parsePrivileges(
+    src: string, verb: 'GRANT' | 'REVOKE',
+): Privilege[] {
+    const declared = [
+        ...src.matchAll(new RegExp('\\b' + verb + '\\b', 'g')),
+    ].length;
+    const re = new RegExp(
+        '\\b' + verb + '\\s+([^;]*?)\\s+ON\\s+([^;]*?)\\s+'
+            + (verb === 'GRANT' ? 'TO' : 'FROM')
+            + '\\s+([^;]*?);',
+        'g',
+    );
+    const out = [...src.matchAll(re)].map((m) => ({
+        at: m.index,
+        privileges: oneLine(m[1]!),
+        objects: oneLine(m[2]!),
+        roles: m[3]!.split(',').map(oneLine),
+    }));
+    if (out.length !== declared) {
+        throw new Error(
+            verb + ' parse count ' + out.length
+            + ' != ' + declared,
+        );
+    }
+    return out;
+}
+
+function onFencedTable(objects: string): boolean {
+    return /\bALL TABLES\b/.test(objects)
+        || objects.split(',').some((o) =>
+            o.trim().replace(/^TABLE\s+/, '') === FENCED_TABLE);
+}
+
+// fa_api's whole grant: INSERT on every column and SELECT
+// on the columns of one list in dbSrc, after a REVOKE ALL
+// from PUBLIC and fa_api. Returns that list and the REVOKE.
+function parseApiGrant(
+    dbSrc: string, schemaSrc: string,
+): { readable: string[]; revoke: Privilege } {
+    const revoke = parsePrivileges(schemaSrc, 'REVOKE').find(
+        (r) => r.privileges === 'ALL'
+            && onFencedTable(r.objects)
+            && r.roles.includes(PUBLIC_ROLE)
+            && r.roles.includes(API_ROLE),
+    );
+    if (revoke === undefined) {
+        throw new Error(
+            'missing: REVOKE ALL ON ' + FENCED_TABLE
+            + ' FROM ' + PUBLIC_ROLE + ', ' + API_ROLE,
+        );
+    }
+    let insert = false;
+    let readable: string[] | null = null;
+    const grants = parsePrivileges(schemaSrc, 'GRANT')
+        .filter((g) => onFencedTable(g.objects));
+    for (const grant of grants) {
+        for (const role of grant.roles) {
+            if (role !== API_ROLE) {
+                throw new Error(
+                    FENCED_TABLE + ' is granted to a role the'
+                    + ' picture does not know: ' + role,
+                );
+            }
+        }
+        if (grant.at < revoke.at) {
+            throw new Error(
+                'a GRANT on ' + FENCED_TABLE
+                + ' precedes its REVOKE ALL',
+            );
+        }
+        const list = splitTopLevel(grant.privileges, ',');
+        for (const privilege of list.map(oneLine)) {
+            const select = /^SELECT \(\$\{(\w+)\.join\(', '\)\}\)$/
+                .exec(privilege);
+            if (privilege === 'INSERT' && !insert) {
+                insert = true;
+            } else if (/^INSERT ?\(/.test(privilege)) {
+                throw new Error(
+                    'column-scoped INSERT on ' + FENCED_TABLE,
+                );
+            } else if (select !== null && readable === null) {
+                readable = parseColumnList(dbSrc, select[1]!);
+            } else {
+                throw new Error(
+                    'privilege the picture does not draw: '
+                    + privilege,
+                );
+            }
+        }
+    }
+    if (!insert) {
+        throw new Error(
+            'missing: GRANT INSERT ON ' + FENCED_TABLE
+            + ' TO ' + API_ROLE,
+        );
+    }
+    if (readable === null) {
+        throw new Error(
+            'missing: GRANT SELECT (columns) ON '
+            + FENCED_TABLE + ' TO ' + API_ROLE,
+        );
+    }
+    return { readable, revoke };
+}
+
+// The fenced table's policies, in source order, each for
+// fa_api and each captioned; a captioned one absent throws.
+function parsePolicies(schemaSrc: string): string[] {
+    const declared = [
+        ...schemaSrc.matchAll(/\bCREATE POLICY\b/g),
+    ].length;
+    const re = /CREATE POLICY (\w+) ON (\w+)\s+FOR \w+\s+TO (\w+)\s/g;
+    const parsed = [...schemaSrc.matchAll(re)];
+    if (parsed.length !== declared) {
+        throw new Error(
+            'CREATE POLICY parse count ' + parsed.length
+            + ' != ' + declared,
+        );
+    }
+    const names: string[] = [];
+    for (const m of parsed) {
+        if (m[2] !== FENCED_TABLE) continue;
+        if (m[3] !== API_ROLE) {
+            throw new Error(
+                'policy for a role the picture does not know: '
+                + m[3],
+            );
+        }
+        policyCaption(m[1]!);
+        names.push(m[1]!);
+    }
+    for (const name of Object.keys(POLICY_CAPTION)) {
+        if (!names.includes(name)) {
+            throw new Error('missing: CREATE POLICY ' + name);
+        }
+    }
+    return names;
+}
+
+function buildFence(
+    table: Table, dbSrc: string, schemaSrc: string,
+): Fence {
+    const owner = /SET LOCAL ROLE (\w+)/.exec(schemaSrc);
+    if (owner === null) {
+        throw new Error('missing: SET LOCAL ROLE');
+    }
+    const enable = 'ALTER TABLE ' + FENCED_TABLE
+        + ' ENABLE ROW LEVEL SECURITY';
+    if (!schemaSrc.includes(enable)) {
+        throw new Error('missing: ' + enable);
+    }
+    if (schemaSrc.includes('FORCE ROW LEVEL SECURITY')) {
+        throw new Error(
+            'FORCE ROW LEVEL SECURITY binds ' + owner[1]
+            + ', which the picture draws unbound',
+        );
+    }
+    const { readable, revoke } = parseApiGrant(
+        dbSrc, schemaSrc,
+    );
+    const columns = table.columns.map((c) => c.name);
+    const fenced = parseColumnList(dbSrc, FENCED_COLUMNS);
+    const listed = [...readable, ...fenced].sort();
+    if (listed.join() !== [...columns].sort().join()) {
+        throw new Error(
+            'readable and fenced columns are not the columns'
+            + ' of ' + FENCED_TABLE,
+        );
+    }
+    const redacted = columns.filter(
+        (c) => !readable.includes(c),
+    );
+    const keyholes = definerKeyholes(schemaSrc, redacted);
+    const policies = parsePolicies(schemaSrc);
+    return {
+        lanes: [
+            {
+                role: owner[1]!,
+                writeLabel: 'write',
+                readable: new Set(columns),
+                keyholes: new Map(),
+            },
+            {
+                role: API_ROLE,
+                writeLabel: 'insert',
+                readable: new Set(readable),
+                keyholes,
+            },
+        ],
+        keyholeFunctions: [
+            ...new Set([...keyholes.values()].flat()),
+        ],
+        lines: [
+            {
+                role: owner[1]!,
+                text: 'rows: every row; it owns the table, and'
+                    + ' row security is ENABLEd, not FORCEd',
+            },
+            {
+                role: API_ROLE,
+                text: 'rows: ' + policies.map(
+                    (p) => p + ' ' + policyCaption(p),
+                ).join('; '),
+            },
+            {
+                role: PUBLIC_ROLE,
+                text: 'and every other role: nothing; REVOKE ALL'
+                    + ' FROM ' + revoke.roles.join(', '),
+            },
+        ],
+    };
+}
+
 const HEADER_H = 26;
 const ROW_H = 28;
 const SIDECAR_ROW_H = 18;
@@ -527,9 +907,86 @@ const CONNECTOR_W = 28;
 const CHAR_W = 7;
 const NAME_PAD = 8;
 const KEYS_GAP = 16;
+const LANE_CELL_W = 28;
+const LANE_GAP = 12;
+const LANE_ROLE_GAP = 8;
+const LANE_RULE_INSET = 4;
+const LANE_CAPTION_H = 30;
+const LANE_ROLE_RISE = 16;
+const LANE_RIGHT_RISE = 4;
+const GRANT_R = 3;
+const REDACTION_W = 20;
+const REDACTION_H = 14;
+const FENCE_ROW_H = 20;
+const FENCE_LABEL_W = 64;
 
 function textW(s: string): number {
     return s.length * CHAR_W;
+}
+
+function lanesWidth(t: Table): number {
+    if (t.fence === null) return 0;
+    const n = t.fence.lanes.length;
+    return LANE_GAP + n * 2 * LANE_CELL_W
+        + (n - 1) * LANE_ROLE_GAP;
+}
+
+function captionHeight(t: Table): number {
+    return t.fence === null ? 0 : LANE_CAPTION_H;
+}
+
+interface LegendEntry {
+    key: string;
+    granted: boolean;
+    keyhole: boolean;
+    text: string;
+}
+
+function legendOf(fence: Fence): LegendEntry[] {
+    const entries: LegendEntry[] = [
+        {
+            key: 'granted',
+            granted: true,
+            keyhole: false,
+            text: 'granted: the role holds this right on the'
+                + ' column',
+        },
+        {
+            key: 'redacted',
+            granted: false,
+            keyhole: false,
+            text: 'redacted: the role cannot read the column',
+        },
+    ];
+    if (fence.keyholeFunctions.length > 0) {
+        entries.push({
+            key: 'keyhole',
+            granted: false,
+            keyhole: true,
+            text: 'keyhole: redacted, yet SECURITY DEFINER '
+                + fence.keyholeFunctions
+                    .map((f) => f + '()').join(', ')
+                + ' reads it narrowly',
+        });
+    }
+    return entries;
+}
+
+function fencePanelWidth(fence: Fence): number {
+    let textMax = 0;
+    for (const e of legendOf(fence)) {
+        textMax = Math.max(textMax, textW(e.text));
+    }
+    for (const line of fence.lines) {
+        textMax = Math.max(textMax, textW(line.text));
+    }
+    return TEXT_INSET_X + FENCE_LABEL_W + NAME_PAD
+        + textMax + TEXT_INSET_X;
+}
+
+function fencePanelHeight(fence: Fence): number {
+    const rows = legendOf(fence).length + fence.lines.length;
+    return HEADER_H + rows * FENCE_ROW_H;
 }
 
 function indexLeft(idx: IndexRow): string {
@@ -549,7 +1006,7 @@ function tableWidth(t: Table): number {
     const railsW = t.indexes.length * RAIL_W;
     return TEXT_INSET_X + SECONDARY_INDEX_W + nameW
         + TYPE_GAP + typeW + RAIL_PAD + railsW
-        + TEXT_INSET_X;
+        + lanesWidth(t) + TEXT_INSET_X;
 }
 
 function sidecarWidth(t: Table): number {
@@ -628,9 +1085,10 @@ function layout(
                 const h = tableHeight(t);
                 const sw = sidecarWidth(t);
                 const sh = sidecarHeight(t);
-                const slotH = Math.max(h, sh);
-                const tableY = y + (slotH - h) / 2;
-                const sidecarY = y + (slotH - sh) / 2;
+                const bodyY = y + captionHeight(t);
+                const bodyH = Math.max(h, sh);
+                const tableY = bodyY + (bodyH - h) / 2;
+                const sidecarY = bodyY + (bodyH - sh) / 2;
                 placed.set(t.name, {
                     table: t,
                     x,
@@ -642,7 +1100,7 @@ function layout(
                     sidecarW: sw,
                     sidecarH: sh,
                 });
-                y += slotH + ROW_GAP;
+                y = bodyY + bodyH + ROW_GAP;
             }
             bottom = Math.max(bottom, y - ROW_GAP);
             x += slotW + COL_GAP;
@@ -683,7 +1141,8 @@ function columnIndex(
 function renderBox(p: Placed, parts: string[]): void {
     const { table: t, x, y, w, h } = p;
     const railsW = t.indexes.length * RAIL_W;
-    const railsLeft = x + w - TEXT_INSET_X - railsW;
+    const railsLeft = x + w - TEXT_INSET_X - lanesWidth(t)
+        - railsW;
     const typeX = railsLeft - RAIL_PAD;
     const nameX = x + TEXT_INSET_X + SECONDARY_INDEX_W;
     const markX = x + TEXT_INSET_X;
@@ -724,6 +1183,133 @@ function renderBox(p: Placed, parts: string[]): void {
                 + `${indexFill(idx.name)}">◆</text>`,
             );
         });
+    });
+    if (t.fence !== null) {
+        renderLanes(p, t.fence, railsLeft + railsW, parts);
+    }
+    parts.push(`  </g>`);
+}
+
+// A granted right is a dot; a column the role cannot read
+// is a solid bar, as on a censored page, and a bar a
+// definer function opens is pierced by a keyhole.
+function markGlyph(
+    granted: boolean, keyhole: boolean,
+    cx: number, cy: number, indent: string,
+): string[] {
+    if (granted) {
+        return [
+            `${indent}<circle class="grant" cx="${cx}" `
+            + `cy="${cy}" r="${GRANT_R}" />`,
+        ];
+    }
+    const bar = `${indent}<rect class="redaction" `
+        + `x="${cx - REDACTION_W / 2}" `
+        + `y="${cy - REDACTION_H / 2}" width="${REDACTION_W}" `
+        + `height="${REDACTION_H}" rx="1" />`;
+    if (!keyhole) return [bar];
+    return [
+        bar,
+        `${indent}<circle class="keyhole" cx="${cx}" `
+        + `cy="${cy - 2}" r="2.5" />`,
+        `${indent}<path class="keyhole" `
+        + `d="M ${cx - 1.5} ${cy + 4.5} h 3 l -1 -5.5 h -1 z" />`,
+    ];
+}
+
+function renderCell(
+    lane: Lane, column: string, right: 'read' | 'write',
+    cx: number, cy: number, parts: string[],
+): void {
+    const granted = right === 'write'
+        || lane.readable.has(column);
+    const opened = right === 'read'
+        ? lane.keyholes.get(column) : undefined;
+    const keyholeAttr = opened === undefined
+        ? '' : ` data-keyhole="${opened.join(' ')}"`;
+    parts.push(
+        `    <g class="cell" data-role="${esc(lane.role)}" `
+        + `data-column="${column}" data-right="${right}" `
+        + `data-mark="${granted ? 'granted' : 'redacted'}"`
+        + `${keyholeAttr}>`,
+        ...markGlyph(
+            granted, opened !== undefined, cx, cy, '      ',
+        ),
+        '    </g>',
+    );
+}
+
+function renderLanes(
+    p: Placed, fence: Fence, railsRight: number,
+    parts: string[],
+): void {
+    const { table: t, y, h } = p;
+    fence.lanes.forEach((lane, li) => {
+        const left = railsRight + LANE_GAP
+            + li * (2 * LANE_CELL_W + LANE_ROLE_GAP);
+        const readX = left + LANE_CELL_W / 2;
+        const writeX = readX + LANE_CELL_W;
+        parts.push(
+            `    <path class="lane-rule" `
+            + `d="M ${left - LANE_RULE_INSET} `
+            + `${y + HEADER_H} V ${y + h}" />`,
+            `    <text class="lane-role" x="${left + LANE_CELL_W}" `
+            + `y="${y - LANE_ROLE_RISE}">${esc(lane.role)}</text>`,
+            `    <text class="lane-right" x="${readX}" `
+            + `y="${y - LANE_RIGHT_RISE}">read</text>`,
+            `    <text class="lane-right" x="${writeX}" `
+            + `y="${y - LANE_RIGHT_RISE}">`
+            + `${esc(lane.writeLabel)}</text>`,
+        );
+        t.columns.forEach((c, i) => {
+            const cy = rowMid(y, i);
+            renderCell(lane, c.name, 'read', readX, cy, parts);
+            renderCell(lane, c.name, 'write', writeX, cy, parts);
+        });
+    });
+}
+
+function renderFencePanel(
+    fence: Fence, x: number, y: number, w: number,
+    parts: string[],
+): void {
+    const h = fencePanelHeight(fence);
+    const markX = x + TEXT_INSET_X + LANE_CELL_W / 2;
+    const textX = x + TEXT_INSET_X + FENCE_LABEL_W + NAME_PAD;
+    const rowY = (i: number): number =>
+        y + HEADER_H + i * FENCE_ROW_H + FENCE_ROW_H / 2;
+    parts.push(
+        `  <g class="fence">`,
+        `    <rect class="sbox" x="${x}" y="${y}" `
+        + `width="${w}" height="${h}" rx="6" />`,
+        `    <rect class="shead" x="${x}" y="${y}" `
+        + `width="${w}" height="${HEADER_H}" rx="6" />`,
+        `    <text class="sthead" x="${x + TEXT_INSET_X}" `
+        + `y="${y + HEADER_BASELINE_Y}">fence</text>`,
+    );
+    const legend = legendOf(fence);
+    legend.forEach((e, i) => {
+        parts.push(
+            `    <g class="legend" data-legend="${e.key}">`,
+            ...markGlyph(
+                e.granted, e.keyhole, markX, rowY(i), '      ',
+            ),
+            `      <text class="fence-text" x="${textX}" `
+            + `y="${rowY(i)}">${esc(e.text)}</text>`,
+            '    </g>',
+        );
+    });
+    fence.lines.forEach((line, li) => {
+        const cy = rowY(legend.length + li);
+        parts.push(
+            `    <g class="fence-line" data-role="${esc(line.role)}">`,
+            `      <text class="fence-role" `
+            + `x="${x + TEXT_INSET_X}" y="${cy}">`
+            + `${esc(line.role)}</text>`,
+            `      <text class="fence-text" x="${textX}" `
+            + `y="${cy}">${esc(line.text)}</text>`,
+            '    </g>',
+        );
     });
     parts.push(`  </g>`);
 }
@@ -831,6 +1417,19 @@ const STYLE = [
     '        text-anchor: end; }',
     '      .slink { fill: none; stroke: hsl(217 34% 60%);',
     '        stroke-width: 1.5; }',
+    '      .lane-rule { fill: none; stroke: hsl(217 30% 88%);',
+    '        stroke-width: 1; }',
+    '      .lane-role { fill: hsl(217 45% 15%); font-size: 11px;',
+    '        font-weight: 700; text-anchor: middle; }',
+    '      .lane-right { fill: hsl(217 12% 55%); font-size: 9px;',
+    '        text-anchor: middle; }',
+    '      .grant { fill: hsl(217 36% 46%); }',
+    '      .redaction { fill: hsl(217 45% 12%); }',
+    '      .keyhole { fill: hsl(0 0% 100%); }',
+    '      .fence-role, .fence-text { font-size: 11px;',
+    '        fill: hsl(217 45% 15%);',
+    '        dominant-baseline: middle; }',
+    '      .fence-role { font-weight: 700; }',
     '    </style>',
 ];
 
@@ -844,7 +1443,7 @@ function buildModel(
     typesSrc: string,
     dbSrc: string,
     schemaSrc: string,
-): { tables: Table[]; fkEdges: FkEdge[] } {
+): { tables: Table[]; fkEdges: FkEdge[]; fence: Fence } {
     const tableNames = parseTableNames(dbSrc);
     const tableSet = new Set(tableNames);
     const stores = parseStores(dbSrc);
@@ -882,7 +1481,7 @@ function buildModel(
             tableSet.has(e.fromTable)
             && tableSet.has(e.toTable));
 
-    const tables = stores.map((s) => {
+    const tables: Table[] = stores.map((s) => {
         const fields = parseFields(typesSrc, s.entity);
         const colNames = new Set(
             fields.map((f) => f.name),
@@ -931,9 +1530,18 @@ function buildModel(
                 secondaryIndexes.get(s.table) ?? [],
             ),
             indexes,
+            fence: null,
         };
     });
-    return { tables, fkEdges };
+    const fenced = tables.find(
+        (t) => t.name === FENCED_TABLE,
+    );
+    if (fenced === undefined) {
+        throw new Error('no table: ' + FENCED_TABLE);
+    }
+    const fence = buildFence(fenced, dbSrc, schemaSrc);
+    fenced.fence = fence;
+    return { tables, fkEdges, fence };
 }
 
 function render(
@@ -941,10 +1549,18 @@ function render(
     dbSrc: string,
     schemaSrc: string,
 ): string {
-    const { tables, fkEdges } = buildModel(
+    const { tables, fkEdges, fence } = buildModel(
         typesSrc, dbSrc, schemaSrc,
     );
-    const { placed, width, height } = layout(tables);
+    const tablesLayout = layout(tables);
+    const { placed } = tablesLayout;
+    const fenceY = tablesLayout.height - PAD_Y + ROW_GAP;
+    const fenceW = Math.max(
+        fencePanelWidth(fence),
+        tablesLayout.width - PAD_LEFT - PAD_RIGHT,
+    );
+    const width = PAD_LEFT + fenceW + PAD_RIGHT;
+    const height = fenceY + fencePanelHeight(fence) + PAD_Y;
     const parts: string[] = [];
     parts.push(
         `<svg xmlns="http://www.w3.org/2000/svg" `
@@ -981,6 +1597,7 @@ function render(
             from, to, e.fromCol, e.toCol, parts,
         );
     }
+    renderFencePanel(fence, PAD_LEFT, fenceY, fenceW, parts);
     parts.push('</svg>', '');
     return parts.join('\n');
 }

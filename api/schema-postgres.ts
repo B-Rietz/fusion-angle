@@ -301,9 +301,9 @@ export const POSTGRES_SCHEMA =
 // fa_owner owns, whichever member login connected.
 export const POSTGRES_OWNER_ROLE = 'SET LOCAL ROLE fa_owner';
 
-// The cluster roles the product names. seed creates each
-// one absent, so a role is checked by name before its
-// CREATE runs.
+// The cluster roles seed creates, each only when absent,
+// so a role is checked by name before its CREATE runs.
+// fa_owner is the host step's to create.
 export const FA_ROLES: readonly {
     readonly name: string;
     readonly create: string;
