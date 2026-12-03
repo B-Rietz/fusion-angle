@@ -228,6 +228,11 @@
     gap: var(--space-2) var(--space-3);
     margin-bottom: var(--space-6);
 }
+/* A set width, not the whole row, so the sort and the
+    filters sit beside it. */
+.page-toolbar > .search-wrapper {
+    flex: 0 1 20rem;
+}
 
 /* A row the page's script fills with badges: it holds one
     badge's height from the first paint, so what sits below
