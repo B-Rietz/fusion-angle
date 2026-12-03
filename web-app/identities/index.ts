@@ -126,5 +126,7 @@ function openNamedOrFirst(
     if (id === null) return Promise.resolve();
     const opened = openIdentity(id);
     cards.markOpen();
-    return opened;
+    // A link to one lands on it, wherever the layout put
+    // its panel.
+    return listed ? opened.then(() => cards.showPanel()) : opened;
 }
