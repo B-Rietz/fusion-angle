@@ -11,6 +11,11 @@
     );
 }
 
+/* A card being dragged, alone or with its group. */
+[data-lifting] {
+    opacity: 0.4;
+}
+
 /* During a group, the open item looks selected only when it
     is in the group. */
 .list-detail-list[data-selecting] [aria-current="true"]:not(
