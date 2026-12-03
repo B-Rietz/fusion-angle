@@ -191,7 +191,7 @@ export class ProjectPresenter {
             ? formatSigned(projected)
             : DISPLAY_ABSENT;
         return html`
-    <div class="projected-impact-cell"
+    <div class="list-detail-row-aside projected-impact-cell"
         data-score-present="${hasScore}"
         data-score-value="${
             hasScore ? projected : ''

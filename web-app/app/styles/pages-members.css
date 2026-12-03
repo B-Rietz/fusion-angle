@@ -31,10 +31,7 @@
     background: hsl(var(--primary) / 0.1);
 }
 
-.member-section-header {
-    padding: 0.5rem 0.25rem;
-    letter-spacing: 0.05em;
-}
+
 
 .sidebar-member {
     cursor: pointer;
@@ -51,12 +48,6 @@
    muted and offers no edit affordance. */
 .member-row-former {
     color: hsl(var(--muted-foreground));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
 }
 
 /* The kind and membership pills: one of each group is

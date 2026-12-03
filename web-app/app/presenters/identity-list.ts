@@ -70,7 +70,7 @@ function buildRow(row: IdentityRosterRow): SafeHtml {
     return html`
         <div class="${
             'list-detail-row cursor-pointer'
-            + ' flex items-center gap-4'
+            + ' flex items-center gap-3'
         }"
             data-identity-id="${row.id}">
             ${
@@ -79,24 +79,20 @@ function buildRow(row: IdentityRosterRow): SafeHtml {
                     : buildServiceAvatar()
             }
             <div class="flex-fill min-w-0">
-                <p class="font-medium truncate">
+                <h3 class="list-detail-row-title truncate">
                     <a href="${
                         buildPageUrl(
                             'identities',
                             { id: row.id },
                         )
                     }">${name}</a>
-                </p>
-                <p class="${
-                    'text-xs text-muted truncate'
-                }">${sub}</p>
-            </div>
-            <div class="${
-                'flex flex-col items-end gap-2 ml-6'
-            }">
-                <span class="${
-                    'badge badge-secondary'
-                }">${KIND_LABEL[row.kind]}</span>
+                </h3>
+                <div class="list-detail-row-badges">
+                    <span class="${
+                        'badge badge-secondary text-xs'
+                    }">${KIND_LABEL[row.kind]}</span>
+                </div>
+                <p class="list-detail-row-meta truncate">${sub}</p>
             </div>
         </div>`;
 }

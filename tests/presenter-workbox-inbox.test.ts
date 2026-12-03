@@ -459,7 +459,9 @@ Deno.test('a row with no move on record is not marked', () => {
     );
     assertStringIncludes(out, 'data-level="normal"');
     assertStringIncludes(
-        out, '<span class="inbox-age text-sm text-muted">—</span>',
+        out,
+        '<span class="list-detail-row-aside inbox-age text-muted">'
+        + '—</span>',
     );
 });
 
