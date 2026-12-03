@@ -80,6 +80,23 @@
     color: hsl(var(--muted-foreground));
 }
 
+/* A row's badges and its line of detail share one line, so
+    the row is two lines tall and more rows show above the
+    fold. The name keeps a line of its own. */
+.list-detail-row
+    :has(> .list-detail-row-badges + .list-detail-row-meta) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-3);
+}
+
+.list-detail-row
+    :has(> .list-detail-row-badges + .list-detail-row-meta)
+    > :not(.list-detail-row-badges, .list-detail-row-meta) {
+    flex-basis: 100%;
+}
+
 /* The item's name, state, and buttons stay in view while the
     rest of it scrolls. Under the list the page scrolls, so
     the heading sticks below the page's header. */
