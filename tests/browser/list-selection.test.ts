@@ -283,3 +283,60 @@ Deno.test('Archive asks first, and Cancel runs nothing', async () => {
         assertStrictEquals(await ideaState(origin, second), 'archived');
     });
 });
+
+Deno.test('a searched list offers a group no moves', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        await putIdeaInState(origin, 'Zephyr one', 'active');
+        await putIdeaInState(origin, 'Zephyr two', 'active');
+        await openList(page, origin, 'ideas', IDEA);
+        await page.evaluate(
+            `(() => { const box = document`
+            + `.querySelector('#idea-search');`
+            + ` box.value = 'Zephyr';`
+            + ` box.dispatchEvent(new Event('input')); })()`,
+        );
+        await page.until(
+            `document.querySelectorAll('[${IDEA}]').length === 2`,
+            'the search narrows the list',
+        );
+        const found = await page.evaluate<string[]>(orderOf(IDEA));
+        await clickCard(page, IDEA, found[0]!);
+        await clickCard(page, IDEA, found[1]!, SHIFT);
+        await page.until(`${BAR_TEXT} !== null`, 'the bar shows');
+        assertStrictEquals(
+            await page.evaluate<number>(
+                `document.querySelectorAll(`
+                + `'${BAR} [data-selection-move]').length`,
+            ),
+            0,
+        );
+    });
+});
+
+Deno.test(
+    'two Shift-clicks select a range where nothing is open',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const attribute = 'data-objective-id';
+            await page.navigate(
+                registryUrl(origin.baseUrl, 'organization'),
+            );
+            await page.ready('organization');
+            await page.waitFor(`[${attribute}] .drag-handle`);
+            const order = await page.evaluate<string[]>(
+                orderOf(attribute),
+            );
+            const text = (id: string) =>
+                `[${attribute}="${id}"] .objective-text`;
+            for (const id of [order[0]!, order[1]!]) {
+                const at = await page.center(text(id));
+                await page.press(at, SHIFT);
+                await page.release(at, SHIFT);
+            }
+            assertEquals(
+                await page.evaluate<string[]>(selectedOf(attribute)),
+                order.slice(0, 2),
+            );
+        });
+    },
+);
