@@ -343,7 +343,7 @@ function buildPersonalInfoCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display'
+                'text-lg font-display'
                 + ' font-semibold mb-4'
             }">Personal Information</h3>
             ${body}
@@ -476,7 +476,7 @@ function buildStrengthsCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display font-semibold'
+                'text-lg font-display font-semibold'
                 + ' mb-4 flex items-center gap-2'
             }">${
                 iconStar(ICON_SIZE.xl, 'text-primary')

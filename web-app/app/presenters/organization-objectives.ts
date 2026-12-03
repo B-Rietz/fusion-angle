@@ -51,7 +51,7 @@ export class OrganizationObjectivesPresenter {
                 + ' justify-between mb-4'
             }">
                 <h3 class="${
-                    'font-display'
+                    'text-lg font-display'
                     + ' font-semibold'
                     + ' flex items-center gap-2'
                 }">Objectives</h3>

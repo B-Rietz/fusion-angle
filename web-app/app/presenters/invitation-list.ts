@@ -246,7 +246,7 @@ export class SentInvitationsPresenter {
                     + ' flex-wrap gap-2'
                 }">
                     <h3 class="${
-                        'font-display'
+                        'text-lg font-display'
                         + ' font-semibold'
                         + ' flex items-center gap-2'
                     }">Sent invitations</h3>

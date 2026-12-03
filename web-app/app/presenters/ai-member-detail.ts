@@ -316,7 +316,7 @@ function buildIdentityCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display'
+                'text-lg font-display'
                 + ' font-semibold mb-4'
             }">AI Member</h3>
             ${body}

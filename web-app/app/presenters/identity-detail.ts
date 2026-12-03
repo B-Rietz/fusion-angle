@@ -119,7 +119,7 @@ function buildPersonalInfoCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display font-semibold mb-4'
+                'text-lg font-display font-semibold mb-4'
             }">Personal Information</h3>
             <div class="${
                 'flex items-start gap-6 mb-6'
@@ -185,7 +185,7 @@ function buildRegistrationCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display font-semibold mb-4'
+                'text-lg font-display font-semibold mb-4'
             }">Client registration</h3>
             ${
                 registration.registered
@@ -213,7 +213,7 @@ function buildLinksCard(
     return html`
         <div class="card p-6">
             <h3 class="${
-                'font-display font-semibold mb-4'
+                'text-lg font-display font-semibold mb-4'
             }">Connections</h3>
             <div class="flex flex-col gap-3">
                 <button
