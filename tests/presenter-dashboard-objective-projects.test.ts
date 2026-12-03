@@ -222,3 +222,15 @@ Deno.test(
         ));
     },
 );
+
+Deno.test(
+    'a baseline with no actual keeps its tick and its score',
+    () => {
+        const html = card('Raise income', [
+            row('p-c', 'Gamma', 25, undefined, []),
+        ]);
+        assert(html.includes('gauge-goal-mark'));
+        assert(html.includes('Not scored yet'));
+        assert(html.includes('baseline score +25'));
+    },
+);

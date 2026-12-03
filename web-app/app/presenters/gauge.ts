@@ -480,11 +480,43 @@ const VERDICT_ARROW: Record<GaugeStatus, Record<'up' | 'down', string>> = {
     error: { up: '↑', down: '↓' },
 };
 
+// A baseline with nothing measured against it yet: its
+// tick on an unfilled gauge.
+function unmeasuredGoalRow(
+    baseline: number,
+    elementId: string,
+): GoalRow {
+    const base = formatSigned(Math.round(baseline));
+    const scale = goalScale(baseline, baseline);
+    return {
+        gauge: html`
+            <svg class="gauge-goal gauge-goal-row"
+                viewBox="${GOAL_VIEWBOX}"
+                role="img"
+                aria-label="${'Not scored yet, baseline ' + base}">
+            ${buildGoalZones(
+                baseline, 'higher', scale, elementId,
+            )}
+            ${buildGoalMark(baseline, scale)}
+            </svg>`,
+        words: html`
+            <span class="score-row-words">
+                <span class="text-muted">Not scored yet</span>
+                <span class="text-muted">${
+                    'baseline score ' + base
+                }</span>
+            </span>`,
+    };
+}
+
 export function buildGoalRow(
     actual: number | undefined,
     baseline: number | undefined,
     elementId: string,
 ): GoalRow {
+    if (actual === undefined && baseline !== undefined) {
+        return unmeasuredGoalRow(baseline, elementId);
+    }
     if (actual === undefined || baseline === undefined) {
         return {
             gauge: html`
