@@ -8,7 +8,7 @@ import type {
 // The badge vocabulary for entity states: what each state is
 // called on screen and which design-system badge class it
 // wears. Presentation truth lives beside the presenters that
-// render it; the schema of record (api/types.ts) keeps only
+// render it; the schema of record (shared/types.ts) keeps only
 // the state alphabets.
 export interface StatusDisplay {
     label: string;

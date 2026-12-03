@@ -25,7 +25,7 @@ if (Deno.args.includes('--check')) {
     if (current !== svg) {
         Deno.stderr.writeSync(enc.encode(
             'SCHEMA.svg is stale — run '
-            + './generate-schema-svg\n',
+            + './bin/generate-schema-svg\n',
         ));
         Deno.exit(1);
     }
