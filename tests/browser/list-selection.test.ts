@@ -1,4 +1,6 @@
-import { assert, assertEquals, assertStrictEquals } from '@std/assert';
+import {
+    assert, assertEquals, assertStrictEquals, assertStringIncludes,
+} from '@std/assert';
 import { handleRequest } from '../../api/api.ts';
 import { STARK_ORGANIZATION } from
     '../../api/mock-data/seed-constants.ts';
@@ -264,6 +266,12 @@ Deno.test('Archive asks first, and Cancel runs nothing', async () => {
         await page.until(
             `document.querySelector('${dialog}').open`, 'it asks',
         );
+        assertStringIncludes(
+            await page.evaluate<string>(
+                `document.querySelector('${dialog}').textContent`,
+            ),
+            'restored from the app',
+        );
         await page.click(`${dialog} [data-dialog-cancel]`);
         await page.until(
             `!document.querySelector('${dialog}').open`, 'it closes',
@@ -336,6 +344,56 @@ Deno.test(
             assertEquals(
                 await page.evaluate<string[]>(selectedOf(attribute)),
                 order.slice(0, 2),
+            );
+        });
+    },
+);
+
+// An objective no project has scored leaves every one
+// unready.
+async function addObjective(origin: Origin): Promise<void> {
+    const id = generateIdentifier();
+    const res = await handleRequest(origin.db, apiRequest({
+        method: 'POST',
+        path: `/organizations/${STARK_ORGANIZATION}/objectives/`,
+        token: await adminToken(),
+        body: {
+            id,
+            objective: { position: 99 },
+            revisionId: generateIdentifier(),
+            revision: {
+                objective_id: id,
+                name: 'Unscored',
+                description: 'd',
+                member_id: 'XXZruirZyAOoRpNxaDnpSA',
+                at: '2026-05-14T00:00:00.000000Z',
+            },
+            initialState: 'active',
+        },
+    }));
+    assertStrictEquals(res.status, 201);
+}
+
+Deno.test(
+    'a project not ready is passed over, and the toast says why',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await addObjective(origin);
+            const order = await openList(
+                page, origin, 'projects', PROJECT,
+            );
+            await clickCard(page, PROJECT, order[0]!);
+            await clickCard(page, PROJECT, order[3]!, SHIFT);
+            await clickBar(page, '[data-selection-action="approve"]');
+            await page.click(
+                '#list-selection-confirm-dialog'
+                + ' [data-selection-confirm]',
+            );
+            await page.until(
+                `[...document.querySelectorAll('.toast')]`
+                + `.some(t => /Approved 0 of \\d+ projects?; skipped`
+                + `.*no baseline score/s.test(t.textContent))`,
+                'the unready project is named',
             );
         });
     },
