@@ -1,9 +1,9 @@
 // Derive SCHEMA.svg from the schema of record:
 // api/db.ts (DbStores + TABLE_NAMES + TABLE_INDEXES),
-// api/types.ts (entity fields = columns), and
+// shared/types.ts (entity fields = columns), and
 // api/schema-postgres.ts (PRIMARY KEY, CREATE INDEX,
 // FOREIGN KEY). The schema is the source; this emits
-// the picture. Run via ./generate-schema-svg [--check].
+// the picture. Run via ./bin/generate-schema-svg [--check].
 //
 // Deterministic — no clocks, no randomness, stable
 // ordering — so `--check` can gate staleness.
