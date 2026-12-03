@@ -97,13 +97,13 @@ function buildTitleSection(
             'flex flex-wrap items-center'
             + ' gap-3 mb-2'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl'
                 + ' font-display'
                 + ' font-bold'
             }">
                 ${member.nameText()}
-            </h1>
+            </h2>
             <span class="${
                 'badge badge-default'
                 + ' text-xs'

@@ -510,7 +510,7 @@ export class RecordDetailPresenter {
             }">
                 <div class="min-w-0">
                     <h2 class="${
-                        'text-2xl'
+                        'text-xl'
                         + ' font-display'
                         + ' font-bold'
                     }">${

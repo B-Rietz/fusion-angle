@@ -69,7 +69,7 @@ export function buildFlowPanel(v: FlowPanelView): SafeHtml {
         + ' justify-between gap-4 mb-6'
     }">
         <div class="min-w-0 flex flex-col gap-2">
-            <h2 class="text-2xl font-display font-bold">${
+            <h2 class="text-xl font-display font-bold">${
                 v.name
             }</h2>
             <div class="${

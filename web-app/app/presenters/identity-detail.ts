@@ -86,11 +86,11 @@ function buildTitleSection(
         <div class="${
             'flex flex-wrap items-center gap-3'
         }">
-            <h1 class="${
+            <h2 class="${
                 'text-xl font-display font-bold'
             }">
                 ${name}
-            </h1>
+            </h2>
             <span class="badge badge-secondary text-xs">
                 ${KIND_LABEL[kind]}
             </span>
