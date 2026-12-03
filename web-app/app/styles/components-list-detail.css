@@ -278,7 +278,8 @@
 /* A detail card's views, the shown one underlined. */
 .list-detail-tabs {
     display: flex;
-    gap: var(--space-6);
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
     margin-bottom: var(--space-4);
     border-bottom: 1px solid hsl(var(--border));
 }
