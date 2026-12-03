@@ -2,7 +2,7 @@ import { assertEquals } from '@std/assert';
 import { walkSync } from '@std/fs';
 import { statementText } from '../api/ledger-statement-sql.ts';
 
-// Item 0e (shipped): every environment name this repository
+// The fa_ names (shipped): every environment name this repository
 // owns starts FA_, every Postgres name it creates starts
 // fa_, and every compose project it starts is fa or fa-*.
 // The spec is docs/superpowers/specs/fa-prefix-design.md

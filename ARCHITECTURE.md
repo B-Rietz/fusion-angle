@@ -65,7 +65,9 @@ refuses a legacy table (`pairs`, `requests`,
 present; wipe with ./bin/postgres-wipe`, a
 missing ledger root with `ledger root absent;
 seed with ./bin/postgres-seed`, and a serving
-login that holds a right item 0f fences with
+login that holds a right the ledger fence
+(`docs/superpowers/specs/ledger-fence-design.md`)
+withholds, with
 `serving login holds …`, naming each. One
 mint process — do not run two replicas.
 `./bin/develop` is the edit session, not a
@@ -877,9 +879,10 @@ The workbox inbox is personal. `buildInboxItems` in
 member id and splits heads into available-to-me,
 claimed-by-me, and archived-by-me. Another member's
 live claim is omitted. Another member's archive is
-omitted. Item 11's processes rewrite keeps
-all-see-all as the default; item 11a is the
-assigned pool (current node `memberIds`).
+omitted. TODO.md's "Processes" rewrite keeps
+all-see-all as the default; its "Assigned
+workbox pool" is the assigned pool (current
+node `memberIds`).
 
 ## Conventions
 

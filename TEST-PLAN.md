@@ -1431,9 +1431,11 @@ the second organization.
        tests/adapters-flow-mutations.test.ts 'putFlow
        persists every FlowSaveShape field' (decides a
        flow save survives a fresh read, checked here by
-       the flow's own name and node/edge counts — not a
-       node's own name, which no test asserts
-       post-reread; see Unpinned but pinnable);
+       the flow's own name and node/edge counts);
+       tests/flow-designer-open.test.ts 'with Auto
+       Layout off, boot paints the positions the
+       designer left (F30)' (decides a node's own name
+       survives a save and reread);
        exploratory — the live debounced canvas-label
        update and the 800ms debounce timing
 - [ ] **AA30** Double-click the edge between start and
@@ -1648,9 +1650,11 @@ the second organization.
        touches); tests/adapters-flow-mutations.test.ts
        'putFlow persists every FlowSaveShape field'
        (decides a flow save survives a fresh read,
-       checked here by node/edge counts — no test
-       asserts a node's own name after a save+reread;
-       see Unpinned but pinnable); exploratory — the
+       checked here by node/edge counts);
+       tests/flow-designer-open.test.ts 'with Auto
+       Layout off, boot paints the positions the
+       designer left (F30)' (decides a node's own name
+       survives a save and reread); exploratory — the
        live navigate-away/return cycle
 - [ ] **AA41** Edit human member: navigate to Jordan
   Rivera's (AA5) detail page, click Edit, change phone
@@ -5336,7 +5340,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   id and submit it. PASS: it shows in available-to-me,
   and the box empties rather than reopen it. The roster
   decides only where the box goes: the lists still show
-  every unclaimed work order (TODO.md item 11a).
+  every unclaimed work order (TODO.md, "Assigned
+  workbox pool").
   Pin: tests/workbox-next.test.ts 'a step whose roster
        lists me is mine'; tests/workbox-next.test.ts 'an
        archive node is never mine';
@@ -5625,8 +5630,8 @@ gesture pans instead of dragging, marquee-ing, or connecting.
 The inbox is personal. Available-to-me is the org pool
 (every unclaimed or released active work order, any
 node). Assigned-pool (current node `memberIds`) is
-TODO.md item 11a. Item 11's processes rewrite keeps
-all-see-all as the default.
+TODO.md's "Assigned workbox pool". TODO.md's
+"Processes" rewrite keeps all-see-all as the default.
 
 - [ ] **WB20** As the demo user, navigate to `workbox/`.
   PASS: the left box lists this member's live claims
@@ -6765,8 +6770,9 @@ FSM, unlike `flows/detail`).
        both fix it to `firstProviderModel().id` in both
        the seed and the update call), so it decides
        nothing about this case's entire PASS line — a
-       Model change persisting. See Unpinned but
-       pinnable
+       Model change persisting, which
+       tests/api-ai-agents.test.ts 'an AI PUT rewrites
+       the four fields; GET returns them' decides
 
 ### Identities (list & detail) (`identities/`, `identities/detail.html`)
 

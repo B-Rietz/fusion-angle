@@ -5,7 +5,8 @@ import type { InboxSection } from
 
 // Where the work order box goes after a transition. The
 // roster decides only this; the lists still show the
-// organization's whole pool (TODO.md item 11a).
+// organization's whole pool (TODO.md, "Assigned workbox
+// pool").
 
 // The node the work order now sits at is a step I can do:
 // not an archive node, and its roster names me. A head

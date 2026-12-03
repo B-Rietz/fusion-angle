@@ -1143,8 +1143,7 @@ export interface FlowEdgeEntity {
 // node-relationship ledgers: a union is 'added', its
 // dissolution a NEW 'removed' row — never a splice. Current
 // state derives via latestByKey keeping the latest 'added'; a
-// same-`at` tie fails closed ('removed' outranks 'added',
-// mirroring role_grants' revoke-beats-grant).
+// same-`at` tie fails closed ('removed' outranks 'added').
 export type FlowNodeRelationAction = 'added' | 'removed';
 
 // node↔member as its own relation with a moment of union — a
