@@ -1,9 +1,13 @@
 /* Flows: the list beside the open flow, and its drawing. */
 
 /* The drawing is read-only: it fills its box and passes the
-    pointer through, so the page scrolls over it. */
+    pointer through, so the page scrolls over it. Until it is
+    drawn the box stands at its tallest; drawn, it takes the
+    drawing's shape, no taller than that. */
 .flow-preview {
-    height: max(22rem, 55vh);
+    --flow-preview-cap: max(22rem, 55vh);
+    height: var(--flow-preview-cap);
+    max-height: var(--flow-preview-cap);
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     overflow: hidden;
@@ -37,7 +41,7 @@
     heading's. */
 @media (min-width: 1024px) {
     .flow-preview {
-        height: max(
+        --flow-preview-cap: max(
             22rem,
             calc(
                 100vh - var(--height-top-header)
@@ -49,6 +53,11 @@
 
 @media (max-width: 767px) {
     .flow-preview {
-        height: 20rem;
+        --flow-preview-cap: 20rem;
     }
+}
+
+.flow-preview[data-fitted] {
+    height: auto;
+    aspect-ratio: var(--flow-preview-aspect);
 }

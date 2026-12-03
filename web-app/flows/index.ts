@@ -271,9 +271,13 @@ function paintPreview(): void {
     const host = panelEl?.querySelector<HTMLElement>(
         '.flow-preview-canvas',
     );
-    if (!graph || !host) return;
+    const preview = host?.parentElement;
+    if (!graph || !host || !preview) return;
+    // Laid out for the box's tallest, not its current, height:
+    // the box takes the drawing's shape, so a layout read
+    // from its height would redraw each time it settles.
     const w = host.clientWidth;
-    const h = host.clientHeight;
+    const h = parseFloat(getComputedStyle(preview).maxHeight);
     if (w <= 0 || h <= 0) return;
     const arranged = arrangeFlow(
         graph, { kind: 'measured', w, h },
@@ -299,12 +303,15 @@ function paintPreview(): void {
         arranged.edgeWaypoints,
         '',
     ));
-    fitToDrawing(host);
+    fitToDrawing(host, preview);
 }
 
 // Widen the view to what was actually drawn — loop-backs
-// and labels can reach past the states' box.
-function fitToDrawing(host: HTMLElement): void {
+// and labels can reach past the states' box — and give the
+// box the drawing's shape, so no band of it stays empty.
+function fitToDrawing(
+    host: HTMLElement, preview: HTMLElement,
+): void {
     const svg = host.querySelector('svg');
     const content = host.querySelector('.flow-content');
     if (
@@ -313,12 +320,18 @@ function fitToDrawing(host: HTMLElement): void {
     ) return;
     const b = content.getBBox();
     if (b.width <= 0 || b.height <= 0) return;
+    const width = b.width + PREVIEW_MARGIN;
+    const height = b.height + PREVIEW_MARGIN;
     svg.setAttribute('viewBox', [
         b.x - PREVIEW_MARGIN / 2,
         b.y - PREVIEW_MARGIN / 2,
-        b.width + PREVIEW_MARGIN,
-        b.height + PREVIEW_MARGIN,
+        width,
+        height,
     ].join(' '));
+    preview.style.setProperty(
+        '--flow-preview-aspect', `${width} / ${height}`,
+    );
+    preview.dataset.fitted = '';
 }
 
 // A Statistics button, on a card or in the panel, goes to
