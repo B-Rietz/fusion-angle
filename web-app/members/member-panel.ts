@@ -1,6 +1,9 @@
 import {
-    createElement, isFormField,
+    createElement,
+    isFormField,
+    $required,
 } from '../app/dom.ts';
+import { setHtml } from '../app/safe-html.ts';
 import { repaintPanel } from '../app/card-picker.ts';
 import {
     HumanMemberDetailPresenter,
@@ -29,6 +32,7 @@ import { reportFault } from '../app/error-helpers.ts';
 import {
     buildSkeleton,
     loadInto,
+    buildErrorState,
 } from '../app/loading-states.ts';
 import { navigateTo } from '../app/navigation.ts';
 import { trimStrings } from '../app/format.ts';
@@ -273,10 +277,10 @@ export async function openMember(id: string): Promise<void> {
         onData: ({ member, adminSeatIds }) => {
             // A later pick has opened another member.
             if (pageContainer !== next) return;
-            // Removed since the list was drawn: the list's
-            // next read drops its row.
+            // Removed since the list was drawn: say so, and
+            // offer the list as it now stands.
             if (!member) {
-                next.replaceChildren();
+                showMemberGone(next);
                 return;
             }
             removal = seatRemovalOf(
@@ -286,6 +290,15 @@ export async function openMember(id: string): Promise<void> {
             buildPresenter().renderShell(next);
         },
     }));
+}
+
+function showMemberGone(at: HTMLElement): void {
+    setHtml(at, buildErrorState(
+        'That member is no longer here.', 'Reload the list',
+    ));
+    $required('[data-retry-btn]', at).addEventListener(
+        'click', () => navigateTo('members'),
+    );
 }
 
 export function reduceSave(
