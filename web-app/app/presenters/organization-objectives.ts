@@ -115,7 +115,7 @@ export class OrganizationObjectivesPresenter {
         }
         const date = this.#archivedAt.get(o.id);
         return html`
-            <li class="objective-list-item"
+            <li class="objective-list-item list-detail-row"
                 data-objective-id="${o.id}"
                 data-position="${o.position}"
                 data-archived="${isArchived}">

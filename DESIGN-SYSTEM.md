@@ -171,7 +171,9 @@ state takes the row and no panel shows'.
 filters stay put, and the list and the panel each scroll on
 their own down to the window's bottom. The panel sits in a
 bordered box; the list's rows sit on the page, unfilled. No
-scrollbar is drawn, there or anywhere. Nothing waits below
+scrollbar is drawn, there or anywhere. The Organization's
+objectives and sent invitations are lists too: each row is
+a `.list-detail-row`, and no card is drawn around them. Nothing waits below
 the fold. A shorter window, or
 a panel under the list, keeps one scrolling page, and the
 panel's heading sticks below the page's header. The
@@ -181,8 +183,9 @@ panel's heading, and any tabs, hold still; only
 Pin: tests/browser/list-fit.test.ts 'in a tall window the
 list and the panel scroll on their own, and nothing waits
 below the fold', 'the list takes no fill and neither side
-draws a scrollbar' and 'in a short window the page
-scrolls';
+draws a scrollbar', 'in a short window the page scrolls',
+and 'the other lists draw outlined rows with no card around
+them';
 tests/browser/flows.test.ts 'beside the list the drawing
 runs to the panel\'s bottom, one size for every flow;
 stacked, the heading stays in view'.
