@@ -201,11 +201,15 @@ export class ListSelection<T> {
         document.addEventListener('click', (e) => {
             this.#onClickAway(e);
         }, { signal });
+        // Captured, so one Escape leaves one thing: the group
+        // first, and an edit open in the panel on the next.
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape' || !this.#isGroup()) return;
             if (isDialogOpen()) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
             this.clear();
-        }, { signal });
+        }, { capture: true, signal });
         root.addEventListener('click', (e) => {
             this.#onBarClick(e);
         }, { signal });
