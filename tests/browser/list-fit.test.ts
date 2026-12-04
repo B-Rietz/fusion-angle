@@ -27,6 +27,14 @@ const NO_SCROLLBARS = `['html', '.list-detail-list',`
     + ` '.list-detail-panel'].every(s => getComputedStyle(`
     + `document.querySelector(s)).scrollbarWidth === 'none')`;
 
+// Each list's card, and one of its rows.
+const OTHER_LISTS = [
+    ['organization', '#objectives-box > .card',
+        '.objective-list-item'],
+    ['organization', '#sent-invitations-box > .card',
+        '#sent-invitations-list > [data-invitation-id]'],
+] as const;
+
 async function openProjectsAt(
     page: Page, origin: Origin, height: number,
 ): Promise<void> {
@@ -67,3 +75,28 @@ Deno.test('in a short window the page scrolls', async () => {
         assert(!await page.evaluate<boolean>(LIST_SCROLLS));
     });
 });
+
+Deno.test(
+    'the other lists draw outlined rows with no card around'
+    + ' them',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            for (const [key, card, row] of OTHER_LISTS) {
+                await page.navigate(registryUrl(origin.baseUrl, key));
+                await page.ready(key);
+                await page.waitFor(row);
+                assert(await page.evaluate<boolean>(
+                    `(() => { const style = (s) => getComputedStyle(`
+                    + `document.querySelector(s));`
+                    + ` const c = style(${JSON.stringify(card)});`
+                    + ` const r = style(${JSON.stringify(row)});`
+                    + ` return c.borderTopWidth === '0px'`
+                    + ` && c.backgroundColor === 'rgba(0, 0, 0, 0)'`
+                    + ` && r.borderTopWidth === '1px'`
+                    + ` && r.backgroundColor === 'rgba(0, 0, 0, 0)';`
+                    + ` })()`,
+                ), card);
+            }
+        });
+    },
+);

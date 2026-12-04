@@ -2,14 +2,11 @@
 
 /* Objective list item — used by Organization
     Objectives box */
-.objective-list-item {
+.objective-list-item.list-detail-row {
     display: flex;
     align-items: flex-start;
     gap: 0.8em;
-    padding: 0.6em;
-    border-radius: 6px;
-    background: hsl(var(--muted) / 0.05);
-    margin-bottom: 0.4em;
+    margin-bottom: var(--space-2);
 }
 
 .objective-list-item .drag-handle {
