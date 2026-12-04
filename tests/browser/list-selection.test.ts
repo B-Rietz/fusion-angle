@@ -165,6 +165,21 @@ Deno.test('Shift with an arrow key extends the selection', async () => {
     });
 });
 
+Deno.test('Shift with an arrow key extends after a Cmd-click',
+async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const order = await openList(page, origin, 'ideas', IDEA);
+        await clickCard(page, IDEA, order[0]!);
+        await clickCard(page, IDEA, order[2]!, SHIFT);
+        await clickCard(page, IDEA, order[1]!, META);
+        await page.key('ArrowDown', SHIFT);
+        assertEquals(
+            await page.evaluate<string[]>(selectedOf(IDEA)),
+            order.slice(0, 3),
+        );
+    });
+});
+
 Deno.test('a click off the list clears the group', async () => {
     await withAdminPage(browser.get(), async (page, origin) => {
         const order = await openList(page, origin, 'ideas', IDEA);
