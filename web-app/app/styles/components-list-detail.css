@@ -290,9 +290,9 @@
         max-height: none;
     }
 
-    /* The list and the panel each sit in a bordered box. The
-        border is a ring, so it takes no room. */
-    .list-detail-list,
+    /* The panel sits in a bordered box; the list's rows sit
+        on the page. The border is a ring, so it takes no
+        room. */
     .list-detail-panel {
         background-color: hsl(var(--card));
         border-radius: var(--radius-lg);
@@ -301,8 +301,10 @@
             var(--shadow-card);
     }
 
-    .list-detail-list {
-        padding: var(--space-2);
+    /* The scrolling list would cut a ring drawn outside a
+        row, so a row draws its focus ring inside. */
+    .list-detail-list .list-detail-row:focus-visible {
+        outline-offset: calc(-1 * var(--focus-ring-width));
     }
 
     /* The heading takes the box's top padding, so it sticks
@@ -390,9 +392,9 @@
         max-height: none;
     }
 
-    /* The list and the panel each sit in a bordered box. The
-        border is a ring, so it takes no room. */
-    .list-detail-from-md > .list-detail-list,
+    /* The panel sits in a bordered box; the list's rows sit
+        on the page. The border is a ring, so it takes no
+        room. */
     .list-detail-from-md > .list-detail-panel {
         background-color: hsl(var(--card));
         border-radius: var(--radius-lg);
@@ -401,8 +403,10 @@
             var(--shadow-card);
     }
 
-    .list-detail-from-md > .list-detail-list {
-        padding: var(--space-2);
+    /* The scrolling list would cut a ring drawn outside a
+        row, so a row draws its focus ring inside. */
+    .list-detail-from-md > .list-detail-list .list-detail-row:focus-visible {
+        outline-offset: calc(-1 * var(--focus-ring-width));
     }
 
     .list-detail-from-md > .list-detail-panel {
