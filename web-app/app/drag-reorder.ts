@@ -28,6 +28,8 @@ type CardRect = {
 // them moves as one block. idx counts the cards that stay.
 export type DragGroup = {
     readonly group: () => readonly string[];
+    // While a group saves, no card moves.
+    readonly busy: () => boolean;
     readonly moveGroup: (
         ids: readonly string[],
         idx: number,
@@ -209,6 +211,7 @@ export function initDragReorder(
                 );
             }
             e.preventDefault();
+            if (grouping.busy()) return;
             card.setPointerCapture(
                 e.pointerId,
             );
@@ -373,6 +376,7 @@ export function initDragReorder(
                 );
             if (!card) return;
             e.preventDefault();
+            if (grouping.busy()) return;
             const items = cards();
             const idx = items.indexOf(card);
             const isUp =

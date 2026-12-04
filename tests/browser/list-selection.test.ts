@@ -14,6 +14,7 @@ import {
     stays,
     useBrowser,
     withAdminPage,
+    withHeldRequests,
     type Origin,
     type Page,
 } from './fixtures.ts';
@@ -467,5 +468,33 @@ Deno.test('Escape ends a group and leaves an open edit', async () => {
         assert(await page.evaluate<boolean>(
             `!!document.querySelector('#project-edit-description')`,
         ));
+    });
+});
+
+Deno.test('a drag waits while a group is still saving', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const order = await openList(page, origin, 'projects', PROJECT);
+        await clickCard(page, PROJECT, order[0]!);
+        await clickCard(page, PROJECT, order[1]!, SHIFT);
+        await withHeldRequests(
+            page, '*/projects/*',
+            (request) => request.method !== 'GET',
+            async (hold) => {
+                await clickBar(page, '[data-selection-move="bottom"]');
+                const first = await hold.next();
+                await page.drag(
+                    await page.center(
+                        `[${PROJECT}="${order[0]}"] .drag-handle`,
+                    ),
+                    await page.center(
+                        `[${PROJECT}="${order[3]}"] .drag-handle`,
+                    ),
+                );
+                await stays(page, '1', STAY_MS);
+                assertStrictEquals(hold.heldCount(), 0);
+                await hold.release(first);
+                await hold.release(await hold.next());
+            },
+        );
     });
 });
