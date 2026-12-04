@@ -474,8 +474,6 @@ function onKindChipClick(e: Event): void {
     rerenderMembers();
 }
 
-
-
 function bindAddMemberDialog(): void {
     $required('#add-member-submit', document)
         .addEventListener(
