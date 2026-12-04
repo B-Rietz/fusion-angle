@@ -141,23 +141,42 @@
     }
 }
 
-.metric-cell {
-    padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background: hsl(var(--muted) / 0.3);
-    border: 1px solid hsl(var(--border));
+/* The open project's figures: no boxes, so all three and
+    the schedule show without scrolling. */
+.metric-cell-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    color: hsl(var(--muted-foreground));
 }
 
-.metric-cell-row-divider {
-    padding-top: var(--space-2);
-    border-top: 1px solid
-        hsl(var(--border));
+.metric-cell-actual {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
 }
 
-.summary-stat-cell {
-    padding: var(--space-3);
-    border-radius: var(--radius);
-    background: hsl(var(--muted) / 0.5);
+.metric-cell-plan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.project-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid hsl(var(--border));
+}
+
+.project-schedule-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
 .flow-icon-pill {
