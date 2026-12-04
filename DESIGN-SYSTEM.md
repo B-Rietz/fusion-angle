@@ -147,7 +147,9 @@ one track, `--list-detail-list-track`, `min(26rem, 40%)`.
 The panel sits under the list until `lg`, or until `md`
 where the page adds `.list-detail-from-md`, as the Workbox
 does. The header heights are `--height-top-header` and
-`--height-mobile-header` in `tokens.css`.
+`--height-mobile-header` in `tokens.css`. In the
+mobile header the buttons keep their size, and the app
+name and the organization are cut with an ellipsis.
 
 **One item stays open.** A list page opens on the item its
 address names, or its first where none is listed; a click
