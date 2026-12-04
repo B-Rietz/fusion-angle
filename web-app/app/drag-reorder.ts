@@ -15,6 +15,9 @@ const INDICATOR_MARGIN = '2px 0';
 // A card being dragged; the stylesheet dims it.
 const LIFTING = 'data-lifting';
 const DRAG_HANDLE_SELECTOR = '.drag-handle';
+// A pointer that travels less than this pressed the handle
+// and dragged nothing.
+const DRAG_SLOP_PX = 4;
 
 type CardRect = {
     readonly top: number;
@@ -287,6 +290,9 @@ export function initDragReorder(
                     e.clientY, null,
                 );
             const card = drag.card;
+            const travelled = Math.abs(
+                e.clientY - drag.startClientY,
+            ) >= DRAG_SLOP_PX;
             clearIndicator();
             card.style.transform = '';
             drag = { kind: 'idle' };
@@ -300,6 +306,7 @@ export function initDragReorder(
             }
             const group = grouping.group();
             if (group.includes(draggedId)) {
+                if (!travelled) return;
                 const ahead = items
                     .slice(0, committedIdx)
                     .filter(c => group.includes(

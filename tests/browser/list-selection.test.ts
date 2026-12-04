@@ -11,6 +11,7 @@ import {
     adminToken,
     META,
     SHIFT,
+    stays,
     useBrowser,
     withAdminPage,
     type Origin,
@@ -399,6 +400,7 @@ Deno.test(
     },
 );
 
+const STAY_MS = 600;
 const SUCCESS_TOAST = (text: string) =>
     `[...document.querySelectorAll('.toast')]`
     + `.some(t => t.textContent.includes('${text}'))`;
@@ -436,5 +438,18 @@ Deno.test('after a plain arrow a range starts where it is', async () => {
             await page.evaluate<string[]>(selectedOf(IDEA)),
             order.slice(3, 5),
         );
+    });
+});
+
+Deno.test('pressing a selected card\'s handle moves nothing', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const before = await openList(page, origin, 'projects', PROJECT);
+        await clickCard(page, PROJECT, before[0]!);
+        await clickCard(page, PROJECT, before[2]!, META);
+        await page.click(`[${PROJECT}="${before[2]}"] .drag-handle`);
+        await stays(page, SUCCESS_TOAST('Moved'), STAY_MS);
+        assert(!await page.evaluate<boolean>(SUCCESS_TOAST('Moved')));
+        const after = await openList(page, origin, 'projects', PROJECT);
+        assertEquals(after, before);
     });
 });
