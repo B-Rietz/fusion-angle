@@ -3023,6 +3023,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        tests/presenter-projects-organization.test.ts
        'ProjectPresenter.buildCard sets each figure over
        its baseline';
+       tests/presenter-projects-organization.test.ts
+       'ProjectPresenter.buildCard shows a zero figure as
+       zero';
        exploratory — the org-scoped card count, the
        paint-timing wait, and the live row
 - [ ] **E2** Click a status filter badge (e.g. "Approved"). PASS: project list filters to show only projects with that status. Click the same badge again. PASS: full list returns.
@@ -3062,7 +3065,8 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   dates, the schedule bar with its percent, and the
   description, with no card around any of them. PASS: all
   render with data, and at 1512×801 they show without
-  scrolling. Figures show em dash when zero or missing.
+  scrolling. A missing figure shows an em dash; zero reads
+  as zero.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter renders a read view
        with title, description and summary/metrics

@@ -9,6 +9,7 @@ import {
     MS_PER_DAY,
     msSinceUtc,
 } from '../../shared/types.ts';
+import { DISPLAY_ABSENT } from './format.ts';
 import {
     latestPerPair,
     weightedMeanByPosition,
@@ -29,6 +30,16 @@ export function elapsedDays(project: Project): number {
     const elapsed = msSinceUtc(project.startDateValue());
     if (isNaN(elapsed)) return 0;
     return Math.max(0, Math.floor(elapsed / MS_PER_DAY));
+}
+
+// A figure with its unit, or the dash where there is none:
+// zero is a figure.
+export function figureText(
+    value: number | null, prefix: string, unit: string,
+): string {
+    return value === null
+        ? DISPLAY_ABSENT
+        : prefix + value + unit;
 }
 
 // How an actual figure stands against its baseline.
