@@ -227,6 +227,8 @@ async function load(
 ): Promise<void> {
     const id = recordId;
     if (!id) return;
+    // Before the skeleton takes the tabs' place.
+    rememberTab(root);
     await repaintPanel(requirePanel(), () => loadInto({
         container: root,
         skeleton: buildSkeleton('detail', 1),
