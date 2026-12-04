@@ -356,8 +356,8 @@ export class ListSelection<T> {
     }
 
     // Shift with up or down moves focus a card and selects
-    // from the anchor to it. A plain arrow ends a group: the
-    // picker opens the next card, which is then the one.
+    // from the anchor to it. A plain arrow ends the selection:
+    // the picker opens the next card, which is then the one.
     #onKey(e: KeyboardEvent): void {
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
         if (!(e.target instanceof Element)) return;
@@ -368,7 +368,7 @@ export class ListSelection<T> {
         if (card === null) return;
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         if (!e.shiftKey) {
-            if (this.#isGroup()) this.clear();
+            this.clear();
             return;
         }
         e.preventDefault();
