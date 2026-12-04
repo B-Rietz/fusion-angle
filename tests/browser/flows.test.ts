@@ -610,7 +610,7 @@ Deno.test(
             // (Layout Test) draws in the same box as one
             // without (Customer Onboarding), in a window where
             // their headings take the same lines.
-            await page.setViewport(1512, 801, false);
+            await page.setViewport(1440, 801, false);
             await page.until(
                 `document.querySelector('#flow-preview')`
                 + `.offsetWidth > 600`,
