@@ -7454,9 +7454,11 @@ next case.
 - [ ] **I11** Tap/click the hamburger menu. PASS: mobile sidebar sheet slides in from the left with navigation links.
   Drive `#mobile-sidebar-open` by selector, not
   screenshot-xy on the hamburger (Apple menu).
-  Pin: exploratory — the live drawer slide-in;
-       `initMobileDrawer` carries no CLI or browser
-       test today
+  Pin: tests/browser/viewport.test.ts 'the menu button
+       keeps its size at 320px'; 'the menu button keeps
+       its size at 375px'; exploratory — the live drawer
+       slide-in; `initMobileDrawer` carries no CLI or
+       browser test today
 - [ ] **I12** Tap/click the backdrop or a nav link. PASS: mobile sidebar closes.
   Pin: exploratory — the live backdrop/nav-link close
 - [ ] **I13** Tap a navigation link in the mobile sidebar. PASS: navigates to the target page and mobile sidebar closes. (Note: the drawer closes implicitly via page navigation — the next page loads in default-hidden state. No explicit close-on-link-click handler is required; navigation is the close trigger.)
