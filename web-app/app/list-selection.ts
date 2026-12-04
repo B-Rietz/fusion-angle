@@ -232,6 +232,11 @@ export class ListSelection<T> {
         this.#mark();
     }
 
+    // Whether a run is writing: nothing else may start.
+    busy(): boolean {
+        return this.#busy;
+    }
+
     // Move the ids to idx among the cards that stay, saving
     // each one's new position in turn. A failed save stops
     // the rest, and says how far it got.
@@ -239,7 +244,15 @@ export class ListSelection<T> {
         ids: readonly string[], idx: number,
     ): Promise<void> {
         const save = this.#selecting.save;
-        if (save === null) return;
+        if (save === null || this.#busy) return;
+        await this.#busyWhile(this.#saveMoves(save, ids, idx));
+    }
+
+    async #saveMoves(
+        save: (id: string, position: number) => Promise<void>,
+        ids: readonly string[],
+        idx: number,
+    ): Promise<void> {
         const moving = new Set(ids);
         const stay = this.#cards()
             .filter(card => !moving.has(this.#idOf(card)));
@@ -545,9 +558,7 @@ export class ListSelection<T> {
         if (move !== null) {
             const ids = [...this.#selected];
             const stay = this.#order().length - ids.length;
-            void this.#busyWhile(
-                this.moveGroup(ids, move === 'top' ? 0 : stay),
-            );
+            void this.moveGroup(ids, move === 'top' ? 0 : stay);
             return;
         }
         const id = getRequiredAttribute(
