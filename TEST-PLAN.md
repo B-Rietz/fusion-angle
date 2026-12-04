@@ -3010,13 +3010,19 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   active org's projects (≈16 for Stark on the mock seed —
   the list is org-scoped, so this is a tolerant lower
   bound), each a row with its title, status badge,
-  projected impact ("—" with none), and a line "N/M
+  projected impact ("—" with none), a line "N/M
   objectives scored · P% of timeline" (the scored half
-  only for a project with scores). Time, cost, and impact
-  figures read in the open project's panel (E4).
+  only for a project with scores), and a line of figures,
+  actual over baseline: "Time 60d/90d Cost $51k/$88k
+  Impact 70/49" ("—" where a figure is missing), the
+  actual green when it beats its baseline and red when it
+  misses it.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectPresenter.buildCard renders title,
        status label and timeline progress';
+       tests/presenter-projects-organization.test.ts
+       'ProjectPresenter.buildCard sets each figure over
+       its baseline';
        exploratory — the org-scoped card count, the
        paint-timing wait, and the live row
 - [ ] **E2** Click a status filter badge (e.g. "Approved"). PASS: project list filters to show only projects with that status. Click the same badge again. PASS: full list returns.
