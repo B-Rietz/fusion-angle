@@ -3418,8 +3418,10 @@ rather than looking for the reminders here.
        listed flow opens the first one';
        tests/browser/flows.test.ts 'a flow whose record
        names cannot be read says so, and Try Again reads
-       them'; exploratory — the other tab's rename, and
-       the painted look at each width
+       them'; tests/flow-problems-strip.test.ts 'the
+       problems strip scrolls with no ellipsis'; exploratory
+       — the other tab's rename, and the painted look at
+       each width
 - [ ] **F78 — Arrow keys.** On `flows/`, click a card, then
   press Down and Up. PASS: focus and the open flow move
   one card at a time and stop at either end, and the
