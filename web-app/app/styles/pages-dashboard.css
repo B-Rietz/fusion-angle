@@ -4,7 +4,7 @@
 
 .dashboard-overview-grid {
     display: grid;
-    grid-template-columns: minmax(260px, 320px) 1fr;
+    grid-template-columns: minmax(16.25rem, 20rem) 1fr;
     gap: var(--space-6);
     align-items: stretch;
 }
