@@ -453,3 +453,19 @@ Deno.test('pressing a selected card\'s handle moves nothing', async () => {
         assertEquals(after, before);
     });
 });
+
+Deno.test('Escape ends a group and leaves an open edit', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const order = await openList(page, origin, 'projects', PROJECT);
+        await page.waitFor('#project-edit-btn');
+        await page.click('#project-edit-btn');
+        await page.waitFor('#project-edit-description');
+        await clickCard(page, PROJECT, order[1]!, SHIFT);
+        await page.until(`${BAR_TEXT} !== null`, 'the bar shows');
+        await page.key('Escape');
+        await page.until(`${BAR_TEXT} === null`, 'the bar goes');
+        assert(await page.evaluate<boolean>(
+            `!!document.querySelector('#project-edit-description')`,
+        ));
+    });
+});
