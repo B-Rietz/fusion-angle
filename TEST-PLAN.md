@@ -932,8 +932,8 @@ the second organization.
 
 ### AA3. Member Detail & Organization
 
-- [ ] **AA8** On Members, click the current user's
-  (Tony Stark's) row. PASS: the panel
+- [ ] **AA8** On Members, click another row, then the
+  current user's (Tony Stark's) row. PASS: the panel
   beside the list holds that human and the address
   names them (`?id=`). Read mode shows
   avatar, name, title • department subtitle, Personal
@@ -2906,7 +2906,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   long fields and scroll the panel. PASS: the idea's
   title, status, and buttons stay at the top of the
   panel while the fields scroll under them; the list
-  scrolls with the page. Below 1024px the panel sits
+  scrolls on its own. Below 1024px the panel sits
   under the list and its header sticks under the top
   bar; there a card click scrolls to the panel, clear
   of the page's header, at 900px as on a phone. With
@@ -2924,7 +2924,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        panel'; 'under the list a card click scrolls to
        the panel' (at 900px); 'with no ideas the empty
        state takes the row and no panel shows';
-       exploratory — the list scrolling with the page
+       exploratory — the list scrolling on its own
 - [ ] **D40** Click "Edit" on the open idea, then
   click another card. PASS: an info toast reads "Save
   or cancel your changes first"; the form, its typed
@@ -4389,8 +4389,9 @@ that the canvas re-renders after each step.)
   renders unchanged from its unlocked appearance.
   Untoggle Locked: ports return, the Delete
   button re-enables, panel controls become
-  editable, the Members checkboxes become
-  interactive again, and per-type colors return
+  editable, the human Members checkboxes become
+  interactive again (an AI member's is display-only
+  and stays disabled), and per-type colors return
   (Create green, Archive red, Regular blue,
   Cycle amber).
   Pin: tests/flow-graph-locked.test.ts 'a locked canvas
@@ -5326,11 +5327,11 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   PASS: that work order opens. Cmd/Ctrl-click a row's
   title. PASS: a new tab opens
   `workbox/index.html?id=<id>` with it open. From
-  Customer Profile on the Records page, click a work order
-  link. The link shows while the record is open for
-  reading, not in its edit form, and its card is drawn
-  below the panel's others: `scrollIntoView` the link
-  (`block: "center"`) before the click. PASS: the workbox
+  Customer Profile on the Records page, open the Work
+  orders tab and click a work order. The tab shows while
+  the record is open for reading, not in its edit form:
+  `scrollIntoView` the work order (`block: "center"`)
+  before the click. PASS: the workbox
   opens it in the box.
   Pin: tests/browser/workbox-box.test.ts 'opening a row
        fills the box, marks the row, and sets the id';
@@ -8123,12 +8124,12 @@ NPS", and "Improve employee morale" are not.
        descending with no-score last'; exploratory — the
        live sort-control click and re-order
 - [ ] **K26** Filter to `under_review` status + sort by
-  Projected Impact descending. Four rows render: the
+  Projected Impact descending. These rows render: the
   three seeded `under_review` projects — Workforce
   Capacity Forecasting (+79), Predictive Maintenance
   System (+1), and Employee Training Assistant (no
-  baselines, "—") — plus AA22a's converted project,
-  which AA23 left `under_review`. PASS if the three
+  baselines, "—") — plus AA22a's converted project
+  where it is still `under_review`. PASS if the three
   seeded titles rank high-to-low in that order with
   Employee Training Assistant last, and the converted
   row sits wherever its own projected impact places it.
@@ -9050,16 +9051,16 @@ Total: <N> cases — PASS X · FAIL Y · BLOCKED Z · DEFERRED D · DRIFT R
 | AA | 46 | | | | | |
 | B | 30 | | | | | |
 | C | 9 | | | | | |
-| D | 43 | | | | | |
-| E | 16 | | | | | |
+| D | 45 | | | | | |
+| E | 18 | | | | | |
 | F | 76 | | | | | |
-| F2 | 44 | | | | | |
+| F2 | 45 | | | | | |
 | FS | 9 | | | | | |
-| G | 41 | | | | | |
+| G | 42 | | | | | |
 | H | 2 | | | | | |
 | I | 26 | | | | | |
-| K | 29 (skip K8) | | | | | |
-| R | 30 | | | | | |
+| K | 30 (skip K8) | | | | | |
+| R | 32 | | | | | |
 | SV | 9 (A3=SV1) | | | | | |
 | K8 | 1 | | | | | |
 | J | 3 | | | | | |
