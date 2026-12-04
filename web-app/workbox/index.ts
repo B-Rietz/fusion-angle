@@ -4,6 +4,7 @@ import {
 import {
     RequestError,
     HTTP_CONFLICT,
+    HTTP_PRECONDITION_FAILED,
 } from '../../shared/http-errors.ts';
 import {
     html, setHtml, type SafeHtml,
@@ -37,6 +38,7 @@ import {
     type RequestContext,
     deleteWorkOrderClaim,
     putWorkOrderClaim,
+    getWorkOrder,
     type WorkOrder,
 } from '../../client/index.ts';
 import { sessionContext } from '../app/client.ts';
@@ -284,9 +286,20 @@ function workOrderActions(
     ];
 }
 
-function heldByAnother(err: unknown): string | null {
-    return err instanceof RequestError && err.status === HTTP_CONFLICT
-        ? 'someone else holds it'
+// A claim taken since the lists were read answers 409, or
+// 412 where the write named the head from before it: then
+// the work order is read again to see who holds it.
+async function heldByAnother(
+    err: unknown, wo: WorkOrder,
+): Promise<string | null> {
+    if (!(err instanceof RequestError)) return null;
+    const held = 'someone else holds it';
+    if (err.status === HTTP_CONFLICT) return held;
+    if (err.status !== HTTP_PRECONDITION_FAILED) return null;
+    const { claim } = await getWorkOrder(sessionContext(), wo.id);
+    return isClaimedAndUnlapsed(claim)
+        && claim.memberId !== requireCurrentMemberId()
+        ? held
         : null;
 }
 

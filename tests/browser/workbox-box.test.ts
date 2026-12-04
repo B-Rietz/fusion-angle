@@ -27,6 +27,7 @@ import { organizationToken } from '../token-fixtures.ts';
 import {
     ADMIN_EMAIL,
     SECOND_EMAIL,
+    SHIFT,
     adminToken,
     stays,
     useBrowser,
@@ -50,6 +51,8 @@ const COMPANY_NAME_ID = 'CPJmMPXRaBIiNdGBofUPVg';
 const CONTACT_EMAIL_ID = 'oeqelDVElwxHYWkWRVTCYw';
 const PHONE_WIDTH = 375;
 const PHONE_HEIGHT = 800;
+const BULK_CLAIM =
+    '.list-selection-bar [data-selection-action="claim"]';
 
 function memberOf(email: string): { id: string; name: string } {
     const member = buildMembers().find((m) => m.email === email);
@@ -446,6 +449,55 @@ Deno.test('the claim button claims and releases', async () => {
         assert(!isClaimedAndUnlapsed(released.claim));
     });
 });
+
+Deno.test(
+    'a bulk claim skips a row another member took first',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            const sarah = memberOf(SECOND_EMAIL);
+            const sarahCtx = inPageContext(
+                origin.db,
+                await organizationToken(
+                    sarah.id, STARK_ORGANIZATION,
+                ),
+            );
+            await openWorkbox(page, origin);
+            const cards = await page.evaluate<string[]>(
+                `[...document.querySelectorAll(`
+                + `'#available-list [data-work-order-card]')]`
+                + `.map(c => c.dataset.workOrderCard)`,
+            );
+            const first = cards[0]!;
+            const taken = cards[1]!;
+            await openRow(page, first);
+            const at = await page.center(
+                `${cardSelector(taken)} .list-detail-row-meta`,
+            );
+            await page.press(at, SHIFT);
+            await page.release(at, SHIFT);
+            await page.waitFor(BULK_CLAIM);
+            await page.until(
+                `document.querySelector('.list-selection-bar')`
+                + `.getAnimations().length === 0`,
+                'the bar has arrived',
+            );
+            // The lists were read before Sarah's claim, so
+            // the bar's PUT names a stale tag: 412.
+            await putWorkOrderClaim(
+                sarahCtx, await workOrderOf(sarahCtx, taken),
+            );
+            await page.click(BULK_CLAIM);
+            assert(await page.until<boolean>(
+                `[...document.querySelectorAll('.toast')]`
+                + `.some(t => t.textContent.includes(`
+                + `'Claimed 1 of 2 work orders; skipped')`
+                + ` && t.textContent.includes(`
+                + `'(someone else holds it)'))`,
+                'the taken row skipped by name',
+            ));
+        });
+    },
+);
 
 Deno.test(
     'a claim another member took leaves no button',
