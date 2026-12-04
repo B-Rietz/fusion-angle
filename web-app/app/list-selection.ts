@@ -334,6 +334,10 @@ export class ListSelection<T> {
         if (card === null) return;
         e.preventDefault();
         e.stopPropagation();
+        // A press on a card's body leaves focus outside the
+        // list, where a Shift-arrow cannot reach it.
+        card.querySelector<HTMLElement>(TITLE_LINK)
+            ?.focus({ preventScroll: true });
         this.#extend(this.#idOf(card), gesture);
     }
 

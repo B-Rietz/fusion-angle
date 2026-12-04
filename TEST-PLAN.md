@@ -2992,6 +2992,7 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        list offers a group no moves'; 'Shift-click
        selects a range, Cmd-click toggles, Esc clears';
        'Shift with an arrow key extends the selection';
+       'Shift with an arrow key extends after a Cmd-click';
        'a click off the list clears the group'; 'an action
        runs on those it allows and names the rest';
        'Archive asks first, and Cancel runs nothing';
