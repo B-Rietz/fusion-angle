@@ -91,8 +91,6 @@ const { signal } = createPageAbort();
 // The pause after the last keystroke before the search
 // sends its QUERY.
 const SEARCH_PAUSE_MS = 200;
-// Where pages-workbox.css gives the header its phone grid.
-
 
 const NO_FILTER: InboxFilter = { kind: 'none' };
 
@@ -371,8 +369,6 @@ function onSearchInput(
 function searchText(searchEl: HTMLInputElement): string {
     return searchEl.value.trim();
 }
-
-
 
 // Every list is built after init resolves the caller.
 function requireCurrentMemberId(): string {

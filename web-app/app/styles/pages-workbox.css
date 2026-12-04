@@ -12,8 +12,6 @@
     }
 }
 
-
-
 .work-order-history-fields {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -146,12 +144,8 @@
     font-variant-numeric: tabular-nums;
 }
 
-
-
 /* A list's heading: a dot in the list's tone, then its
     name and how many rows it draws. */
-
-
 .workbox-section-title::before {
     content: "";
     width: 0.5rem;
