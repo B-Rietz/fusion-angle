@@ -31,7 +31,7 @@ import {
     type ProjectState,
 } from '../../../shared/types.ts';
 import {
-    elapsedDays, plannedDays, varianceTone,
+    elapsedDays, figureText, plannedDays, varianceTone,
 } from '../project-view.ts';
 import {
     formatSigned, toneForScore,
@@ -73,7 +73,7 @@ function buildFigure(
     unit: string,
 ): SafeHtml {
     const shown = (value: number | null): string =>
-        value ? prefix + value + unit : DISPLAY_ABSENT;
+        figureText(value, prefix, unit);
     return html`<span>${label} <strong data-tone="${
         varianceTone(baseline, actual, isLowerBetter)
     }">${shown(actual)}</strong>/${shown(baseline)}</span>`;

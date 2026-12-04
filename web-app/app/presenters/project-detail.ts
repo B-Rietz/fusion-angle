@@ -22,7 +22,9 @@ import {
 } from '../format.ts';
 import type { ProjectFieldsPatch } from '../../../client/index.ts';
 import type { ProjectState } from '../../../shared/types.ts';
-import { type ProjectView, varianceTone } from '../project-view.ts';
+import {
+    type ProjectView, figureText, varianceTone,
+} from '../project-view.ts';
 import {
     PROJECT_STATE_CONFIG,
 } from './state-display.ts';
@@ -426,9 +428,7 @@ function buildMetricCell(
                 ${m.label}
             </p>
             <p class="metric-cell-actual">${
-                m.actual
-                    ? m.prefix + m.actual + m.unit
-                    : DISPLAY_ABSENT
+                figureText(m.actual, m.prefix, m.unit)
             }</p>
             <div class="metric-cell-plan">
                 <span class="text-muted">of</span>
@@ -450,9 +450,7 @@ function buildReadonlyBaselineCell(
     return html`<span class="${
         'text-sm font-medium'
     }">${
-        m.baseline
-            ? m.prefix + m.baseline + m.unit
-            : DISPLAY_ABSENT
+        figureText(m.baseline, m.prefix, m.unit)
     }</span>`;
 }
 

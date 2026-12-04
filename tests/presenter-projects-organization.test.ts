@@ -85,6 +85,7 @@ function makeProject(overrides: {
         | 'declined' | 'archived' | 'deleted';
     progress?: number;
     estimatedCost?: number;
+    actualCost?: number;
     position?: number;
 }) {
     return new Project(responseMessage({
@@ -98,7 +99,7 @@ function makeProject(overrides: {
         target_end_date: '2026-06-01',
         estimated_cost:
             overrides.estimatedCost ?? 50000,
-        actual_cost: 25000,
+        actual_cost: overrides.actualCost ?? 25000,
         position: overrides.position ?? 0,
         state: overrides.state ?? 'approved',
     }), overrides.state ?? 'approved');
@@ -169,6 +170,27 @@ Deno.test(
         assertMatch(
             out,
             /Impact <strong data-tone="good">70<\/strong>\/49/,
+        );
+    },
+);
+
+Deno.test(
+    'ProjectPresenter.buildCard shows a zero figure as zero',
+    () => {
+        const p = new ProjectPresenter(
+            makeProject({ actualCost: 0 }),
+        );
+        const out = p.buildCard(false, {
+            projectId: 'pr-1',
+            baselineAvg: 0,
+            latestActualAvg: 0,
+            baselineCount: 1,
+            totalActiveObjectives: 1,
+        }).toString();
+        assertMatch(out, />\$0k<\/strong>/);
+        assertMatch(
+            out,
+            /Impact <strong data-tone="even">0<\/strong>\/0/,
         );
     },
 );
