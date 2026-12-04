@@ -8,13 +8,10 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [101](https://github.com/tmornini/fusion-angle/pull/101) | [Proposal] List an MCP server over the API | B-Rietz | 2 d | Needs Tom: review |
-| [104](https://github.com/tmornini/fusion-angle/pull/104) | [UI/UX] Put each list beside its open item, on one screen | B-Rietz | 0 d | Needs Tom: review |
-| [103](https://github.com/tmornini/fusion-angle/pull/103) | [Proposal] MCP expansion: the tools an agent needs to work | B-Rietz | 1 d | Needs the author: draft |
 
 ## Deploy
 
-- Live: `3cb7522b` Revise TODO.md to its key and its truth (2026-12-02), status page says UP.
+- Live: `ea507245` Drop the comment and gaps removals left (2026-12-03), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -22,13 +19,11 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **11.** Processes (2026-12-02); **14.** Unify the three member kinds (2026-12-02); **11a.** Assigned workbox pool (2026-12-02).
+Left the file most recently: **7.** The membership profile (2026-12-02); **14.** Unify the three member kinds (2026-12-02); **5.** A person's first sign-in (2026-12-02).
 
 ## Conflict radar
 
-| # | Files master also changed |
-|---|---|
-| [101](https://github.com/tmornini/fusion-angle/pull/101) | TODO.md |
+Master has not moved since any open branch was cut; nothing to rebase.
 
 ---
 
