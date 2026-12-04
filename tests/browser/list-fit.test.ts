@@ -100,3 +100,18 @@ Deno.test(
         });
     },
 );
+
+Deno.test(
+    'a project\'s overview shows whole beside the list',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjectsAt(page, origin, 801);
+            await page.waitFor('#project-panel .score-grid');
+            assert(await page.evaluate<boolean>(
+                `(() => { const b = document.querySelector(`
+                + `'#project-panel .list-detail-body');`
+                + ` return b.scrollHeight <= b.clientHeight; })()`,
+            ));
+        });
+    },
+);

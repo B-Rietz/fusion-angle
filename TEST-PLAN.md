@@ -3051,14 +3051,18 @@ version, whoever saves it — tests/adapters-ideas.test.ts
 ### The open project (`projects/?id=<id>`)
 
 - [ ] **E4** The panel's Overview tab, shown first,
-  holds a project summary card (description, dates, progress bar) and
-  baseline vs. current metrics. PASS: all cards
-  render with data. Baseline/current metrics
-  show em dash when values are zero or missing.
+  holds Time, Cost, and Impact (the actual figure large,
+  "of" its baseline and the variance under it), then the
+  dates, the schedule bar with its percent, and the
+  description, with no card around any of them. PASS: all
+  render with data, and at 1512×801 they show without
+  scrolling. Figures show em dash when zero or missing.
   Pin: tests/presenter-projects-organization.test.ts
        'ProjectDetailPresenter renders a read view
        with title, description and summary/metrics
-       sections'; exploratory — the dates and
+       sections'; tests/browser/list-fit.test.ts 'a
+       project\'s overview shows whole beside the list';
+       exploratory — the dates and
        progress bar rendering, and the em-dash rule
        for the Time, Cost, and Impact metrics
 - [ ] **E5** The panel's Flows tab shows the flows
