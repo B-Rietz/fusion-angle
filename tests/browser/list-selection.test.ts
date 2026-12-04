@@ -398,3 +398,23 @@ Deno.test(
         });
     },
 );
+
+const SUCCESS_TOAST = (text: string) =>
+    `[...document.querySelectorAll('.toast')]`
+    + `.some(t => t.textContent.includes('${text}'))`;
+
+Deno.test('a bar button keeps the group while it writes', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const order = await openList(page, origin, 'projects', PROJECT);
+        await clickCard(page, PROJECT, order[0]!);
+        await clickCard(page, PROJECT, order[1]!, SHIFT);
+        await clickBar(page, '[data-selection-move="bottom"]');
+        await page.until(
+            SUCCESS_TOAST('Moved 2 projects'), 'the two have moved',
+        );
+        assertStrictEquals(
+            await page.evaluate<string>(BAR_TEXT),
+            '2 projects selected',
+        );
+    });
+});

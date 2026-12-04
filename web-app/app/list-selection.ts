@@ -382,13 +382,15 @@ export class ListSelection<T> {
         this.#extend(this.#idOf(next), 'range');
     }
 
+    // The path is read, not the target: a bar button's own
+    // press repaints the bar before the click arrives here.
     #onClickAway(e: MouseEvent): void {
         if (!this.#isGroup()) return;
-        if (!(e.target instanceof Element)) return;
-        if (e.target.closest(KEEPS_GROUP)) return;
-        if (e.target.closest(`[${this.#selecting.cardAttribute}]`)) {
-            return;
-        }
+        const keeps = `${KEEPS_GROUP}, [${
+            this.#selecting.cardAttribute}]`;
+        if (e.composedPath().some(
+            t => t instanceof Element && t.matches(keeps),
+        )) return;
         this.clear();
     }
 
