@@ -151,6 +151,29 @@ Deno.test(
 );
 
 Deno.test(
+    'ProjectPresenter.buildCard sets each figure over'
+    + ' its baseline',
+    () => {
+        const p = new ProjectPresenter(
+            makeProject({}),
+        );
+        const out = p.buildCard(false, {
+            projectId: 'pr-1',
+            baselineAvg: 49,
+            latestActualAvg: 70,
+            baselineCount: 4,
+            totalActiveObjectives: 4,
+        }).toString();
+        assertMatch(out, /Time <strong/);
+        assertMatch(out, /Cost <strong/);
+        assertMatch(
+            out,
+            /Impact <strong data-tone="good">70<\/strong>\/49/,
+        );
+    },
+);
+
+Deno.test(
     'ProjectPresenter.buildCard includes a drag'
     + ' grip only when showGrip is true',
     () => {

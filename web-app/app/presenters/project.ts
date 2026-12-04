@@ -26,9 +26,13 @@ import {
     PROJECT_STATE_CONFIG,
 } from './state-display.ts';
 import {
+    COST_DIVISOR,
     type Project,
     type ProjectState,
 } from '../../../shared/types.ts';
+import {
+    elapsedDays, plannedDays, varianceTone,
+} from '../project-view.ts';
 import {
     formatSigned, toneForScore,
 } from '../scoring-format.ts';
@@ -57,6 +61,23 @@ const STATE_ICONS: Record<
     'archived': iconLightbulb,
     'deleted': iconXCircle,
 };
+
+// "Cost $51k/$88k": actual over baseline, toned as the
+// panel tones its variance.
+function buildFigure(
+    label: string,
+    baseline: number | null,
+    actual: number | null,
+    isLowerBetter: boolean,
+    prefix: string,
+    unit: string,
+): SafeHtml {
+    const shown = (value: number | null): string =>
+        value ? prefix + value + unit : DISPLAY_ABSENT;
+    return html`<span>${label} <strong data-tone="${
+        varianceTone(baseline, actual, isLowerBetter)
+    }">${shown(actual)}</strong>/${shown(baseline)}</span>`;
+}
 
 export class ProjectPresenter {
     readonly #project: Project;
@@ -174,9 +195,30 @@ export class ProjectPresenter {
                 }${
                     this.#project.timelineProgress()
                 }% of timeline</p>
+                ${this.#buildFigures(score)}
             </div>
         </div>
     </div>`;
+    }
+
+    // Time, cost and impact against their baselines, on
+    // one line: the panel's figures at a glance.
+    #buildFigures(score: ScoreRow | undefined): SafeHtml {
+        const project = this.#project;
+        const figures = [
+            buildFigure('Time', plannedDays(project),
+                elapsedDays(project), true, '', 'd'),
+            buildFigure('Cost',
+                project.estimatedCostAmount() / COST_DIVISOR,
+                project.actualCostAmount() / COST_DIVISOR,
+                true, '$', 'k'),
+            buildFigure('Impact', score?.baselineAvg ?? null,
+                score?.latestActualAvg ?? null,
+                false, '', ''),
+        ];
+        return html`<p class="project-row-figures">${
+            figures
+        }</p>`;
     }
 
     #buildScoreCell(
