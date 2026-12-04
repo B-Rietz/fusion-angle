@@ -418,3 +418,23 @@ Deno.test('a bar button keeps the group while it writes', async () => {
         );
     });
 });
+
+Deno.test('after a plain arrow a range starts where it is', async () => {
+    await withAdminPage(browser.get(), async (page, origin) => {
+        const order = await openList(page, origin, 'ideas', IDEA);
+        await clickCard(page, IDEA, order[0]!);
+        for (const id of order.slice(1, 4)) {
+            await page.key('ArrowDown');
+            await page.until(
+                `document.querySelector('[${IDEA}="${id}"]`
+                + `[aria-current="true"]') !== null`,
+                'the next idea opens',
+            );
+        }
+        await page.key('ArrowDown', SHIFT);
+        assertEquals(
+            await page.evaluate<string[]>(selectedOf(IDEA)),
+            order.slice(3, 5),
+        );
+    });
+});
