@@ -20,6 +20,13 @@ const LIST_SCROLLS = `(() => { const l = document`
     + ` return l.scrollHeight > l.clientHeight`
     + ` && getComputedStyle(l).overflowY === 'auto'; })()`;
 
+const LIST_UNFILLED = `getComputedStyle(document`
+    + `.querySelector('.list-detail-list')).backgroundColor`
+    + ` === 'rgba(0, 0, 0, 0)'`;
+const NO_SCROLLBARS = `['html', '.list-detail-list',`
+    + ` '.list-detail-panel'].every(s => getComputedStyle(`
+    + `document.querySelector(s)).scrollbarWidth === 'none')`;
+
 async function openProjectsAt(
     page: Page, origin: Origin, height: number,
 ): Promise<void> {
@@ -38,6 +45,17 @@ Deno.test(
             assert(await page.evaluate<boolean>(PAGE_FITS));
             assert(await page.evaluate<boolean>(SIDES_FIT));
             assert(await page.evaluate<boolean>(LIST_SCROLLS));
+        });
+    },
+);
+
+Deno.test(
+    'the list takes no fill and neither side draws a scrollbar',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjectsAt(page, origin, 801);
+            assert(await page.evaluate<boolean>(LIST_UNFILLED));
+            assert(await page.evaluate<boolean>(NO_SCROLLBARS));
         });
     },
 );

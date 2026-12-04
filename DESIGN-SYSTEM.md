@@ -168,9 +168,11 @@ state takes the row and no panel shows'.
 
 **Window fit.** Beside the list, in a window at least
 600px tall, the page fills the window: its heading and
-filters stay put, and the list and the panel each sit in a
-bordered box and scroll on their own down to the window's
-bottom. Nothing waits below the fold. A shorter window, or
+filters stay put, and the list and the panel each scroll on
+their own down to the window's bottom. The panel sits in a
+bordered box; the list's rows sit on the page, unfilled. No
+scrollbar is drawn, there or anywhere. Nothing waits below
+the fold. A shorter window, or
 a panel under the list, keeps one scrolling page, and the
 panel's heading sticks below the page's header. The
 panel's heading, and any tabs, hold still; only
@@ -178,7 +180,9 @@ panel's heading, and any tabs, hold still; only
 
 Pin: tests/browser/list-fit.test.ts 'in a tall window the
 list and the panel scroll on their own, and nothing waits
-below the fold' and 'in a short window the page scrolls';
+below the fold', 'the list takes no fill and neither side
+draws a scrollbar' and 'in a short window the page
+scrolls';
 tests/browser/flows.test.ts 'beside the list the drawing
 runs to the panel\'s bottom, one size for every flow;
 stacked, the heading stays in view'.
