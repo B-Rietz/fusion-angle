@@ -310,6 +310,14 @@ html.sidebar-collapsed .main-content {
     display: none;
 }
 
+/* Below sm there is room for one: the organization menu
+    says where the reader is, so it stands for the name. */
+@media (max-width: 639px) {
+    .mobile-header:has(.org-switcher) .mobile-header-title {
+        display: none;
+    }
+}
+
 /* Responsive layout: desktop/mobile element visibility */
 @media (min-width: 768px) {
     .mobile-header { display: none !important; }

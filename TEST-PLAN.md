@@ -7459,7 +7459,8 @@ next case.
   screenshot-xy on the hamburger (Apple menu).
   Pin: tests/browser/viewport.test.ts 'the menu button
        keeps its size at 320px'; 'the menu button keeps
-       its size at 375px'; exploratory — the live drawer
+       its size at 375px'; 'a phone shows the organization
+       menu in place of the name'; exploratory — the live drawer
        slide-in; `initMobileDrawer` carries no CLI or
        browser test today
 - [ ] **I12** Tap/click the backdrop or a nav link. PASS: mobile sidebar closes.
