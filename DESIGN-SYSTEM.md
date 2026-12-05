@@ -150,6 +150,8 @@ does. The header heights are `--height-top-header` and
 `--height-mobile-header` in `tokens.css`. In the
 mobile header the buttons keep their size, and the app
 name and the organization are cut with an ellipsis.
+Below `sm` the organization menu, where one shows,
+stands in place of the app name.
 
 **One item stays open.** A list page opens on the item its
 address names, or its first where none is listed; a click
