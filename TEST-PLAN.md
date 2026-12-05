@@ -5382,9 +5382,7 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   mine. PASS: the rows update at once.
   Pin: tests/list-selection.test.ts 'a plain click selects
        one, Shift a range, Cmd or Ctrl toggles' (the
-       gestures); tests/browser/workbox-box.test.ts 'a bulk
-       claim skips a row another member took first';
-       exploratory — the live Release mine
+       gestures); exploratory — the live Claim and Release
 
 - [ ] **WB28 — The claim place.** Open, in turn, an
   unclaimed work order, one I claim, one another member

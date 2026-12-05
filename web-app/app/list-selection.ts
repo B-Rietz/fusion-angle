@@ -103,9 +103,7 @@ export type MassAction<T> = {
     // Why a refused write leaves that item behind and goes
     // on to the next; a null answer, or none, stops there.
     readonly passOver:
-        | ((
-            err: unknown, item: T,
-        ) => string | null | Promise<string | null>)
+        | ((err: unknown) => string | null)
         | null;
     readonly danger: boolean;
 };
@@ -611,23 +609,17 @@ export class ListSelection<T> {
                 try {
                     await action.run(item);
                 } catch (err) {
-                    let fault: unknown = err;
-                    try {
-                        const why =
-                            await action.passOver?.(err, item) ?? null;
-                        if (why !== null) {
-                            passed.push(`${name} (${why})`);
-                            continue;
-                        }
-                    } catch (readFault) {
-                        fault = readFault;
+                    const why = action.passOver?.(err) ?? null;
+                    if (why !== null) {
+                        passed.push(`${name} (${why})`);
+                        continue;
                     }
                     this.#selecting.reread();
                     reportFault(
                         sessionContext(),
                         `${action.done} ${done} of ${all};`
                         + ` stopped at ${name}`,
-                        fault,
+                        err,
                     );
                     return;
                 }
