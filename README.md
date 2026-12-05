@@ -8,10 +8,11 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
+| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 0 d | Needs the author: conflicts with master |
 
 ## Deploy
 
-- Live: `ea507245` Drop the comment and gaps removals left (2026-12-03), status page says UP.
+- Live: `2d359770` Let the organization menu stand for the name (2026-12-04), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -19,11 +20,13 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **13.** Two processes (2026-12-02); **10.** Chats (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
+Left the file most recently: **11a.** Assigned workbox pool (2026-12-02); **14.** Unify the three member kinds (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
 
 ## Conflict radar
 
-Master has not moved since any open branch was cut; nothing to rebase.
+| # | Files master also changed |
+|---|---|
+| [107](https://github.com/tmornini/fusion-angle/pull/107) | TEST-PLAN.md, tests/browser/viewport.test.ts |
 
 ---
 
