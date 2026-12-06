@@ -20,7 +20,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **5.** A person's first sign-in (2026-12-02); **11a.** Assigned workbox pool (2026-12-02); **10.** Chats (2026-12-02).
+Left the file most recently: **11a.** Assigned workbox pool (2026-12-02); **6.** Operable (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
 
 ## Conflict radar
 
