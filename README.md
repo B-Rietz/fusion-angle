@@ -8,7 +8,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 2 d | Needs the author: conflicts with master |
+| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 3 d | Needs the author: conflicts with master |
 
 ## Deploy
 
@@ -20,7 +20,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **11a.** Assigned workbox pool (2026-12-02); **5.** A person's first sign-in (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
+Left the file most recently: **9.** The bell reaches the browser (2026-12-02); **7.** The membership profile (2026-12-02); **11a.** Assigned workbox pool (2026-12-02).
 
 ## Conflict radar
 
