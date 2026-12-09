@@ -5376,10 +5376,10 @@ gesture pans instead of dragging, marquee-ing, or connecting.
   work orders. PASS: each is outlined over its age color,
   and a bar offers Claim and Release, each counting the
   rows it allows, with no move buttons. Press Claim. PASS:
-  the allowed rows are claimed and the toast counts them,
-  and one another member claimed first is skipped by
-  name. Type in the search box, then select and Release
-  mine. PASS: the rows update at once.
+  the allowed rows are claimed and the toast counts them.
+  A row another member claimed first stops the claim, and
+  the message names that row. Type in the search box, then
+  select and Release mine. PASS: the rows update at once.
   Pin: tests/list-selection.test.ts 'a plain click selects
        one, Shift a range, Cmd or Ctrl toggles' (the
        gestures); exploratory — the live Claim and Release
