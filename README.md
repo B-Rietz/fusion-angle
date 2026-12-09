@@ -8,6 +8,8 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
+| [108](https://github.com/tmornini/fusion-angle/pull/108) | [Fix] Stop a bulk claim at a stale row again | B-Rietz | 0 d | Needs Tom: review |
+| [109](https://github.com/tmornini/fusion-angle/pull/109) | [Fix] Let only the holder or an admin release a claim | B-Rietz | 0 d | Needs Tom: review |
 | [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 4 d | Needs the author: conflicts with master |
 
 ## Deploy
@@ -20,7 +22,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **11.** Processes (2026-12-02); **10.** Chats (2026-12-02); **12.** Headless AI worker (2026-12-02).
+Left the file most recently: **6.** Operable (2026-12-02); **10.** Chats (2026-12-02); **7.** The membership profile (2026-12-02).
 
 ## Conflict radar
 
