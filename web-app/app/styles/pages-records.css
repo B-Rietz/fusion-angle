@@ -119,18 +119,17 @@
     gap: 0.5rem;
 }
 
+/* Each instance in its own box, as a list's row is
+    (components-list-detail.css), so one alone still has
+    an edge. */
 .record-instance-row {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid
-        hsl(var(--border));
-}
-
-.record-instance-row:last-child {
-    border-bottom: none;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
 }
 
 .record-instance-meta {

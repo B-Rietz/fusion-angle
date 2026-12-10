@@ -8511,7 +8511,8 @@ that reads a section opens its tab.
        toggle
 - [ ] **R16** Open Customer Profile. PASS: the
   Instances tab lists at least one
-  instance (id + readable values) and a "New instance"
+  instance (id + readable values), each in its own
+  bordered box, and a "New instance"
   control. The genesis Company Name is "Acme Corp";
   WB19a may have renamed it to "Walk Co B". Either
   name is this walk's instance, not a missing seed.
@@ -8523,7 +8524,9 @@ that reads a section opens its tab.
        'empty instances section shows empty state';
        tests/presenter-record-instances.test.ts
        'list renders instance id and projected
-       values'; exploratory — the live section's
+       values'; tests/browser/record-instance-border.test.ts
+       'every record instance sits in its own bordered
+       box, the last one too'; exploratory — the live section's
        rendering on Customer Profile
 - [ ] **R17** Click "New instance". PASS: an identifier is
   minted, PATCH creates an empty instance (201, etag
