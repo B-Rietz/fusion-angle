@@ -1054,3 +1054,34 @@ async () => {
         );
     });
 });
+
+// What frames the Flows tab's list: a card other than the
+// flows' own cards, or a heading, inside the tab, counted.
+const FLOWS_FRAME = `JSON.stringify((() => {`
+    + ` const tab = document.querySelector(`
+    + `'#project-panel #tab-project-flows');`
+    + ` return { cards: tab.querySelectorAll(`
+    + `'.card:not(.flow-card-link)').length,`
+    + ` headings: tab.querySelectorAll('h2').length }; })())`;
+
+Deno.test(
+    'the Flows tab lists its flows with no box or heading'
+    + ' of its own',
+    async () => {
+        await withAdminPage(browser.get(), async (page, origin) => {
+            await openProjects(
+                page, origin, 'id=' + CUSTOMER_SEGMENTATION,
+            );
+            await page.click(
+                '#project-panel [data-tab="project-flows"]',
+            );
+            await page.waitFor('#project-panel #tab-project-flows'
+                + ' .project-sidebar-slot > *');
+            const frame = JSON.parse(
+                await page.evaluate<string>(FLOWS_FRAME),
+            );
+            assertStrictEquals(frame.cards, 0);
+            assertStrictEquals(frame.headings, 0);
+        });
+    },
+);

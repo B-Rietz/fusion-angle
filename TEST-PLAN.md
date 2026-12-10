@@ -3087,6 +3087,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
   projects, an info badge "Approve to add flows"
   appears instead and empty state reads "Flow
   creation limited to approved projects only".
+  The flows sit on the panel under the tab, with no
+  box or heading of their own; the button or badge
+  sits at the top right.
   PASS: correct UI for project status. Click a
   linked flow, then the designer's Back. PASS: the
   Projects page opens with that project in its
@@ -3100,7 +3103,9 @@ version, whoever saves it — tests/adapters-ideas.test.ts
        with the flow name and node/edge counts';
        tests/browser/projects.test.ts 'the flow
        designer goes back to the project it left';
-       exploratory — the zero-flows empty-state
+       tests/browser/projects.test.ts 'the Flows tab
+       lists its flows with no box or heading of its
+       own'; exploratory — the zero-flows empty-state
        copy actually painting
 - [ ] **E7** On an approved project, click the
   "Create flow" button. PASS: a "New Flow" dialog opens

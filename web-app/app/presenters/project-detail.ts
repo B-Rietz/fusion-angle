@@ -577,15 +577,14 @@ function buildFlowsSection(
     isApproved: boolean,
     flows: FlowListItem[],
 ): SafeHtml {
+    // No box and no heading: the panel's Flows tab already
+    // names and frames the section. The action keeps its
+    // place at the top right.
     const header = html`
         <div class="${
             'flex items-center'
-            + ' justify-between mb-4'
+            + ' justify-end mb-4'
         }">
-            <h2 class="${
-                'text-lg font-display'
-                + ' font-semibold'
-            }">Flows</h2>
             ${isApproved
                 ? html`<button
                     id="new-flow-btn"
@@ -610,7 +609,7 @@ function buildFlowsSection(
 
     if (flows.length === 0) {
         return html`
-            <div class="card p-6">
+            <div>
                 ${header}
                 <div class="${
                     'text-center py-8'
@@ -633,7 +632,7 @@ function buildFlowsSection(
     }
 
     return html`
-        <div class="card p-6">
+        <div>
             ${header}
             <div class="${
                 'flex flex-col gap-3'
