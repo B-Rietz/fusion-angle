@@ -391,47 +391,52 @@ export class WorkboxDetailPresenter {
                 >${this.#conflictNotice}</p>`
             : html``;
 
-        // The title row carries the claim place at its right
-        // end, on a line below when the title has no room
-        // beside it; the badges take their own row.
-        // Attributes are two columns so submit stays below
-        // them and still in view.
+        // The heading holds still above the tabs, as on
+        // every detail card: the title with the claim place
+        // at its right, then the badges on a line of their
+        // own. Only the body under the tabs scrolls.
         return html`<div>
-            <div id="work-order-header" class="mb-6">
-                <div class="flex flex-wrap items-center
-                    gap-3 mb-2">
+            <div id="work-order-header" class="${
+                'list-detail-head flex flex-wrap items-start'
+                + ' justify-between gap-4 mb-4'
+            }">
+                <div class="list-detail-title">
                     <h2 class="${
                         'work-order-title text-xl font-bold'
-                        + ' flex-1 min-w-0'
+                        + ' min-w-0'
                     }">${this.flowNameText()}</h2>
-                    <div class="flex items-center gap-2 ml-auto">
-                        ${this.#buildClaimPlace()}
+                    <div class="flex
+                        items-center gap-3
+                        flex-wrap">
+                        <span
+                            class="badge
+                                badge-neutral">
+                            ${idLabel(
+                                'Work order',
+                                this.idValue(),
+                            )}
+                        </span>
+                        <span
+                            class="badge
+                                badge-info"${this
+                                .#currentNodeTitleAttr()}>
+                            ${this
+                                .#currentNodeName()}
+                        </span>
+                        ${this.#bindingBadge()}
                     </div>
                 </div>
-                <div class="flex
-                    items-center gap-3
-                    flex-wrap">
-                    <span
-                        class="badge
-                            badge-neutral">
-                        ${idLabel(
-                            'Work order',
-                            this.idValue(),
-                        )}
-                    </span>
-                    <span
-                        class="badge
-                            badge-info"${this
-                            .#currentNodeTitleAttr()}>
-                        ${this
-                            .#currentNodeName()}
-                    </span>
-                    ${this.#bindingBadge()}
+                <div class="${
+                    'list-detail-actions flex items-center'
+                    + ' gap-2'
+                }">
+                    ${this.#buildClaimPlace()}
                 </div>
             </div>
 
             ${conflict}
             ${buildTabButtons(tab)}
+            <div class="list-detail-body">
             <div class="${panelClass('review', tab)}"
                 id="tab-review">
                 ${complete
@@ -461,6 +466,7 @@ export class WorkboxDetailPresenter {
                                     ),
                             )}
                 </div>
+            </div>
             </div>
         </div>`;
     }
@@ -567,13 +573,15 @@ export class WorkboxDetailPresenter {
     }
 
     #buildTransitionButtons(): SafeHtml {
+        // Unclaimed, a step waits on the claim, and says so.
         const disabledAttr = this.#claimedByMe()
             ? html``
-            : trusted('disabled');
+            : trusted(
+                'disabled title="Claim this work order first"',
+            );
         return html`<div
             id="work-order-transitions"
-            class="flex gap-3 mb-6
-                flex-wrap">
+            class="list-detail-foot">
             ${this.#outgoingEdges.map(
                 e => html`<button
                     class="btn btn-primary"

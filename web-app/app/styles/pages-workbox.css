@@ -259,10 +259,6 @@
 
 /* Narrower than this, the title takes the whole line and
     the claim controls wrap below it. */
-#work-order-header .work-order-title {
-    flex-basis: 12rem;
-}
-
 /* With nothing open: the box's one muted line. */
 .workbox-work-order-empty {
     display: flex;
