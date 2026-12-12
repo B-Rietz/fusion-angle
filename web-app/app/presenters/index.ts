@@ -171,6 +171,7 @@ export {
 } from './project-action-bar.ts';
 export {
     ProjectObjectivesPresenter,
+    NOTHING_TO_SAVE,
 } from './project-objectives.ts';
 export {
     ProjectScoreHistoryPresenter,

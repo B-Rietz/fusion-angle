@@ -71,6 +71,7 @@ import {
     ProjectActionBarPresenter,
     ProjectObjectivesPresenter,
     ProjectScoreHistoryPresenter,
+    NOTHING_TO_SAVE,
 } from '../app/presenters/index.ts';
 
 // The Projects page's right side: one project at a time,
@@ -569,6 +570,9 @@ function onSliderInput(slider: HTMLInputElement): void {
     );
     if (saveBtn) {
         saveBtn.disabled = !slidersMoved(host);
+        saveBtn.title = saveBtn.disabled
+            ? NOTHING_TO_SAVE
+            : '';
     }
 }
 

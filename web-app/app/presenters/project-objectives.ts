@@ -48,6 +48,9 @@ function actualVisible(state: ProjectState): boolean {
     return state === 'approved';
 }
 
+// Save waits on a moved slider, and says so.
+export const NOTHING_TO_SAVE = 'Move a slider to save';
+
 export class ProjectObjectivesPresenter {
     readonly #activeObjectives: HttpMessage<ObjectiveEntity>[];
     readonly #defs: Map<ObjectiveId, Definition>;
@@ -110,13 +113,11 @@ export class ProjectObjectivesPresenter {
                 </ul>
                 ${anyEditable
                     ? html`<div
-                        class="${
-                            'project-objectives'
-                            + '-footer'
-                        }">
+                        class="list-detail-foot">
                         <button
                             data-action="save-objectives"
                             class="btn btn-primary"
+                            title="${NOTHING_TO_SAVE}"
                             disabled>
                             Save
                         </button>
