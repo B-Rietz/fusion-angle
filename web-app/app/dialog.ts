@@ -1,6 +1,8 @@
 import {
     $$, $required,
 } from './dom.ts';
+import { resetListDetailScroll } from
+    './list-detail-scroll.ts';
 
 const DIALOG_SUFFIX = '-dialog';
 const TAB_PANEL_PREFIX = 'tab-';
@@ -93,6 +95,7 @@ function initTabs(
             TAB_PANEL_PREFIX + tabId,
         );
         if (panel) panel.classList.remove('hidden');
+        resetListDetailScroll(tab);
     }
 
     tabs.forEach(tab => {

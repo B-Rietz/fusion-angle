@@ -428,6 +428,92 @@
         padding-top: var(--space-6);
         background: hsl(var(--card));
     }
+
+    /* As beside the list on a wide window: the heading and
+        tabs hold still and only the body scrolls. */
+    .list-detail-from-md > .list-detail-panel:has(.list-detail-body) {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: 0;
+        overflow: hidden;
+    }
+
+    .list-detail-from-md > .list-detail-panel :has(.list-detail-body) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .list-detail-from-md .list-detail-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        margin-inline: calc(-1 * var(--space-6));
+        padding: 0 var(--space-6) var(--space-12);
+    }
+}
+
+/* A panel whose body scrolls on its own draws the line under
+    its heading only once the body has scrolled, so nothing
+    seems cut off before anything is. */
+@media (min-height: 600px) {
+    .list-detail-panel:has(.list-detail-body)
+        .list-detail-head {
+        border-bottom-color: transparent;
+        transition: border-color var(--duration-fast)
+            var(--ease-default);
+    }
+
+    .list-detail-panel:has(.list-detail-body[data-scrolled])
+        .list-detail-head {
+        border-bottom-color: hsl(var(--border));
+        box-shadow: var(--shadow-sm);
+    }
+
+    /* The last field clears the footer and the corner. */
+    .list-detail-body {
+        padding-bottom: var(--space-12);
+    }
+
+    /* A view with a footer runs to the box's bottom edge, and
+        the footer sits on that edge, the box's own padding
+        under its buttons. */
+    .list-detail-body:has(> * > .list-detail-foot:not(:empty)) {
+        padding-bottom: 0;
+    }
+
+    .list-detail-body > :not(.hidden):has(> .list-detail-foot) {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+    }
+
+    .list-detail-body > * > .list-detail-foot {
+        margin-top: auto;
+        padding-bottom: var(--space-6);
+    }
+}
+
+/* A card's bottom action holds still at the body's bottom
+    edge, right-aligned, so it never scrolls away. A card
+    with no action draws no footer. */
+.list-detail-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-block: var(--space-4);
+    background: hsl(var(--card));
+    border-top: 1px solid hsl(var(--border));
+}
+
+.list-detail-foot:empty {
+    display: none;
 }
 
 /* A detail card's views, the shown one underlined. */

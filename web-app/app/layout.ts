@@ -21,6 +21,8 @@ import {
     mutateInvitationsBell,
 } from './invitations-indicator.ts';
 import { navigateTo } from './navigation.ts';
+import { initListDetailScroll } from
+    './list-detail-scroll.ts';
 import { getClient, sessionContext } from './client.ts';
 import type {
     OrganizationEntity,
@@ -94,6 +96,7 @@ async function initSidebarLayout(
     initSidebar();
     initSignOut();
     initMobileDrawer();
+    initListDetailScroll();
     // The identity-scoped widgets — the member chip
     // name and the invitations bell — render for any
     // logged-in visitor, even a zero-membership
