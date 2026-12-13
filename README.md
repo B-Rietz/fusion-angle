@@ -8,9 +8,9 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [109](https://github.com/tmornini/fusion-angle/pull/109) | [Fix] Let only the holder or an admin release a claim | B-Rietz | 4 d | Needs Tom: review |
-| [110](https://github.com/tmornini/fusion-angle/pull/110) | [Fix] Show an admin Release on another member's claim | B-Rietz | 4 d | Needs Tom: review |
-| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 8 d | Needs the author: conflicts with master |
+| [109](https://github.com/tmornini/fusion-angle/pull/109) | [Fix] Let only the holder or an admin release a claim | B-Rietz | 5 d | Needs Tom: review |
+| [110](https://github.com/tmornini/fusion-angle/pull/110) | [Fix] Show an admin Release on another member's claim | B-Rietz | 5 d | Needs Tom: review |
+| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 9 d | Needs the author: conflicts with master |
 
 ## Deploy
 
@@ -22,7 +22,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **5.** A person's first sign-in (2026-12-02); **7.** The membership profile (2026-12-02); **13.** Two processes (2026-12-02).
+Left the file most recently: **12.** Headless AI worker (2026-12-02); **5.** A person's first sign-in (2026-12-02); **6.** Operable (2026-12-02).
 
 ## Conflict radar
 
