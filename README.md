@@ -8,13 +8,13 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
+| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 13 d | Needs Tom: review |
 | [109](https://github.com/tmornini/fusion-angle/pull/109) | [Fix] Let only the holder or an admin release a claim | B-Rietz | 9 d | Needs Tom: review |
-| [110](https://github.com/tmornini/fusion-angle/pull/110) | [Fix] Show an admin Release on another member's claim | B-Rietz | 8 d | Needs Tom: review |
-| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 13 d | Needs the author: conflicts with master |
+| [110](https://github.com/tmornini/fusion-angle/pull/110) | [Fix] Show an admin Release on another member's claim | B-Rietz | 9 d | Needs Tom: review |
 
 ## Deploy
 
-- Live: `2d359770` Let the organization menu stand for the name (2026-12-04), status page says UP.
+- Live: `573bd136` Merge GitHub master's list panels into local work (2026-12-17), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -22,13 +22,15 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **6.** Operable (2026-12-02); **11a.** Assigned workbox pool (2026-12-02); **14.** Unify the three member kinds (2026-12-02).
+Left the file most recently: **11a.** Assigned workbox pool (2026-12-02); **13.** Two processes (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
 
 ## Conflict radar
 
 | # | Files master also changed |
 |---|---|
+| [110](https://github.com/tmornini/fusion-angle/pull/110) | TEST-PLAN.md, tests/browser/workbox-box.test.ts, web-app/workbox/work-order-box.ts |
 | [107](https://github.com/tmornini/fusion-angle/pull/107) | TEST-PLAN.md, tests/browser/viewport.test.ts |
+| [109](https://github.com/tmornini/fusion-angle/pull/109) | API.md, api/routes.ts |
 
 ---
 
