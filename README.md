@@ -8,13 +8,10 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [107](https://github.com/tmornini/fusion-angle/pull/107) | [UI/UX] Scale the page up on large monitors | B-Rietz | 15 d | Needs the author: conflicts with master |
-| [109](https://github.com/tmornini/fusion-angle/pull/109) | [Fix] Let only the holder or an admin release a claim | B-Rietz | 11 d | Needs the author: conflicts with master |
-| [110](https://github.com/tmornini/fusion-angle/pull/110) | [Fix] Show an admin Release on another member's claim | B-Rietz | 10 d | Needs the author: conflicts with master |
 
 ## Deploy
 
-- Live: `64701767` Merge the assigned workbox pool (2026-12-19), status page says UP.
+- Live: `6e9f4759` Note a mock chat seed in TODO (2026-12-19), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -22,15 +19,11 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **6.** Operable (2026-12-02); **9.** The bell reaches the browser (2026-12-02); **13.** Two processes (2026-12-02).
+Left the file most recently: **11.** Processes (2026-12-02); **13.** Two processes (2026-12-02); **10.** Chats (2026-12-02).
 
 ## Conflict radar
 
-| # | Files master also changed |
-|---|---|
-| [107](https://github.com/tmornini/fusion-angle/pull/107) | TEST-PLAN.md, tests/browser/viewport.test.ts, web-app/app/presenters/flow-designer.ts, web-app/app/styles/pages-dashboard.css, web-app/app/styles/pages-flow-detail.css, web-app/app/styles/pages-flow-stats.css |
-| [110](https://github.com/tmornini/fusion-angle/pull/110) | TEST-PLAN.md, tests/browser/workbox-box.test.ts, tests/presenter-workbox-detail.test.ts, web-app/app/presenters/workbox-detail.ts, web-app/workbox/index.ts, web-app/workbox/work-order-box.ts |
-| [109](https://github.com/tmornini/fusion-angle/pull/109) | API.md, api/routes.ts, tests/api-work-order-release.test.ts |
+Master has not moved since any open branch was cut; nothing to rebase.
 
 ---
 
