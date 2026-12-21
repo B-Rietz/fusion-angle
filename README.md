@@ -8,11 +8,10 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 | # | Title | Who | Waiting | State |
 |---|---|---|---|---|
-| [111](https://github.com/tmornini/fusion-angle/pull/111) | Estimate replacement cost at origin/master HEAD | tmornini | 1 d | Needs Tom: review |
 
 ## Deploy
 
-- Live: `6e9f4759` Note a mock chat seed in TODO (2026-12-19), status page says UP.
+- Live: `28d95f5b` Merge the member PII (2026-12-20), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -20,7 +19,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **9.** The bell reaches the browser (2026-12-02); **7.** The membership profile (2026-12-02); **6.** Operable (2026-12-02).
+Left the file most recently: **7.** The membership profile (2026-12-02); **9.** The bell reaches the browser (2026-12-02); **10.** Chats (2026-12-02).
 
 ## Conflict radar
 
