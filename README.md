@@ -19,7 +19,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **14.** Unify the three member kinds (2026-12-02); **10.** Chats (2026-12-02); **5.** A person's first sign-in (2026-12-02).
+Left the file most recently: **9.** The bell reaches the browser (2026-12-02); **11.** Processes (2026-12-02); **13.** Two processes (2026-12-02).
 
 ## Conflict radar
 
