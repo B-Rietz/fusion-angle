@@ -19,7 +19,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **7.** The membership profile (2026-12-02); **11a.** Assigned workbox pool (2026-12-02); **6.** Operable (2026-12-02).
+Left the file most recently: **13.** Two processes (2026-12-02); **11.** Processes (2026-12-02); **6.** Operable (2026-12-02).
 
 ## Conflict radar
 
