@@ -11,7 +11,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 
 ## Deploy
 
-- Live: `28d95f5b` Merge the member PII (2026-12-20), status page says UP.
+- Live: `3982116f` Merge the outbox link slash refusal (2026-12-31), status page says UP.
 - Merged but not deployed: 0 commits.
 
 ## Roadmap (TODO.md)
@@ -19,7 +19,7 @@ A read-only dashboard of [tmornini/fusion-angle](https://github.com/tmornini/fus
 0 numbered items remain; .
 
 
-Left the file most recently: **6.** Operable (2026-12-02); **5.** A person's first sign-in (2026-12-02); **12.** Headless AI worker (2026-12-02).
+Left the file most recently: **13.** Two processes (2026-12-02); **11a.** Assigned workbox pool (2026-12-02); **9.** The bell reaches the browser (2026-12-02).
 
 ## Conflict radar
 
